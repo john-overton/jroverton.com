@@ -1,0 +1,35 @@
+# systemd unit for the Fire for Effect room relay (openglades.com/fireforeffect online play).
+# Install: sudo cp openglades-ffe-relay.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now openglades-ffe-relay
+#
+# No npm install needed (zero dependencies). Edit WorkingDirectory / User to match your server.
+# Listens on 127.0.0.1:8790 only; nginx proxies the WebSocket at /fireforeffect/ws to it
+# (see nginx-openglades.conf). It stores nothing: rooms live in memory.
+
+[Unit]
+Description=Open Glades Fire for Effect room relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# >>> EDIT THESE <<<
+User=www-data
+WorkingDirectory=/srv/jroverton.com/open-glades/ffe-relay
+ExecStart=/usr/bin/node --max-old-space-size=96 relay.mjs
+Environment=NODE_ENV=production
+Restart=on-failure
+RestartSec=3
+MemoryMax=200M
+# hardening: it only needs a loopback socket
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

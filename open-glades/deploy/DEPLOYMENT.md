@@ -121,6 +121,27 @@ stop the service, edit that file, and start it again.
 Locally: `node ski-scores/scores.mjs --dev` serves the site and the leaderboard together at
 http://localhost:8789/ski/.
 
+## 4d. Fire for Effect online play (openglades.com/fireforeffect)
+
+The game is static (`site/fireforeffect/`) and plays offline without anything else. Online
+games need the room relay in `ffe-relay/`: a zero-dependency Node service that listens on
+loopback only and that nginx exposes as a WebSocket at `/fireforeffect/ws` on the existing
+443 listener. No extra port is opened.
+
+```sh
+sudo cp open-glades/deploy/openglades-ffe-relay.service /etc/systemd/system/
+# edit WorkingDirectory / User in the unit to match the checkout
+sudo systemctl daemon-reload && sudo systemctl enable --now openglades-ffe-relay
+curl -s http://127.0.0.1:8790/fireforeffect/ws/health      # {"ok":true,"rooms":0}
+```
+
+Add the `location = /fireforeffect/ws` block from `nginx-openglades.conf` to the live server
+block and reload nginx. The relay keeps nothing on disk; restarting it ends any games in
+progress. After changing `relay.mjs`, `sudo systemctl restart openglades-ffe-relay`.
+
+Locally: `node ffe-relay/relay.mjs --dev` serves the site and the relay together at
+http://localhost:8790/fireforeffect/.
+
 ## 5. nginx
 
 ```sh

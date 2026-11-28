@@ -1,0 +1,8 @@
+{
+  "name": "openglades-ffe-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Room relay for online games of Fire for Effect at openglades.com/fireforeffect",
+  "type": "module",
+  "scripts": { "start": "node relay.mjs", "dev": "node relay.mjs --dev" }
+}

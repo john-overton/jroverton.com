@@ -416,8 +416,9 @@
   let opts = {}; for (const k in DEF) opts[k] = DEF[k];
   try { const so = JSON.parse(store('ffe-opts') || 'null'); if (so) for (const k in DEF) if (typeof so[k] === 'string') opts[k] = so[k]; } catch (e) { /* keep the defaults */ }
   let setup = [1, 6, 0, 0, 0, 0, 0, 0];   // per colour: an index into MODES
+  let kinds = [0, 0, 0, 0, 0, 0, 0, 0], kindsNow = [0, 0, 0, 0, 0, 0, 0, 0];   // per colour: 0 picks one at random, n is KINDS[n - 1]
   let sides = [0, 1, 0, 1, 0, 1, 0, 1];   // per colour: team A-D, used in a team game
-  try { const sv = JSON.parse(store('ffe-setup3') || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
+  try { const sv = JSON.parse(store('ffe-setup3') || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); if (Array.isArray(sv.k) && sv.k.length === 8) kinds = sv.k.map(function (v) { return v >= 0 && v <= 9 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
   // a game is several rounds; players carry money, weapons and kit from one to the next
   let players = [], round = 0, RATE = 1, blame = null, final = false, shopQ = [], shopPl = null, shopTab = 'w';
   // what tanks shout: when they fire, when they die, and when a shot pays out
@@ -431,7 +432,8 @@
   function payPot() {
     const p = pot; pot = null; if (!p || !p.sum) return;
     const n = Math.max(1, p.hit.length), got = Math.round(p.sum * n * RATE); earn(p.by.pl, p.sum * n);
-    say(p.by, (n > 1 ? COMBO[Math.min(n, COMBO.length - 1)] + ' x' + n + ' BOUNTY ' : '') + '+$' + fmt(got), 'pay'); if (n > 1) snd('win'); hudDirty = true;
+    const text = (n > 1 ? COMBO[Math.min(n, COMBO.length - 1)] + ' x' + n + ' BOUNTY ' : '') + '+$' + fmt(got); NET.lastPay = { id: p.by.id, text: text };
+    say(p.by, text, 'pay'); if (n > 1) snd('win'); hudDirty = true;
   }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
   function earn(p, base) { const v = Math.round(base * RATE); p.money += v; p.earned += v; p.got += v; }
@@ -448,6 +450,7 @@
     if (b.flavors) { const f = b.flavors[(rnd() * b.flavors.length) | 0]; b.dirt = f[0]; b.top = f[1]; b.mud = shadeHex(f[0], 0.6); }
     buildPal(b); buildBackdrop(); wxT = 4 + rnd() * 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = 20 + rnd() * 80; metT = 8 + rnd() * 12;
   }
+  function envLabel() { return ENV.b.name + (ENV.sky === 'night' || ENV.sky === 'marsnight' ? ' \u00B7 NIGHT' : ENV.time === 'dawn' && ENV.sky === 'dawn' ? ' \u00B7 DAWN' : '') + (WEATHER[ENV.weather] && !ENV.b.like ? ' \u00B7 ' + WEATHER[ENV.weather] : '') + (ENV.g !== 1 ? ' \u00B7 ' + Math.round(ENV.g * 100) + '% G' : '') + (WALL !== 'out' ? ' \u00B7 ' + WALL.toUpperCase() + ' WALLS' : ''); }
   function newMatch() {
     rollEnv();
     generate((Math.random() * 1e9) | 0);
@@ -464,22 +467,24 @@
         for (let yy = edge ? y + 2 : 0; yy < y + (edge ? 2 : 0); yy++) if (!edge) G[yy * W + xx] = 0;
         for (let yy = y + (edge ? 2 : 0); yy < H && !solid(G[yy * W + xx]); yy++) G[yy * W + xx] = DIRT | (yy - y < 2 && !edge ? GRASS : 2) << 3;
       }
-      tanks.push({ id: id, pl: pl, team: pl.col, side: pl.side, cpu: pl.cpu, ai: pl.mode, sh: null, chute: false, threat: 0, lastHit: null, x: x, y: y, a: x < W / 2 ? 60 : 120, p: 60, hp: 100, alive: true, w: 0, vy: 0, fall: 0,
+      tanks.push({ id: id, pl: pl, kind: pl.kind, team: pl.col, side: pl.side, cpu: pl.cpu, ai: pl.mode, sh: null, chute: false, threat: 0, lastHit: null, x: x, y: y, a: x < W / 2 ? 60 : 120, p: 60, hp: 100, alive: true, w: 0, vy: 0, fall: 0,
         burn: 0, trace: null, beacon: null, ammo: pl.ammo });
     });
     tanks.sort(function (a, b) { return a.id - b.id; });
     says = []; pot = null; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvo = null;
     wind = Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
     buildTankHud(); snapCam(); beginTurn(0); snd('start'); amb();
-    el('env').textContent = ENV.b.name + (ENV.sky === 'night' || ENV.sky === 'marsnight' ? ' \u00B7 NIGHT' : ENV.time === 'dawn' && ENV.sky === 'dawn' ? ' \u00B7 DAWN' : '') + (WEATHER[ENV.weather] && !ENV.b.like ? ' \u00B7 ' + WEATHER[ENV.weather] : '') + (ENV.g !== 1 ? ' \u00B7 ' + Math.round(ENV.g * 100) + '% G' : '') + (WALL !== 'out' ? ' \u00B7 ' + WALL.toUpperCase() + ' WALLS' : '');
+    el('env').textContent = envLabel();
   }
-  function beginTurn(i) {
+  function beginTurn(i, fromNet) {
+    const wasAuth = NET.on && !fromNet && netAuth(cur);                  // whoever ran the turn that just ended tells the others how it came out
     cur = i; state = 'aim'; blame = null; const t = tanks[cur];
     if (t.beacon && t.beacon.spent) t.beacon = null;                     // a beacon lasts for the one shot after the tracer
     if (t.ammo[t.w] <= 0) t.w = 0;
-    banner(t.team.name + (t.cpu ? ' IS AIMING' : ' — YOUR SHOT'), t.team.lite);
-    ai = t.cpu ? { t: 0, plan: null } : null;
+    banner(t.team.name + (locked(t) ? ' IS AIMING' : ' — YOUR SHOT'), t.team.lite);
+    ai = t.cpu && (!NET.on || NET.host) ? { t: 0, plan: null } : null;
     hudDirty = true; snd('turn');
+    if (wasAuth) netSync(false);
   }
   function nextTurn() {
     payPot();
@@ -492,6 +497,11 @@
     const alive = tanks.filter(function (t) { return t.alive; }), side = alive.length ? alive[0].side : null, tm = opts.teams === 'on';
     alive.forEach(function (t) { earn(t.pl, t.hp * 40); });               // armour brought home is paid for
     if (side !== null) players.forEach(function (p) { if (p.side === side) p.wins++; });
+    if (NET.on) netSync(true);
+    showOver();
+  }
+  function showOver() {
+    const alive = tanks.filter(function (t) { return t.alive; }), side = alive.length ? alive[0].side : null, tm = opts.teams === 'on';
     final = round >= +opts.rounds; state = 'over'; hudDirty = true; closePicker();
     let title = alive.length ? (tm ? 'TEAM ' + 'ABCD'[side - 10] : alive[0].team.name) + ' WINS ROUND ' + round : 'NOBODY WINS ROUND ' + round, col = alive.length ? alive[0].team.lite : '';
     if (final) {
@@ -501,7 +511,7 @@
     }
     el('over-title').textContent = title; el('over-title').style.color = col;
     el('over-sub').textContent = final ? 'Final standings after ' + round + (round > 1 ? ' rounds.' : ' round.') : 'Round ' + round + ' of ' + opts.rounds + '. The shop opens next.';
-    el('over-table').innerHTML = scoreTable(); el('btn-again').textContent = final ? 'NEW GAME' : 'NEXT ROUND';
+    el('over-table').innerHTML = scoreTable(); el('btn-again').textContent = NET.on && !NET.host ? 'WAITING FOR HOST' : final ? (NET.on ? 'BACK TO LOBBY' : 'NEW GAME') : 'NEXT ROUND'; el('btn-again').disabled = NET.on && !NET.host;
     show('over'); snd(alive.length && !alive[0].cpu ? 'win' : 'lose'); amb(true);
   }
 
@@ -511,6 +521,7 @@
   function fire() {
     if (state !== 'aim' || paused) return;
     const t = tanks[cur], w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p);
+    if (NET.on) { if (NET.ghost) pot = null; else if (!netAuth(cur)) return; else netSend({ k: 'fire', a: t.a, p: t.p, w: t.w, x: t.x, y: t.y }); }
     payPot(); blame = t; pot = { by: t, sum: 0, hit: [] }; t.threat += 1 + (w.cost || 0) / 1500; say(t, pick(SAY_FIRE), '');
     if (t.ammo[t.w] !== Infinity) t.ammo[t.w]--;
     closePicker();
@@ -529,7 +540,7 @@
     state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on');
   }
   function hitsTank(x, y, s) {
-    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (!t.alive || (s && t === s.own && s.t < 0.3)) continue; if (Math.abs(x - t.x) <= 7 && y >= t.y - 7 && y <= t.y) return t; }
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (!t.alive || (s && t === s.own && s.t < 0.3)) continue; if (Math.abs(x - t.x) <= 7 && y >= t.y - KINDS[t.kind || 0].hh && y <= t.y) return t; }
     return null;
   }
   // moves a shot one step; returns 0 flying, 1 burst at (s.x, s.y), 2 left the field
@@ -739,7 +750,7 @@
       ufoT -= DT;
       if (ufoT <= 0) { ufoT = 50 + rnd() * 110; const dir = rnd() < 0.5 ? 1 : -1, sp = 35 + rnd() * 90, a = (rnd() - 0.5) * 0.9; ufos.push({ x: dir > 0 ? -20 : VW + 20, y: VH * (0.06 + rnd() * 0.4), vx: dir * sp * Math.cos(a), vy: sp * Math.sin(a) * 0.6, t: 0, big: rnd() < 0.3 }); snd('ufo'); }
     }
-    if (ENV.b.meteors && wx !== 'meteor') { metT -= DT; if (metT <= 0) { metT = 12 + rnd() * 20; spawnMeteor(); } }   // and the odd meteor, whoever's turn it is
+    if (ENV.b.meteors && wx !== 'meteor') { metT -= DT; if (metT <= 0) { metT = 12 + rnd() * 20; if (!NET.on || netAuth(cur)) spawnMeteor(); } }   // and the odd meteor, whoever's turn it is
     if (wx === 'rain' || wx === 'storm') {                                // rain really does fill the low ground, slowly
       if (rnd() < (wx === 'storm' ? 0.28 : 0.14)) {
         const x = (rnd() * W) | 0; let y = 0; while (y < H && G[y * W + x] === 0) y++;
@@ -748,8 +759,8 @@
     }
     if (wx !== 'storm' && wx !== 'meteor') return;
     wxT -= DT; if (wxT > 0) return;
-    if (wx === 'storm') { wxT = 9 + rnd() * 13; if (rnd() < 0.35) { skyFlash = 0.7; snd('thunder', 1); } else lightning(20 + ((rnd() * (W - 40)) | 0)); }
-    else { wxT = 7 + rnd() * 10; spawnMeteor(); }
+    if (wx === 'storm') { wxT = 9 + rnd() * 13; if (rnd() < 0.35) { skyFlash = 0.7; snd('thunder', 1); } else if (!NET.on || netAuth(cur)) lightning(20 + ((rnd() * (W - 40)) | 0)); }
+    else { wxT = 7 + rnd() * 10; if (!NET.on || netAuth(cur)) spawnMeteor(); }
   }
   function drawWeather() {
     const wx = ENV.weather, mod = function (a, n) { return ((a % n) + n) % n; };
@@ -1159,7 +1170,7 @@
     if (it.shield) { if (t.sh) return false; t.sh = { kind: it.shield, hp: it.hp, max: it.hp, col: it.col, flash: 0.4 }; snd('arm'); }
     else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 12, y: t.y - 4, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
     else return false;
-    p.items[it.id]--; hudDirty = true; return true;
+    p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && netAuth(cur)) netSend({ k: 'item', tank: t.id, id: it.id }); return true;
   }
   // driving: a pixel at a time, a pixel of fuel each, up anything short of a wall
   function moveTank(t, dir) {
@@ -1184,14 +1195,14 @@
   // ---------- update ----------
   const held = {};
   function nudge(k, n) {
-    if (state !== 'aim' || paused) return; const t = tanks[cur]; if (t.cpu) return;
+    if (state !== 'aim' || paused) return; const t = tanks[cur]; if (locked(t)) return;
     if (k === 'ml' || k === 'mr') { moveTank(t, k === 'ml' ? -1 : 1); return; }
     if (k === 'al') t.a = clamp(t.a + n, 0, 180); else if (k === 'ar') t.a = clamp(t.a - n, 0, 180);
     else if (k === 'pu') t.p = clamp(t.p + n, 5, 100); else if (k === 'pd') t.p = clamp(t.p - n, 5, 100);
     hudDirty = true; snd('tick');
   }
   function cycleWeapon(d) {
-    if (state !== 'aim' || paused) return; const t = tanks[cur]; if (t.cpu) return;
+    if (state !== 'aim' || paused) return; const t = tanks[cur]; if (locked(t)) return;
     for (let k = 0; k < WEAPONS.length; k++) { t.w = (t.w + d + WEAPONS.length) % WEAPONS.length; if (t.ammo[t.w] > 0) break; }
     hudDirty = true; snd('weapon');
   }
@@ -1231,7 +1242,8 @@
     if (shake > 0) shake = Math.max(0, shake - DT * 22);
     if (bannerT > 0) { bannerT -= DT; if (bannerT <= 0) el('banner').classList.remove('on'); }
     updateWeather();
-    if (state === 'aim') for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { state = 'settle'; stT = 0; quiet = 0; again = true; ai = null; closePicker(); break; }   // weather or a mine got someone mid-turn
+    if (NET.on) netTick();
+    if (state === 'aim' && (!NET.on || netAuth(cur))) for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { state = 'settle'; stT = 0; quiet = 0; again = true; ai = null; closePicker(); break; }   // weather or a mine got someone mid-turn
     if (state === 'aim' && ai) updateAI();
     updateMines();
     for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
@@ -1240,7 +1252,8 @@
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
       const calm = !falling && !fused;   // only what decides the turn: tanks at rest and no mine about to go off. Debris, smoke, water and fire carry on into the next turn.
-      if (calm && stT > 0.9) { if (killDead()) { stT = 0; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; payPot(); beginTurn(cur); } else { again = false; nextTurn(); } }
+      if (calm && stT > 0.9 && NET.on && !netAuth(cur)) { killDead(); NET.ready = true; }   // watching someone else's turn: wait to be told how it ended
+      else if (calm && stT > 0.9) { if (killDead()) { stT = 0; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; payPot(); beginTurn(cur); } else { again = false; nextTurn(); } }
     }
     followCam();
   }
@@ -1274,14 +1287,25 @@
     rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = col[r[x]]; k.fillRect(dir > 0 ? x : 23 - x, y, 1, 1); } });
     return (planeSpr[dir] = c);
   }
+  // what a player drives. Looks only, bar the height that can be hit: every vehicle fires from the same place.
+  const KINDS = [
+    { name: "CLASSIC", len: 9, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oLMMMdo....", "...oMMMMMMdo...", ".oooooooooooooo", "oLMMMMMMMMMMMdo", "oddddddddddddd.", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
+    { name: "ABRAMS", len: 10, py: 6, hh: 7, gat: false, rows: ["....ooooooo....", "..ooLMMMMMdoo..", ".oLMMMMMMMMMdo.", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "oddkdkdkdkdkddo", ".owkwkwkwkwkwo.", "..ooooooooooo.."] },
+    { name: "FIELD GUN", len: 10, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oMdMdMo....", "...oMdMLMdMo...", "...oMMLWLMMo...", "...oMdMLMdMo...", ".dd.oMdMdMo....", "dd...ooooo....."] },
+    { name: "MARK I", len: 7, py: 6, hh: 7, gat: false, rows: ["..ooooooooooo..", ".okkkkkkkkkkko.", "okMMMMMMMMMMMko", "okMLMMoooMMMdko", "okMMMMoWodMMdko", "okdMMMoooMMddko", ".okkkkkkkkkkko.", "..ooooooooooo.."] },
+    { name: "LEOPARD", len: 10, py: 6, hh: 7, gat: false, rows: ["......oooo.....", "....ooLMMdoo...", "...oLMMMMMMdo..", "ooooooooooooooo", "oLMdMdMdMdMdMdo", "oddddddddddddd.", "owkwkwkwkwkwkwo", ".ooooooooooooo."] },
+    { name: "HOWITZER", len: 12, py: 7, hh: 7, gat: false, rows: ["..ooooooooo....", ".oLMMMMMMMdo...", ".oMMMMMMMMdo...", ".oMMdMMMMMdo...", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
+    { name: "MECH", len: 9, py: 8, hh: 10, gat: false, rows: ["....ooooooo....", "...oLMMMMMdo...", "...oMCCMMMdo...", "...oMMMMMMdo...", "...oddddddo....", "....oo..oo.....", "...oMo..oMo....", "...oMo..oMo....", "..oMo....oMo...", "..odo....odo...", ".oooo....oooo.."] },
+    { name: "GATLING DOME", len: 7, py: 6, hh: 9, gat: true, rows: [".....ooooo.....", "....oWWWWWo....", "....oWWWWgo....", "....oWWWgGo....", "....oMMMMdo....", "...ooMMMMdoo...", "..oLMMMMMMMdo..", ".oooooooooooo..", ".okwkwkwkwkko..", "..oooooooooo..."] },
+    { name: "HIMARS", len: 8, py: 5, hh: 7, gat: false, pod: true, rows: ["...............", "..........oooo.", ".........oLCCdo", "oooooooooMMMMdo", "oLMMMMMMMMMMMdo", "oooooooooooooo.", ".okwo.okwo.okwo", "..oo...oo...oo."] }
+  ];
   const tankSpr = {};
-  function tankSprite(team) {
-    if (tankSpr[team.name]) return tankSpr[team.name];
-    const rows = ['.....ooooo.....', '....oLMMMdo....', '...oMMMMMMdo...', '.oooooooooooooo', 'oLMMMMMMMMMMMdo', 'oddddddddddddd.', 'okwkkwkkwkkwkko', '.okkkkkkkkkko..'];
-    const c = document.createElement('canvas'); c.width = 15; c.height = 8; const k = c.getContext('2d');
-    const col = { o: '#141226', L: team.lite, M: team.main, d: team.dark, k: '#2a2838', w: '#8a88a0' };
-    rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = col[r[x]]; k.fillRect(x, y, 1, 1); } });
-    return (tankSpr[team.name] = c);
+  function tankSprite(team, kind, flip) {
+    const key = team.name + kind + (flip ? 'f' : ''); if (tankSpr[key]) return tankSpr[key];
+    const rows = KINDS[kind].rows, c = document.createElement('canvas'); c.width = 15; c.height = rows.length; const k = c.getContext('2d');
+    const col = { o: '#141226', L: team.lite, M: team.main, d: team.dark, k: '#2a2838', w: '#8a88a0', W: '#f7eedd', g: '#b4bcd2', G: '#6c7494', C: '#4ff0ff' };
+    rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = col[r[x]]; k.fillRect(flip ? 14 - x : x, y, 1, 1); } });
+    return (tankSpr[key] = c);
   }
   function line(x0, y0, x1, y1, col, wide) {
     x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
@@ -1309,10 +1333,14 @@
     }
   }
   function drawTank(t) {
-    const x = t.x - camXi, y = t.y - camYi, a = t.a * Math.PI / 180;
-    line(x, y - 6, x + Math.cos(a) * 9, y - 6 - Math.sin(a) * 9, '#141226', true);
-    line(x, y - 6, x + Math.cos(a) * 9, y - 6 - Math.sin(a) * 9, t.flash > 0 ? '#ffffff' : t.team.dark, false);
-    cx.drawImage(tankSprite(t.team), x - 7, y - 8);
+    const x = t.x - camXi, y = t.y - camYi, a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], ca = Math.cos(a), sa = Math.sin(a), spr = tankSprite(t.team, t.kind || 0, t.a > 90);
+    const bx = x + ca * K.len, by = y - K.py - sa * K.len;
+    line(x, y - K.py, bx, by, '#141226', true);
+    line(x, y - K.py, bx, by, t.flash > 0 ? '#ffffff' : K.gat ? '#b4bcd2' : t.team.dark, false);
+    if (K.pod) { for (let q = -2; q <= 2; q++) line(x - sa * q - ca * 2, y - K.py - ca * q + sa * 2, bx - sa * q, by - ca * q, Math.abs(q) === 2 ? '#141226' : t.flash > 0 ? '#ffffff' : q ? t.team.main : t.team.dark, false); cx.fillStyle = '#141226'; cx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 2, 2); }   // a rocket pod, not a barrel
+    if (K.gat) { cx.fillStyle = '#141226'; cx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3); cx.fillStyle = '#f7eedd'; cx.fillRect(Math.round(bx) - ((time * 30 | 0) & 1), Math.round(by), 1, 1); }
+    cx.drawImage(spr, x - 7, y - spr.height);
+    if (t.flash > 0 && ((t.flash * 20) | 0) & 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - 6, y - spr.height + 1, 13, spr.height - 2); }
     if (t.chute) {
       line(x - 8, y - 21, x - 3, y - 8, '#b9aecf'); line(x + 8, y - 21, x + 3, y - 8, '#b9aecf');
       for (let dx = -9; dx <= 9; dx++) { const hy = Math.round(Math.sqrt(81 - dx * dx) * 0.7); cx.fillStyle = ((dx + 9) / 3 | 0) & 1 ? '#e0524a' : '#f7eedd'; cx.fillRect(x + dx, y - 22 - hy, 1, hy + 1); }
@@ -1526,12 +1554,12 @@
     if (state === 'menu') return;
     tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + (i === cur && state !== 'over' ? ' cur' : ''); e.querySelector('.hp b').style.width = t.hp + '%'; const sp = e.querySelector('.sp b'); sp.style.width = (t.sh ? Math.max(0, t.sh.hp / t.sh.max * 100) : 0) + '%'; if (t.sh) sp.style.background = t.sh.col; });
     const t = tanks[cur]; if (!t) return;
-    const mine = state === 'aim' && !t.cpu;
+    const mine = state === 'aim' && !locked(t);
     el('ctl').classList.toggle('off', !mine);
     el('v-ang').textContent = (t.a > 90 ? '◄' : '') + String(t.a > 90 ? 180 - t.a : t.a) + (t.a < 90 ? '►' : '');
     el('v-pow').textContent = String(t.p);
     el('w-name').textContent = WEAPONS[t.w].name; el('w-icon').style.backgroundImage = 'url(' + ICON[WEAPONS[t.w].id] + ')'; el('w-ammo').textContent = t.ammo[t.w] === Infinity ? '∞' : 'x' + t.ammo[t.w];
-    el('v-fuel').textContent = String(t.pl.fuel); el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(t.pl.money) + '</b>';
+    el('v-fuel').textContent = String(t.pl.fuel); { let me = t.pl; if (NET.on) for (let i = 0; i < players.length; i++) if (players[i].seat === NET.me) me = players[i]; el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(me.money) + '</b>'; }
     el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
   }
 
@@ -1591,13 +1619,13 @@
   let picking = false, pickMode = 'w';
   function closePicker() { if (picking) { picking = false; el('picker').hidden = true; } }
   function openPicker(mode) {
-    if (state !== 'aim' || paused || tanks[cur].cpu) return; const t = tanks[cur]; pickMode = mode || 'w';
+    if (state !== 'aim' || paused || locked(tanks[cur])) return; const t = tanks[cur]; pickMode = mode || 'w';
     if (pickMode === 'w') el('picker').innerHTML = WEAPONS.map(function (w, i) { return t.ammo[i] > 0 || i === t.w ? '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '>' + iconTag(w) + '<span>' + w.name + '</span><b>' + (t.ammo[i] === Infinity ? '\u221E' : t.ammo[i]) + '</b></button>' : ''; }).join('');
     else el('picker').innerHTML = ITEMS.filter(function (it) { return !it.fuel; }).map(function (it) { const n = t.pl.items[it.id] || 0, can = n > 0 && !it.passive && (it.shield ? !t.sh : t.hp < 100); return '<button class="wp" data-it="' + it.id + '"' + (can ? '' : ' disabled') + '>' + iconTag(it) + '<span>' + it.name + (it.passive ? ' (AUTO)' : '') + '</span><b>' + n + '</b></button>'; }).join('');
     picking = true; el('picker').hidden = false; snd('ui');
   }
   el('picker').addEventListener('click', function (e) {
-    if (state !== 'aim' || tanks[cur].cpu) return; const t = tanks[cur], it = e.target.closest('[data-it]'), b = e.target.closest('[data-w]');
+    if (state !== 'aim' || locked(tanks[cur])) return; const t = tanks[cur], it = e.target.closest('[data-it]'), b = e.target.closest('[data-w]');
     if (it) { useItem(t, item(it.getAttribute('data-it'))); closePicker(); return; }
     if (!b) return; const i = +b.getAttribute('data-w');
     if (!(t.ammo[i] > 0)) return; t.w = i; hudDirty = true; snd('weapon'); closePicker();
@@ -1605,18 +1633,20 @@
 
   // ---------- the game: players, rounds, the shop, the scoreboard ----------
   function startGame() {
-    store('ffe-setup3', JSON.stringify({ m: setup, s: sides })); RATE = +opts.bounty; players = [];
-    for (let i = 0; i < 8; i++) if (setup[i]) players.push({ id: i, col: TEAMS[i], mode: MODES[setup[i]], cpu: setup[i] > 1, side: opts.teams === 'on' ? 10 + sides[i] : i, money: +opts.cash, earned: 0, got: 0, kills: 0, wins: 0, ammo: WEAPONS.map(function (w) { return w.id === 'shell' ? Infinity : 0; }), items: {}, fuel: 0 });
+    store('ffe-setup3', JSON.stringify({ m: setup, s: sides, k: kinds })); RATE = +opts.bounty; players = [];
+    for (let i = 0; i < 8; i++) if (setup[i]) players.push({ id: i, col: TEAMS[i], mode: MODES[setup[i]], cpu: setup[i] > 1, side: opts.teams === 'on' ? 10 + sides[i] : i, kind: kindsNow[i] > 0 && kindsNow[i] <= KINDS.length ? kindsNow[i] - 1 : 0, seat: NET.on ? seats[i] : 0, money: +opts.cash, earned: 0, got: 0, kills: 0, wins: 0, ammo: WEAPONS.map(function (w) { return w.id === 'shell' ? Infinity : 0; }), items: {}, fuel: 0 });
     round = 0; nextRound();
   }
   function nextRound() {
+    if (NET.on && NET.host && round >= 1) netSend({ k: 'next' });
+    NET.kits = {}; NET.queue = [];
     round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return w.ammo; }); });
-    players.forEach(function (p) { if (p.cpu) aiShop(p); });
-    shopQ = players.filter(function (p) { return !p.cpu; }); shopTab = opts.arms === 'all' ? 'i' : 'w'; shopNext();
+    if (!NET.on || NET.host) players.forEach(function (p) { if (p.cpu) aiShop(p); });
+    shopQ = players.filter(function (p) { return !p.cpu && (!NET.on || p.seat === NET.me); }); shopTab = opts.arms === 'all' ? 'i' : 'w'; shopNext();
   }
   function shopNext() {
     shopPl = shopQ.shift() || null;
-    if (!shopPl) { show(null); newMatch(); return; }
+    if (!shopPl) { if (NET.on) netKitDone(); else { show(null); newMatch(); } return; }
     state = 'shop'; hudDirty = true; drawShop(); show('shop'); snd('ui');
   }
   function drawShop() {
@@ -1635,7 +1665,155 @@
   }
   function openScore() { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = true; closePicker(); if (AU) { AU.whistle(null); AU.burn(0); } hudDirty = true; el('score-sub').textContent = 'Round ' + round + ' of ' + opts.rounds + ' \u00B7 bounty ' + Math.round(RATE * 100) + '%'; el('score-table').innerHTML = scoreTable(); show('score'); snd('ui'); }
 
-  // ---------- menu ----------
+  // ---------- online play ----------
+  // A relay passes messages between the people in a room; it knows nothing about the game. Whoever controls
+  // the tank whose turn it is (the host, for computer tanks) decides how that turn comes out and sends everyone
+  // the result: terrain changes, tanks, money. The others play the shot back themselves for the show and are
+  // then corrected. Shops run on each player's own device.
+  const NET = { on: false, ws: null, me: 0, host: false, code: '', peers: [], kits: {}, queue: [], ready: false, ghost: false, fresh: false, base: null, lastPay: null, lastAim: '', note: '', ping: 0 };
+  let seats = [null, null, null, null, null, null, null, null];           // per colour: the peer who drives it
+  function locked(t) { return t.cpu || (NET.on && t.pl.seat !== NET.me); }
+  function netAuth(i) { const t = tanks[i]; if (!t) return NET.host; return t.cpu ? NET.host : t.pl.seat === NET.me; }
+  function netSend(d, to) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(to ? { t: 'msg', d: d, to: to } : { t: 'msg', d: d })); }
+  function netRaw(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
+  function netOpen(first) {
+    netClose(); NET.note = 'Connecting…'; drawSetup();
+    let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/fireforeffect/ws'); } catch (e) { NET.note = 'Online play is not available here.'; drawSetup(); return; }
+    NET.ws = ws;
+    ws.onopen = function () { ws.send(JSON.stringify(first)); };
+    ws.onmessage = function (e) { if (NET.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (err) { return; } netIn(m); };
+    ws.onclose = function () { if (NET.ws !== ws) return; const was = NET.on; netReset(); NET.note = was ? 'Lost the connection to the game.' : NET.note === 'Connecting…' ? 'Could not reach the game server.' : NET.note; if (was || state === 'menu') toMenu(); };
+    clearInterval(NET.ping); NET.ping = setInterval(function () { netRaw({ t: 'ping' }); }, 25000);
+  }
+  function netReset() { clearInterval(NET.ping); NET.on = false; NET.ws = null; NET.me = 0; NET.host = false; NET.code = ''; NET.peers = []; NET.kits = {}; NET.queue = []; NET.base = null; seats = [null, null, null, null, null, null, null, null]; }
+  function netClose() { const ws = NET.ws; netReset(); if (ws) try { ws.close(); } catch (e) { /* already gone */ } }
+  function netLobby(to) { if (NET.on && NET.host) netSend({ k: 'lobby', kinds: kinds, setup: setup, sides: sides, opts: opts, seats: seats }, to); }
+  function netIn(m) {
+    if (m.t === 'room') {
+      NET.on = true; NET.me = m.you; NET.host = !!m.host; NET.code = m.code; NET.peers = m.peers || []; NET.note = '';
+      if (NET.host) { let mine = setup.indexOf(1); if (mine < 0) mine = 0; for (let i = 0; i < 8; i++) { if (setup[i] === 1) setup[i] = 0; seats[i] = null; } setup[mine] = 1; seats[mine] = NET.me; }
+      drawSetup(); snd('start');
+    } else if (m.t === 'err') { NET.note = m.why || 'Could not join.'; const ws = NET.ws; NET.ws = null; if (ws) try { ws.close(); } catch (e) { /* gone */ } netReset(); drawSetup(); }
+    else if (m.t === 'closed') { netClose(); NET.note = 'The host closed the game.'; toMenu(); }
+    else if (m.t === 'peer') {
+      if (m.on) { NET.peers.push(m.id); if (NET.host) { let i = setup.indexOf(0); if (i < 0) for (let k = 0; k < 8; k++) if (setup[k] > 1) { i = k; break; } if (i >= 0) { setup[i] = 1; seats[i] = m.id; } netLobby(); } drawSetup(); snd('ui'); }
+      else {
+        NET.peers = NET.peers.filter(function (p) { return p !== m.id; });
+        const i = seats.indexOf(m.id);
+        if (state === 'menu') { if (NET.host && i >= 0) { setup[i] = 0; seats[i] = null; netLobby(); } drawSetup(); }
+        else if (i >= 0) {                                              // mid-game: the computer takes the tank over
+          seats[i] = null; const p = players.filter(function (q) { return q.id === i; })[0], t = tanks.filter(function (q) { return q.id === i; })[0];
+          if (p) { p.cpu = true; p.mode = 'trained'; p.seat = 0; }
+          if (t) { t.cpu = true; t.ai = 'trained'; if (t.alive) banner(t.team.name + ' LEFT · CPU TAKES OVER', t.team.lite); if (NET.host && tanks[cur] === t && state === 'aim') ai = { t: 0, plan: null }; }
+          if (NET.host && state === 'shop') netCheckKits();
+          hudDirty = true;
+        }
+      }
+    } else if (m.t === 'msg' && m.d) netMsg(m.from, m.d);
+  }
+  function netMsg(from, d) {
+    if (d.k === 'lobby' || d.k === 'start') {
+      if (from !== 1 || !Array.isArray(d.setup) || !Array.isArray(d.sides) || !Array.isArray(d.seats) || !d.opts) return; setup = d.setup; sides = d.sides; seats = d.seats; if (Array.isArray(d.kinds)) { if (d.k === 'start') kindsNow = d.kinds; else kinds = d.kinds; } for (const k in DEF) if (typeof d.opts[k] === 'string') opts[k] = d.opts[k];
+      if (d.k === 'start') startGame(); else if (state === 'menu') drawSetup();
+    } else if (d.k === 'next') { if (from === 1) nextRound(); }
+    else if (d.k === 'lobby0') { if (from === 1) toMenu(); }
+    else if (d.k === 'kit') {
+      if (!NET.host) return; const p = players.filter(function (q) { return q.id === d.id && q.seat === from; })[0]; if (!p) return;
+      p.money = +d.money || 0; p.fuel = +d.fuel || 0; p.items = d.items || {}; p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; });
+      NET.kits[p.id] = true; netCheckKits();
+    } else if (d.k === 'sync') { d.at = Date.now(); NET.queue.push(d); netPump(false); }
+    else if (d.k === 'aim' || d.k === 'fire') {
+      if (d.k === 'fire') netPump(true);
+      const t = tanks[cur]; if (!t || state !== 'aim' || netAuth(cur) || (t.cpu ? from !== 1 : t.pl.seat !== from)) return;
+      t.a = d.a; t.p = d.p; t.w = d.w; t.x = d.x; t.y = d.y; hudDirty = true;
+      if (d.k === 'fire') { if (!(t.ammo[t.w] > 0)) t.ammo[t.w] = 1; NET.ready = false; NET.ghost = true; fire(); NET.ghost = false; }
+    } else if (d.k === 'item') {
+      const t = tanks.filter(function (q) { return q.id === d.tank; })[0], it = item(d.id); if (!t || !it || netAuth(cur)) return;
+      t.pl.items[it.id] = Math.max(1, t.pl.items[it.id] || 0); if (it.shield) t.sh = null; NET.ghost = true; useItem(t, it); NET.ghost = false;
+    }
+  }
+  function netTick() {
+    netPump(false);
+    if (state === 'aim' && (tickN & 7) === 0 && netAuth(cur)) { const t = tanks[cur], sig = t.a + '|' + t.p + '|' + t.w + '|' + t.x + '|' + t.y + '|' + cur; if (sig !== NET.lastAim) { NET.lastAim = sig; netSend({ k: 'aim', a: t.a, p: t.p, w: t.w, x: t.x, y: t.y }); } }
+  }
+  // results wait for the local replay of the shot to finish, within reason
+  function netPump(force) {
+    while (NET.queue.length) {
+      const d = NET.queue[0], age = Date.now() - d.at;
+      if (!force && (state === 'flight' ? age < 15000 : state === 'settle' ? !NET.ready && age < 6000 : false)) return;
+      NET.queue.shift(); netApply(d);
+    }
+  }
+  function netApply(d) {
+    if (d.env) applyEnv(d.env);
+    snapLoad(d.snap); NET.ready = false; shots = []; bullets = []; strikes = []; planes = []; balls = []; salvo = null; if (AU) AU.whistle(null);
+    if (d.pay) { const t = tanks.filter(function (q) { return q.id === d.pay.id; })[0]; if (t) say(t, d.pay.text, 'pay'); }
+    if (d.over) { showOver(); return; }
+    if (d.env) { show(null); snd('start'); amb(); el('env').textContent = envLabel(); }
+    beginTurn(d.snap.cur, true);
+  }
+  function netSync(over) {
+    const d = { k: 'sync', over: !!over, pay: NET.lastPay, snap: snapMake(NET.fresh) }; NET.lastPay = null;
+    if (NET.fresh) { const b = ENV.b; d.env = { key: ENV.key, time: ENV.time, weather: ENV.weather, sky: ENV.sky, g: ENV.g, wall: WALL, fl: b.flavors ? [b.dirt, b.top, b.mud] : null }; NET.fresh = false; }
+    netSend(d);
+  }
+  function applyEnv(e) {
+    const b = BIOMES[e.key] || BIOMES.grass; if (e.fl) { b.dirt = e.fl[0]; b.top = e.fl[1]; b.mud = e.fl[2]; }
+    ENV = { key: e.key, b: b, time: e.time, weather: e.weather, sky: e.sky, g: e.g }; WALL = e.wall; GRAV = 120 * e.g; SOFT = b.soft || 0; FIRM = !!b.firm; JELLO = !!b.jello;
+    buildPal(b); buildBackdrop(); wxT = 4 + rnd() * 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = 20 + rnd() * 80; metT = 8 + rnd() * 12;
+  }
+  function b64(u8) { let o = ''; for (let i = 0; i < u8.length; i += 0x8000) o += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(o); }
+  function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  // the terrain travels as what changed since the last time everyone agreed: mostly long runs of nothing
+  function packG(full) {
+    if (full || !NET.base || NET.base.length !== G.length) NET.base = new Uint8Array(G.length);
+    const base = NET.base, n = G.length, out = []; let i = 0;
+    while (i < n) { const v = G[i] ^ base[i]; let j = i + 1; while (j < n && (G[j] ^ base[j]) === v) j++; let run = j - i; out.push(v); while (run > 127) { out.push((run & 127) | 128); run >>>= 7; } out.push(run); i = j; }
+    base.set(G); return b64(Uint8Array.from(out));
+  }
+  function unpackG(str) {
+    const d = unb64(str), base = NET.base, n = base.length; let i = 0, k = 0;
+    while (k < d.length && i < n) { const v = d[k++]; let run = 0, sh = 0, b; do { b = d[k++]; run |= (b & 127) << sh; sh += 7; } while (b & 128); const e = Math.min(n, i + run); if (v) for (; i < e; i++) base[i] ^= v; else i = e; }
+    G.set(base);
+  }
+  function snapMake(full) {
+    return { full: !!full, W: W, g: packG(full), wind: wind, cur: cur, round: round,
+      tanks: tanks.map(function (t) { return { id: t.id, x: t.x, y: t.y, a: t.a, p: t.p, w: t.w, hp: t.hp, alive: t.alive, cpu: t.cpu, ai: t.ai, sh: t.sh ? { kind: t.sh.kind, hp: t.sh.hp, max: t.sh.max, col: t.sh.col, flash: 0 } : null, beacon: t.beacon }; }),
+      players: players.map(function (p) { return { id: p.id, money: p.money, earned: p.earned, got: p.got, kills: p.kills, wins: p.wins, fuel: p.fuel, items: p.items, cpu: p.cpu, mode: p.mode, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }; }),
+      mines: mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: m.own ? m.own.id : -1 }; }) };
+  }
+  function snapLoad(sn) {
+    const byId = function (list, id) { for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; };
+    if (sn.full) { W = sn.W; G = new Uint8Array(W * H); NET.base = new Uint8Array(W * H); }
+    if (!NET.base || NET.base.length !== G.length) return;               // never saw this round begin
+    unpackG(sn.g); wind = sn.wind; round = sn.round;
+    sn.players.forEach(function (d) { const p = byId(players, d.id); if (!p) return; p.money = d.money; p.earned = d.earned; p.got = d.got; p.kills = d.kills; p.wins = d.wins; p.fuel = d.fuel; p.items = d.items || {}; p.cpu = d.cpu; p.mode = d.mode; p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; }); });
+    if (sn.full) {
+      tanks = sn.tanks.map(function (d) { const pl = byId(players, d.id); return { id: d.id, pl: pl, kind: pl.kind, team: pl.col, side: pl.side, cpu: d.cpu, ai: d.ai, sh: null, chute: false, threat: 0, lastHit: null, x: d.x, y: d.y, a: d.a, p: d.p, hp: d.hp, alive: d.alive, w: d.w, vy: 0, fall: 0, burn: 0, trace: null, beacon: null, ammo: pl.ammo }; });
+      says = []; pot = null; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; cones = []; paused = false; buildTankHud();
+    }
+    sn.tanks.forEach(function (d) {
+      const t = byId(tanks, d.id); if (!t) return;
+      if (t.alive && !d.alive) { booms.push({ x: t.x, y: t.y - 3, r: 13, t: 0, kind: 'fire' }); snd('death', 13); say(t, pick(SAY_DIE), 'die'); }
+      t.x = d.x; t.y = d.y; t.a = d.a; t.p = d.p; t.w = d.w; t.hp = d.hp; t.alive = d.alive; t.cpu = d.cpu; t.ai = d.ai; t.sh = d.sh; t.beacon = d.beacon; t.ammo = t.pl.ammo; t.vy = 0; t.fy = 0; t.fall = 0; t.chute = false;
+    });
+    mines = sn.mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: byId(tanks, m.own) }; });
+    hudDirty = true; if (sn.full) snapCam();
+  }
+  function netKitDone() {
+    const p = players.filter(function (q) { return q.seat === NET.me && !q.cpu; })[0];
+    el('wait-text').textContent = 'Waiting for the other players to finish in the shop…'; show('wait');
+    if (NET.host) { if (p) NET.kits[p.id] = true; netCheckKits(); }
+    else if (p) netSend({ k: 'kit', id: p.id, money: p.money, fuel: p.fuel, items: p.items, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }, 1);
+  }
+  function netCheckKits() {
+    if (!NET.host || state !== 'shop' || shopPl) return;
+    if (!players.every(function (p) { return p.cpu || NET.kits[p.id]; })) return;
+    NET.kits = {}; NET.fresh = true; show(null); newMatch();
+  }
+  function netLink() { return location.origin + location.pathname + '?join=' + NET.code; }
+  function quitMatch() { if (NET.on) { if (NET.host) { netSend({ k: 'lobby0' }); netRaw({ t: 'lock', on: false }); } else netClose(); } toMenu(); }
+
   // ---------- menu ----------
   const OPTS = {
     walls: { label: 'WALLS', vals: ['out', 'rubber', 'spring', 'wrap', 'random'], names: { out: 'OPEN', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' } },
@@ -1652,31 +1830,43 @@
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
     const tm = opts.teams === 'on';
     el('opts').innerHTML = Object.keys(OPTS).map(function (k) { return '<button class="slot opt" data-opt="' + k + '"><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
-    el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '"><i style="background:' + t.main + '"></i><span>' + t.name + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name) + '</b></button>' + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-label="Team">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
+    el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '"><i style="background:' + t.main + '"></i><span>' + t.name + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name).replace('HUMAN', NET.on ? (seats[i] === NET.me ? 'YOU' : 'ONLINE') : 'HUMAN') + '</b></button>' + (m ? '<button class="slot kind" data-kind="' + i + '" aria-label="Vehicle: ' + (kinds[i] ? KINDS[kinds[i] - 1].name : 'random') + '">' + (kinds[i] ? '<img alt="" src="' + tankSprite(t, kinds[i] - 1, false).toDataURL() + '">' : '?') + '</button>' : '') + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-label="Team">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
     const on = []; for (let i = 0; i < 8; i++) if (setup[i]) on.push(i);
     const split = on.some(function (i) { return sides[i] !== sides[on[0]]; }), bad = on.length < 2 ? 'Pick at least two tanks.' : tm && !split ? 'Put the tanks on at least two teams.' : '';
-    el('btn-start').disabled = !!bad;
-    el('setup-note').textContent = bad || (on.filter(function (i) { return setup[i] === 1; }).length > 1 ? 'Hot-seat: pass the device between shots.' : 'Tap a tank to change who drives it.');
+    el('btn-start').disabled = !!bad || (NET.on && !NET.host); el('btn-start').hidden = NET.on && !NET.host;
+    el('net-off').hidden = NET.on; el('net-on').hidden = !NET.on; el('net-code').textContent = NET.code; el('card-menu').classList.toggle('guest', NET.on && !NET.host);
+    el('setup-note').textContent = NET.note && !NET.on ? NET.note : NET.on ? (NET.host ? (NET.peers.length ? NET.peers.length + (NET.peers.length > 1 ? ' players have' : ' player has') + ' joined. ' + (bad || 'Start when everyone is in.') : 'Share the code or the link. Waiting for players\u2026') : 'You are in. Waiting for the host to start.') : bad || (on.filter(function (i) { return setup[i] === 1; }).length > 1 ? 'Hot-seat: pass the device between shots.' : 'Tap a tank to change who drives it.');
   }
-  function show(id) { ['menu', 'over', 'pause', 'shop', 'score'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
-  function toMenu() { says = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; shots = []; hudDirty = true; drawSetup(); show('menu'); snapCam(); }
-  function start() { startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
+  function show(id) { ['menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
+  function toMenu() { says = []; NET.queue = []; NET.kits = {}; shopPl = null; shopQ = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; shots = []; hudDirty = true; drawSetup(); show('menu'); snapCam(); }
+  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
   function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 
   // ---------- input ----------
-  el('slots').addEventListener('click', function (e) { const c = e.target.closest('[data-side]'), b = e.target.closest('[data-slot]'); if (c) { const i = +c.getAttribute('data-side'); sides[i] = (sides[i] + 1) % 4; } else if (b) { const i = +b.getAttribute('data-slot'); setup[i] = (setup[i] + 1) % MODES.length; } else return; drawSetup(); snd('ui'); });
+  el('slots').addEventListener('click', function (e) { const c = e.target.closest('[data-side]'), b = e.target.closest('[data-slot]'); const kd = e.target.closest('[data-kind]'); if (NET.on && !NET.host) return; if (kd) { const i = +kd.getAttribute('data-kind'); kinds[i] = (kinds[i] + 1) % (KINDS.length + 1); } else if (c) { const i = +c.getAttribute('data-side'); sides[i] = (sides[i] + 1) % 4; } else if (b) { const i = +b.getAttribute('data-slot'); if (NET.on) { if (seats[i]) return; setup[i] = setup[i] === 0 ? 2 : (setup[i] + 1) % MODES.length; } else setup[i] = (setup[i] + 1) % MODES.length; } else return; drawSetup(); netLobby(); snd('ui'); });
   function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   function toggleSound() { if (!AU) return; AU.unlock(); AU.set(!AU.get()); drawSound(); snd('ui'); }
   Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.addEventListener('click', toggleSound); });
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU) AU.unlock(); }, true); });
   drawSound();
-  el('opts').addEventListener('click', function (e) { const b = e.target.closest('[data-opt]'); if (!b) return; const k = b.getAttribute('data-opt'), v = OPTS[k].vals; opts[k] = v[(v.indexOf(opts[k]) + 1) % v.length]; store('ffe-opts', JSON.stringify(opts)); drawSetup(); snd('ui'); });
-  el('btn-start').addEventListener('click', startGame);
-  el('btn-again').addEventListener('click', function () { if (final) startGame(); else nextRound(); });
+  el('opts').addEventListener('click', function (e) { const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return; const k = b.getAttribute('data-opt'), v = OPTS[k].vals; opts[k] = v[(v.indexOf(opts[k]) + 1) % v.length]; store('ffe-opts', JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); });
+  function hostStart() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats }); } startGame(); }
+  el('btn-start').addEventListener('click', hostStart);
+  el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
+  el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });
+  function joinNow() { const c = el('join-code').value.toUpperCase().replace(/[^0-9A-F]/g, ''); if (c.length !== 6) { NET.note = 'Type the six-character game code.'; drawSetup(); return; } el('join-code').blur(); netOpen({ t: 'join', code: c }); }
+  el('btn-join').addEventListener('click', joinNow);
+  el('btn-leave').addEventListener('click', function () { netClose(); toMenu(); });
+  el('btn-wait-leave').addEventListener('click', quitMatch);
+  el('btn-link').addEventListener('click', function () {
+    const url = netLink(), b = el('btn-link'), done = function () { b.textContent = 'COPIED'; setTimeout(function () { b.textContent = 'COPY LINK'; }, 1500); };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: 'Fire for Effect', text: 'Join my game: ' + NET.code, url: url }).catch(function () { /* dismissed */ });
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('Game link', url); }); else prompt('Game link', url);
+  });
   el('btn-score').addEventListener('click', openScore);
   el('btn-score-close').addEventListener('click', function () { setPause(false); });
   el('btn-shop-done').addEventListener('click', shopNext);
-  el('btn-shop-quit').addEventListener('click', toMenu);
+  el('btn-shop-quit').addEventListener('click', quitMatch);
   el('tab-w').addEventListener('click', function () { shopTab = 'w'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('tab-i').addEventListener('click', function () { shopTab = 'i'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('shop-list').addEventListener('click', function (e) {
@@ -1686,11 +1876,11 @@
     snd('weapon'); drawShop();
   });
   el('itm').addEventListener('click', function () { if (picking && pickMode === 'i') closePicker(); else openPicker('i'); });
-  el('btn-setup').addEventListener('click', toMenu);
+  el('btn-setup').addEventListener('click', quitMatch);
   el('btn-menu').addEventListener('click', function () { setPause(true); });
   el('btn-resume').addEventListener('click', function () { setPause(false); });
-  el('btn-quit').addEventListener('click', toMenu);
-  el('fire').addEventListener('click', function () { if (state === 'aim' && !tanks[cur].cpu) fire(); });
+  el('btn-quit').addEventListener('click', quitMatch);
+  el('fire').addEventListener('click', function () { if (state === 'aim' && !locked(tanks[cur])) fire(); });
   el('wpn').addEventListener('click', function () { if (picking && pickMode === 'w') closePicker(); else openPicker('w'); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
     const k = b.getAttribute('data-k');
@@ -1699,22 +1889,23 @@
   });
   const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd', a: 'ml', A: 'ml', d: 'mr', D: 'mr' };
   document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') joinNow(); return; }
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state !== 'menu' && state !== 'over') setPause(!paused); return; }
     if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
-    if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled) startGame(); return; }
+    if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled) hostStart(); return; }
     if (state === 'over') { if (e.key === 'Enter') el('btn-again').click(); return; }
-    if (state === 'shop') { if (e.key === 'Enter') shopNext(); return; }
+    if (state === 'shop') { if (e.key === 'Enter' && shopPl) shopNext(); return; }
     if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); openScore(); return; }
     const k = KEYS[e.key];
     if (k) { e.preventDefault(); if (!held[k]) { nudge(k, 1); held[k] = { t: 0, acc: 0 }; } }
-    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat && state === 'aim' && !tanks[cur].cpu) fire(); }
+    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat && state === 'aim' && !locked(tanks[cur])) fire(); }
     else if (e.key === 'q' || e.key === 'Q') cycleWeapon(-1);
     else if (e.key === 'e' || e.key === 'E' || e.key === 'Tab') { e.preventDefault(); cycleWeapon(1); }
   });
   document.addEventListener('keyup', function (e) { const k = KEYS[e.key]; if (k) delete held[k]; });
   // drag anywhere on the field: sideways swings the barrel, up and down sets the power
   let drag = null;
-  cv.addEventListener('pointerdown', function (e) { closePicker(); if (state !== 'aim' || paused || tanks[cur].cpu) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+  cv.addEventListener('pointerdown', function (e) { closePicker(); if (state !== 'aim' || paused || locked(tanks[cur])) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
   cv.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag.id) return;
     drag.ax += (e.clientX - drag.x) * 0.45; drag.ay += (e.clientY - drag.y) * 0.4; drag.x = e.clientX; drag.y = e.clientY;
@@ -1740,6 +1931,7 @@
   }
 
   layout(); generate(20261128); drawSetup(); show('menu'); snapCam();
+  { const jm = /[?&]join=([0-9a-fA-F]{6})/.exec(location.search); if (jm) { el('join-code').value = jm[1].toUpperCase(); netOpen({ t: 'join', code: jm[1].toUpperCase() }); } }
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { /* offline play is optional */ });
 
@@ -1748,9 +1940,10 @@
     get state() { return state; }, get tanks() { return tanks; }, get cur() { return cur; }, get wind() { return wind; }, set wind(v) { wind = v; },
     get moves() { return moves; }, get fireN() { return fireN; }, get bullets() { return bullets; }, get mines() { return mines; }, get strikes() { return strikes; }, get planes() { return planes; }, get balls() { return balls; }, get grains() { return grains; }, get shots() { return shots; }, get W() { return W; }, H: H, get G() { return G; },
     get view() { return { S: S, VW: VW, VH: VH, camX: camX, camY: camY }; },
+    get net() { return NET; }, get seats() { return seats; }, get kinds() { return kinds; }, KINDS: KINDS, netOpen: netOpen, hostStart: hostStart, get shopPl() { return shopPl; },
     get says() { return says; }, get pot() { return pot; },
     start: start, startGame: startGame, shopNext: shopNext, nextRound: nextRound, get players() { return players; }, get round() { return round; }, get sides() { return sides; }, get setup() { return setup; }, useItem: useItem, item: item, moveTank: moveTank, plan: plan, simShot: simShot, step: step, WEAPONS: WEAPONS, ITEMS: ITEMS, get final() { return final; },
-    fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length }; }, tick: tick, step: step, WEAPONS: WEAPONS, setup: setup, simShot: simShot,
+    fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length }; }, tick: tick, step: step, WEAPONS: WEAPONS, simShot: simShot,
     count: function () { const n = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < G.length; i++) n[G[i] & 7]++; return n; }
   };
 })();
