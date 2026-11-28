@@ -25,7 +25,11 @@
     { name: 'RED', main: '#e0524a', dark: '#8f2a2e', lite: '#ff9a8a' },
     { name: 'BLUE', main: '#4a8fe0', dark: '#27508f', lite: '#a8d0ff' },
     { name: 'GREEN', main: '#5cb850', dark: '#2f7036', lite: '#b4f0a0' },
-    { name: 'GOLD', main: '#e8b83a', dark: '#9a7420', lite: '#fff0a0' }
+    { name: 'GOLD', main: '#e8b83a', dark: '#9a7420', lite: '#fff0a0' },
+    { name: 'PURPLE', main: '#a05ce0', dark: '#5a2f8f', lite: '#d8b4ff' },
+    { name: 'ORANGE', main: '#f07a2c', dark: '#9a4416', lite: '#ffc08a' },
+    { name: 'CYAN', main: '#3cc8d8', dark: '#1f7480', lite: '#b0f4ff' },
+    { name: 'PINK', main: '#f070b8', dark: '#9a3a70', lite: '#ffc0e4' }
   ];
   // ai: the computer may choose it. Everything else about a weapon is read where it is used.
   const WEAPONS = [
@@ -62,6 +66,31 @@
     { id: 'rain', name: 'RAIN MAKER', ammo: 2, r: 14, fill: WATER },
     { id: 'tracer', name: 'TRACER', ammo: 5, tracer: true }
   ];
+  const COST = { heavy: 1500, bnuke: 5000, nuke: 12000, cluster: 1500, mirv: 9000, area: 3000, layer: 2000, barrage: 6000, scatter: 2000, disco: 3500, skipper: 1200, roller: 1500, digger: 1500, buster: 4000, drone: 3500, guided: 3000, air: 5000, rod: 9000, ion: 8000, broken: 14000, plasma: 2000, minigun: 4000, lance: 2500, inferno: 2500, excav: 800, dirt: 500, mover: 1200, mother: 2500, mud: 600, rain: 600, tracer: 100 };
+  WEAPONS.forEach(function (w) { w.cost = COST[w.id] || 0; w.mass = ['bnuke', 'nuke', 'mirv', 'barrage', 'cluster', 'scatter', 'disco', 'area', 'air'].indexOf(w.id) >= 0; });
+  // things a tank carries besides shells. shield: soaks damage until it is spent (a canopy: one hit from above, then gone). passive: works by itself.
+  const ITEMS = [
+    { id: 'sh_light', name: 'LIGHT SHIELD', cost: 1500, shield: 'light', hp: 40, col: '#8ad4ff' },
+    { id: 'sh_med', name: 'MEDIUM SHIELD', cost: 3000, shield: 'medium', hp: 80, col: '#4a8fe0' },
+    { id: 'sh_spring', name: 'SPRINGY SHIELD', cost: 4000, shield: 'spring', hp: 60, col: '#7dff5a' },
+    { id: 'sh_heavy', name: 'HEAVY SHIELD', cost: 6000, shield: 'heavy', hp: 160, col: '#ffce5c' },
+    { id: 'canopy', name: 'CANOPY PLATFORM', cost: 600, shield: 'canopy', hp: 1, col: '#c8ccd8' },
+    { id: 'chute', name: 'PARACHUTE', cost: 800, passive: true },
+    { id: 'health', name: 'HEALTH PACK', cost: 2500, heal: 50 },
+    { id: 'fuel', name: 'FUEL +50', cost: 500, fuel: 50 }
+  ];
+  function item(id) { for (let i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id) return ITEMS[i]; return null; }
+  // computer players. acc: chance a shot is laid on target. use: how often it reaches for something special.
+  const AIS = {
+    nub: { name: 'NUB', acc: 0.1, use: 0.15 },
+    lobber: { name: 'LOBBER', acc: 0.3, use: 0.3, style: 'lob' },
+    tosser: { name: 'TOSSER', acc: 0.3, use: 0.3, style: 'flat' },
+    trained: { name: 'TRAINED', acc: 0.3, use: 0.35, pick: 'near' },
+    vet: { name: 'VETERAN', acc: 0.5, use: 0.45, pick: 'threat' },
+    expert: { name: 'EXPERT', acc: 0.75, use: 0.55, pick: 'threat' },
+    cyborg: { name: 'CYBORG', acc: 0.9, use: 0.85, pick: 'mass', mass: true }
+  };
+  const MODES = ['off', 'human', 'nub', 'lobber', 'tosser', 'trained', 'vet', 'expert', 'cyborg'];
   const BOMBLET = { id: 'bomblet', r: 8, dmg: 18 }, DISCO = { id: 'disco2', r: 10, dmg: 20, disco: true };
   const MINE = { id: 'mine', r: 11, dmg: 34, mine: true }, AIRBOMB = { id: 'airbomb', r: 12, dmg: 32 }, NAPALM = { id: 'napalm', r: 6, dmg: 10, napalm: 8 };
   const NEON = ['#ff4fd8', '#4ff0ff', '#7dff5a', '#ffe14f', '#b06bff', '#ff8a3c'];
@@ -383,10 +412,17 @@
   let again = false, ambSet = null;
   function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
-  let opts = { walls: 'out', grav: 'auto', biome: 'random' };
-  try { const so = JSON.parse(store('ffe-opts') || 'null'); if (so) ['walls', 'grav', 'biome'].forEach(function (k) { if (typeof so[k] === 'string') opts[k] = so[k]; }); } catch (e) { /* keep the defaults */ }
-  let setup = [1, 2, 0, 0];        // per team: 0 off, 1 human, 2 computer
-  try { const sv = JSON.parse(store('ffe-setup') || 'null'); if (Array.isArray(sv) && sv.length === 4) setup = sv.map(function (v) { return v === 1 || v === 2 ? v : 0; }); } catch (e) { /* keep the default */ }
+  const DEF = { walls: 'out', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', arms: 'buy', teams: 'off' };
+  let opts = {}; for (const k in DEF) opts[k] = DEF[k];
+  try { const so = JSON.parse(store('ffe-opts') || 'null'); if (so) for (const k in DEF) if (typeof so[k] === 'string') opts[k] = so[k]; } catch (e) { /* keep the defaults */ }
+  let setup = [1, 6, 0, 0, 0, 0, 0, 0];   // per colour: an index into MODES
+  let sides = [0, 1, 0, 1, 0, 1, 0, 1];   // per colour: team A-D, used in a team game
+  try { const sv = JSON.parse(store('ffe-setup3') || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
+  // a game is several rounds; players carry money, weapons and kit from one to the next
+  let players = [], round = 0, RATE = 1, blame = null, final = false, shopQ = [], shopPl = null, shopTab = 'w';
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function earn(p, base) { const v = Math.round(base * RATE); p.money += v; p.earned += v; p.got += v; }
+  function sidesAlive() { const seen = []; for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && seen.indexOf(tanks[i].side) < 0) seen.push(tanks[i].side); return seen.length; }
 
   function surfaceAt(x) { for (let y = 0; y < H; y++) if (solid(G[y * W + x])) return y; return H - 1; }
   function rollEnv() {
@@ -402,10 +438,10 @@
   function newMatch() {
     rollEnv();
     generate((Math.random() * 1e9) | 0);
-    const ids = []; for (let i = 0; i < 4; i++) if (setup[i]) ids.push(i);
-    const order = ids.slice().sort(function () { return rnd() - 0.5; }), slot = (W - 90) / order.length;
+    const order = players.slice().sort(function () { return rnd() - 0.5; }), slot = (W - 90) / order.length;
     tanks = [];
-    order.forEach(function (id, k) {
+    order.forEach(function (pl, k) {
+      const id = pl.id; pl.fuel = Math.max(pl.fuel, 25);
       const x = Math.round(45 + slot * (k + 0.5) + (rnd() - 0.5) * slot * 0.45); let y = surfaceAt(x);
       let wt = y; while (wt > 0 && (G[(wt - 1) * W + x] & 7) === WATER) wt--;
       if (wt < y) y = wt - 3;                                           // stood in water: build an island
@@ -415,8 +451,8 @@
         for (let yy = edge ? y + 2 : 0; yy < y + (edge ? 2 : 0); yy++) if (!edge) G[yy * W + xx] = 0;
         for (let yy = y + (edge ? 2 : 0); yy < H && !solid(G[yy * W + xx]); yy++) G[yy * W + xx] = DIRT | (yy - y < 2 && !edge ? GRASS : 2) << 3;
       }
-      tanks.push({ id: id, team: TEAMS[id], cpu: setup[id] === 2, x: x, y: y, a: x < W / 2 ? 60 : 120, p: 60, hp: 100, alive: true, w: 0, vy: 0, fall: 0,
-        burn: 0, trace: null, beacon: null, ammo: WEAPONS.map(function (w) { return w.ammo; }) });
+      tanks.push({ id: id, pl: pl, team: pl.col, side: pl.side, cpu: pl.cpu, ai: pl.mode, sh: null, chute: false, threat: 0, lastHit: null, x: x, y: y, a: x < W / 2 ? 60 : 120, p: 60, hp: 100, alive: true, w: 0, vy: 0, fall: 0,
+        burn: 0, trace: null, beacon: null, ammo: pl.ammo });
     });
     tanks.sort(function (a, b) { return a.id - b.id; });
     shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvo = null;
@@ -425,7 +461,7 @@
     el('env').textContent = ENV.b.name + (ENV.sky === 'night' || ENV.sky === 'marsnight' ? ' \u00B7 NIGHT' : ENV.time === 'dawn' && ENV.sky === 'dawn' ? ' \u00B7 DAWN' : '') + (WEATHER[ENV.weather] && !ENV.b.like ? ' \u00B7 ' + WEATHER[ENV.weather] : '') + (ENV.g !== 1 ? ' \u00B7 ' + Math.round(ENV.g * 100) + '% G' : '') + (WALL !== 'out' ? ' \u00B7 ' + WALL.toUpperCase() + ' WALLS' : '');
   }
   function beginTurn(i) {
-    cur = i; state = 'aim'; const t = tanks[cur];
+    cur = i; state = 'aim'; blame = null; const t = tanks[cur];
     if (t.beacon && t.beacon.spent) t.beacon = null;                     // a beacon lasts for the one shot after the tracer
     if (t.ammo[t.w] <= 0) t.w = 0;
     banner(t.team.name + (t.cpu ? ' IS AIMING' : ' — YOUR SHOT'), t.team.lite);
@@ -433,18 +469,26 @@
     hudDirty = true; snd('turn');
   }
   function nextTurn() {
-    const alive = tanks.filter(function (t) { return t.alive; });
-    if (alive.length <= 1) return gameOver(alive[0]);
+    if (sidesAlive() <= 1) return endRound();
     let i = cur;
     do { i = (i + 1) % tanks.length; if (i === 0) wind = clamp(wind + Math.round((rnd() - 0.5) * 8), -10, 10); } while (!tanks[i].alive);
     beginTurn(i);
   }
-  function gameOver(t) {
-    state = 'over'; hudDirty = true;
-    el('over-title').textContent = t ? t.team.name + ' WINS' : 'NOBODY WINS';
-    el('over-title').style.color = t ? t.team.lite : '';
-    el('over-sub').textContent = t ? (t.cpu ? 'The computer holds the field.' : 'Last tank standing, ' + Math.ceil(t.hp) + ' armour left.') : 'The field is empty.';
-    show('over'); snd(t && !t.cpu ? 'win' : 'lose'); amb(true);
+  function endRound() {
+    const alive = tanks.filter(function (t) { return t.alive; }), side = alive.length ? alive[0].side : null, tm = opts.teams === 'on';
+    alive.forEach(function (t) { earn(t.pl, t.hp * 20); });               // armour brought home is paid for
+    if (side !== null) players.forEach(function (p) { if (p.side === side) p.wins++; });
+    final = round >= +opts.rounds; state = 'over'; hudDirty = true; closePicker();
+    let title = alive.length ? (tm ? 'TEAM ' + 'ABCD'[side - 10] : alive[0].team.name) + ' WINS ROUND ' + round : 'NOBODY WINS ROUND ' + round, col = alive.length ? alive[0].team.lite : '';
+    if (final) {
+      const top = players.slice().sort(function (a, b) { return b.earned - a.earned; })[0];
+      if (tm) { const sum = {}; players.forEach(function (p) { sum[p.side] = (sum[p.side] || 0) + p.earned; }); let bs = null; for (const k in sum) if (bs === null || sum[k] > sum[bs]) bs = k; title = 'TEAM ' + 'ABCD'[bs - 10] + ' WINS THE WAR'; col = top.col.lite; }
+      else { title = top.col.name + ' WINS THE WAR'; col = top.col.lite; }
+    }
+    el('over-title').textContent = title; el('over-title').style.color = col;
+    el('over-sub').textContent = final ? 'Final standings after ' + round + (round > 1 ? ' rounds.' : ' round.') : 'Round ' + round + ' of ' + opts.rounds + '. The shop opens next.';
+    el('over-table').innerHTML = scoreTable(); el('btn-again').textContent = final ? 'NEW GAME' : 'NEXT ROUND';
+    show('over'); snd(alive.length && !alive[0].cpu ? 'win' : 'lose'); amb(true);
   }
 
   // ---------- shots ----------
@@ -453,6 +497,7 @@
   function fire() {
     if (state !== 'aim' || paused) return;
     const t = tanks[cur], w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p);
+    blame = t; t.threat += 1 + (w.cost || 0) / 1500;
     if (t.ammo[t.w] !== Infinity) t.ammo[t.w]--;
     closePicker();
     if (w.gun) { if (t.beacon) t.beacon.spent = true; salvo = { t: t, w: w, time: w.gun, acc: 0, n: 0 }; state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
@@ -485,6 +530,11 @@
       if (WALL !== 'out' && (nx < 0 || nx >= W)) {                        // side walls: wrap round, or bounce (a spring wall adds speed)
         if (WALL === 'wrap') nx += nx < 0 ? W : -W;
         else { const e = WALL === 'spring' ? 1.25 : 0.92; s.vx = -s.vx * e; dx = -dx * e; if (WALL === 'spring') s.vy *= 1.08; nx = nx < 0 ? 0.5 : W - 0.5; if (real) { snd(WALL === 'spring' ? 'spring' : 'bounce'); for (let q = 0; q < 6; q++) sparks.push({ x: nx, y: ny, vx: (nx < 5 ? 1 : -1) * rnd() * 50, vy: (rnd() - 0.5) * 60, life: 0.3, col: WALL === 'spring' ? '#7dff5a' : '#ff9a3c', g: 0.4 }); } }
+      }
+      if (real) for (let q = 0; q < tanks.length; q++) {                  // shields that meet a shell before the tank does
+        const o = tanks[q]; if (!o.alive || !o.sh || (o === s.own && s.t < 0.5)) continue;
+        if (o.sh.kind === 'spring') { const ex = nx - o.x, ey = ny - (o.y - 4), d2 = ex * ex + ey * ey; if (d2 < 169 && ex * s.vx + ey * s.vy < 0) { const d = Math.sqrt(d2) || 1, ux = ex / d, uy = ey / d, dot = s.vx * ux + s.vy * uy; s.vx = (s.vx - 2 * dot * ux) * 0.9; s.vy = (s.vy - 2 * dot * uy) * 0.9; o.sh.hp -= 12; o.sh.flash = 0.3; snd('spring'); for (let z = 0; z < 6; z++) sparks.push({ x: nx, y: ny, vx: ux * 60 + (rnd() - 0.5) * 50, vy: uy * 60 + (rnd() - 0.5) * 50, life: 0.3, col: '#7dff5a', g: 0.4 }); if (o.sh.hp <= 0) { o.sh = null; hudDirty = true; snd('steam'); } return 0; } }
+        else if (o.sh.kind === 'canopy' && s.vy > 0 && Math.abs(nx - o.x) <= 10 && ny >= o.y - 18 && ny <= o.y - 15) return 1;   // bursts on the roof
       }
       const ix = Math.floor(nx), iy = Math.floor(ny);
       if (ix < -80 || ix >= W + 80 || iy >= H) return 2;
@@ -638,7 +688,7 @@
         if (ix < -60 || ix >= W + 60 || iy >= H) { dead = true; break; }
         if (iy < 0 || ix < 0 || ix >= W) continue;
         const tt = hitsTank(b.x, b.y, { own: b.own, t: b.age });
-        if (tt) { damage(tt, 2); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
+        if (tt) { damage(tt, 2, b.vy > 150 ? tt.y - 20 : tt.y); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
         const c = G[iy * W + ix], m = c & 7;
         if (solid(c)) { if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (rnd() - 0.5) * 30, vy: -25 - rnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
         else if (m === WATER) { b.life -= 0.05; if (rnd() < 0.1) sparks.push({ x: b.x, y: b.y, vx: 0, vy: -20, life: 0.2, col: '#bfe6ff', g: 1 }); }
@@ -966,11 +1016,19 @@
     for (let i = 0; i < tanks.length; i++) {
       const t = tanks[i]; if (!t.alive) continue;
       const dx = Math.max(Math.abs(x - t.x) - 6, 0), dy = Math.max(Math.abs(y - (t.y - 3)) - 3, 0), d = Math.sqrt(dx * dx + dy * dy), reach = r * 1.45;
-      if (d < reach) damage(t, dmg * (1 - d / reach) * (d < 2 ? 1.15 : 1));
+      if (d < reach) damage(t, dmg * (1 - d / reach) * (d < 2 ? 1.15 : 1), y);
     }
   }
-  function damage(t, n) {
+  // srcY: where it came from (a canopy only stops what comes from above). raw: nothing soaks it (a fall).
+  function damage(t, n, srcY, raw) {
     n = Math.round(n); if (n <= 0 || !t.alive) return;
+    if (!raw && t.sh && (t.sh.kind !== 'canopy' || (srcY !== undefined && srcY < t.y - 8))) {
+      const a = t.sh.kind === 'canopy' ? n : Math.min(n, t.sh.hp); t.sh.hp -= t.sh.kind === 'canopy' ? 1 : a; n -= a;   // a canopy takes one hit from above whole, and is gone t.sh.flash = 0.3; hudDirty = true; snd('ping');
+      if (t.sh.hp <= 0) { t.sh = null; snd('steam'); for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 20, y: t.y - 6 - rnd() * 10, vx: (rnd() - 0.5) * 80, vy: -20 - rnd() * 60, life: 0.4 + rnd() * 0.4, col: '#bfe6ff', g: 0.8 }); }
+      if (n <= 0) return;
+    }
+    const took = Math.min(n, t.hp);
+    if (blame) { t.lastHit = blame; if (blame !== t && blame.side !== t.side) { earn(blame.pl, took * 10); blame.threat += took / 10; } }
     t.hp = Math.max(0, t.hp - n); t.flash = 0.35; hudDirty = true; snd('hit', n);
     for (let i = 0; i < floats.length; i++) if (floats[i].tank === t && floats[i].t < 0.5) { floats[i].n += n; floats[i].t = Math.min(floats[i].t, 0.15); return; }
     floats.push({ x: t.x, y: t.y - 14, n: n, t: 0, col: t.team.lite, tank: t });
@@ -1009,24 +1067,25 @@
     let falling = false;
     for (let i = 0; i < tanks.length; i++) {
       const t = tanks[i]; if (!t.alive) continue;
-      if (t.flash > 0) t.flash -= DT;
+      if (t.flash > 0) t.flash -= DT; if (t.sh && t.sh.flash > 0) t.sh.flash -= DT;
       if (fireN) {
         let n = 0; for (let yy = t.y - 8; yy <= t.y + 1; yy++) for (let xx = t.x - 7; xx <= t.x + 7; xx++) if ((cell(xx, yy) & 7) === FIRE) n++;
         t.burn += n * 0.002; if (t.burn >= 3) { damage(t, t.burn | 0); t.burn -= t.burn | 0; }
       }
       if (support(t) < 3 && t.y < H - FLOOR) {
-        falling = true; t.vy = Math.min(t.vy + GRAV * DT, 200); t.fy = (t.fy || 0) + t.vy * DT;
+        falling = true; if (!t.chute && t.fall > 7 && t.pl.items.chute > 0) { t.chute = true; t.pl.items.chute--; snd('weapon'); }
+        t.vy = Math.min(t.vy + GRAV * DT, t.chute ? 26 : 200); t.fy = (t.fy || 0) + t.vy * DT;
         while (t.fy >= 1 && support(t) < 3 && t.y < H - FLOOR) { t.y++; t.fy--; t.fall++; }
       } else if (t.vy) {
-        if (t.fall > 12) damage(t, (t.fall - 12) * 1.4); if (t.fall > 3) snd('thud');
-        t.vy = 0; t.fy = 0; t.fall = 0;
+        if (t.fall > 12 && !t.chute) damage(t, (t.fall - 12) * 1.4, undefined, true); if (t.fall > 3) snd('thud');
+        t.vy = 0; t.fy = 0; t.fall = 0; t.chute = false;
       }
     }
     return falling;
   }
   function killDead() {
     let any = false;
-    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && t.hp <= 0) { t.alive = false; any = true; hudDirty = true; burst(t.x, t.y - 3, { r: 13, dmg: 30 }); banner(t.team.name + ' IS OUT', t.team.lite); } }
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && t.hp <= 0) { t.alive = false; t.sh = null; any = true; hudDirty = true; const k = t.lastHit; let note = ''; if (k && k !== t && k.side !== t.side) { k.pl.kills++; earn(k.pl, 2500); note = ' \u00B7 ' + k.team.name + ' +$' + fmt(2500 * RATE); } burst(t.x, t.y - 3, { r: 13, dmg: 30 }); banner(t.team.name + ' IS OUT' + note, t.team.lite); } }
     return any;
   }
 
@@ -1038,23 +1097,69 @@
     return null;
   }
   function plan(t) {
-    const foes = tanks.filter(function (o) { return o.alive && o !== t; }); if (!foes.length) return { a: 90, p: 40, w: 0 };
-    const foe = foes[(rnd() * foes.length) | 0]; let best = null, bd = 1e9;
+    const A = AIS[t.ai] || AIS.trained, far = function (o) { return Math.abs(o.x - t.x); };
+    const foes = tanks.filter(function (o) { return o.alive && o.side !== t.side; }); if (!foes.length) return { a: 90, p: 40, w: 0 };
+    let foe = foes[(rnd() * foes.length) | 0];
+    if (A.pick === 'near') foes.forEach(function (o) { if (far(o) < far(foe)) foe = o; });                 // walks its fire in on whoever is closest
+    else if (A.pick === 'threat') foes.forEach(function (o) { if (o.threat > foe.threat) foe = o; });      // whoever has fired the most, the biggest and the straightest
+    else if (A.pick === 'mass') { let bs = -1; foes.forEach(function (o) { let sc = o.threat * 0.02; foes.forEach(function (q) { if (q !== o && Math.abs(q.x - o.x) < 70) sc += 1; }); if (sc > bs) { bs = sc; foe = o; } }); }   // the thickest clump
+    let w = 0; const own = [], dist = far(foe);
+    for (let i = 1; i < WEAPONS.length; i++) { const wp = WEAPONS[i]; if (!(t.ammo[i] > 0) || !(wp.ai || (A.mass && wp.mass))) continue; if (dist < (wp.nuke ? 60 + wp.r * 1.6 : wp.mass ? 60 : 30)) continue; own.push(i); }
+    if (own.length && rnd() < A.use) { const big = A.mass ? own.filter(function (i) { return WEAPONS[i].mass; }) : []; const pool = big.length ? big : own; w = pool[(rnd() * pool.length) | 0]; }
+    let best = null, bd = 1e9; const ok = [];
     for (let a = 8; a <= 172; a += 3) for (let p = 20; p <= 100; p += 4) {
       const s = simShot(t, a, p); if (!s) continue;
       const mine = Math.abs(s.x - t.x) < 24 && Math.abs(s.y - t.y) < 24;
       const d = Math.abs(s.x - foe.x) + Math.abs(s.y - (foe.y - 3)) + (mine ? 500 : 0);
       if (d < bd) { bd = d; best = { a: a, p: p }; }
+      if (d < 14) ok.push({ a: a, p: p });
     }
+    if (A.style && ok.length) { const elev = function (c) { return Math.min(c.a, 180 - c.a); }; ok.sort(function (x, y) { return A.style === 'lob' ? elev(y) - elev(x) : elev(x) - elev(y); }); best = ok[0]; }   // the high road or the low road
     if (!best) best = { a: t.x < foe.x ? 60 : 120, p: 70 };
     const g = function () { return (rnd() + rnd() + rnd() - 1.5) * 1.6; };
-    let w = 0; if (rnd() < 0.3) { const opts = []; for (let i = 1; i < WEAPONS.length; i++) if (t.ammo[i] > 0 && WEAPONS[i].ai) opts.push(i); if (opts.length) w = opts[(rnd() * opts.length) | 0]; }
-    return { a: clamp(Math.round(best.a + g() * 4), 0, 180), p: clamp(Math.round(best.p + g() * 5), 5, 100), w: w };
+    if (!t.aiMem || t.aiMem.foe !== foe) t.aiMem = { foe: foe, n: 0 };
+    const k = rnd() < A.acc ? 0.2 : A.pick === 'near' ? 1 / (1 + t.aiMem.n * 0.7) : 1; t.aiMem.n++;
+    return { a: clamp(Math.round(best.a + g() * k * 7), 0, 180), p: clamp(Math.round(best.p + g() * k * 9), 5, 100), w: w };
+  }
+  function aiKit(t) {                                                     // patch up, and raise the best shield it owns
+    if (t.hp <= 50) useItem(t, item('health'));
+    if (!t.sh) ['sh_heavy', 'sh_med', 'sh_spring', 'canopy', 'sh_light'].some(function (id) { return useItem(t, item(id)); });
+  }
+  function aiShop(p) {
+    const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
+    if (p.mode !== 'nub') {
+      if (!(p.items.chute > 0) && p.money > 5000) buy('chute');
+      if (p.money > 8000 && rnd() < 0.7) ['sh_heavy', 'sh_spring', 'sh_med', 'canopy', 'sh_light'].some(function (id) { return !(p.items[id] > 0) && item(id).cost <= p.money * 0.4 && buy(id); });
+      if (p.money > 12000 && !(p.items.health > 0)) buy('health');
+    }
+    if (opts.arms === 'all') return;
+    for (let n = 0; n < 40 && p.money >= 1200; n++) {
+      let pool = []; const add = function (mass) { WEAPONS.forEach(function (w, i) { if (w.cost > 0 && w.cost <= p.money && (mass ? w.mass : w.ai) && p.ammo[i] < 4) pool.push(i); }); };
+      if (A.mass) add(true); if (!pool.length) add(false); if (!pool.length) break;
+      const i = pool[(rnd() * pool.length) | 0]; p.money -= WEAPONS[i].cost; p.ammo[i]++;
+      if (rnd() < 0.12) break;
+    }
+  }
+  function useItem(t, it) {
+    const p = t.pl; if (!it || !(p.items[it.id] > 0)) return false;
+    if (it.shield) { if (t.sh) return false; t.sh = { kind: it.shield, hp: it.hp, max: it.hp, col: it.col, flash: 0.4 }; snd('arm'); }
+    else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 12, y: t.y - 4, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
+    else return false;
+    p.items[it.id]--; hudDirty = true; return true;
+  }
+  // driving: a pixel at a time, a pixel of fuel each, up anything short of a wall
+  function moveTank(t, dir) {
+    if (t.pl.fuel <= 0 || t.vy || tickN - (t.mvT || 0) < 3) return;
+    const nx = t.x + dir; if (nx < 9 || nx > W - 10) return;
+    let ny = t.y, up = 0;
+    while (up <= 3 && (solid(cell(nx + dir * 5, ny - 1)) || solid(cell(nx, ny - 1)))) { ny--; up++; }
+    if (up > 3) return;
+    t.x = nx; t.y = ny; t.pl.fuel--; t.mvT = tickN; hudDirty = true; if (tickN % 9 < 3) snd('roll');
   }
   function updateAI() {
     const t = tanks[cur]; ai.t += DT;
     if (ai.t < 0.7) return;
-    if (!ai.plan) { ai.plan = plan(t); t.w = ai.plan.w; hudDirty = true; return; }
+    if (!ai.plan) { aiKit(t); ai.plan = plan(t); t.w = ai.plan.w; hudDirty = true; return; }
     if ((tickN & 3) === 0 && (ai.plan.a !== t.a || ai.plan.p !== t.p)) snd('tick');
     const da = ai.plan.a - t.a, dp = ai.plan.p - t.p;
     if (da) { t.a += Math.sign(da) * Math.min(Math.abs(da), 1); hudDirty = true; ai.hold = 0; return; }
@@ -1066,6 +1171,7 @@
   const held = {};
   function nudge(k, n) {
     if (state !== 'aim' || paused) return; const t = tanks[cur]; if (t.cpu) return;
+    if (k === 'ml' || k === 'mr') { moveTank(t, k === 'ml' ? -1 : 1); return; }
     if (k === 'al') t.a = clamp(t.a + n, 0, 180); else if (k === 'ar') t.a = clamp(t.a - n, 0, 180);
     else if (k === 'pu') t.p = clamp(t.p + n, 5, 100); else if (k === 'pd') t.p = clamp(t.p - n, 5, 100);
     hudDirty = true; snd('tick');
@@ -1120,7 +1226,7 @@
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
       const calm = !falling && !fused;   // only what decides the turn: tanks at rest and no mine about to go off. Debris, smoke, water and fire carry on into the next turn.
-      if (calm && stT > 0.9) { if (killDead()) { stT = 0; quiet = 0; } else if (again && tanks[cur].alive && tanks.filter(function (t) { return t.alive; }).length > 1) { again = false; beginTurn(cur); } else { again = false; nextTurn(); } }
+      if (calm && stT > 0.9) { if (killDead()) { stT = 0; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; beginTurn(cur); } else { again = false; nextTurn(); } }
     }
     followCam();
   }
@@ -1193,6 +1299,15 @@
     line(x, y - 6, x + Math.cos(a) * 9, y - 6 - Math.sin(a) * 9, '#141226', true);
     line(x, y - 6, x + Math.cos(a) * 9, y - 6 - Math.sin(a) * 9, t.flash > 0 ? '#ffffff' : t.team.dark, false);
     cx.drawImage(tankSprite(t.team), x - 7, y - 8);
+    if (t.chute) {
+      line(x - 8, y - 21, x - 3, y - 8, '#b9aecf'); line(x + 8, y - 21, x + 3, y - 8, '#b9aecf');
+      for (let dx = -9; dx <= 9; dx++) { const hy = Math.round(Math.sqrt(81 - dx * dx) * 0.7); cx.fillStyle = ((dx + 9) / 3 | 0) & 1 ? '#e0524a' : '#f7eedd'; cx.fillRect(x + dx, y - 22 - hy, 1, hy + 1); }
+    }
+    if (t.sh) {
+      const s = t.sh, q = s.hp / s.max; cx.fillStyle = s.flash > 0 ? '#ffffff' : s.col;
+      if (s.kind === 'canopy') { cx.fillRect(x - 11, y - 18, 23, 2); cx.fillStyle = '#565c78'; cx.fillRect(x - 11, y - 16, 1, 16); cx.fillRect(x + 11, y - 16, 1, 16); cx.fillRect(x - 11, y - 16, 23 * q | 0, 1); }
+      else for (let i = 0; i <= 44; i++) { if (((i * 7) % 10) / 10 > q + 0.12) continue; const a = i / 44 * Math.PI, c = Math.cos(a), sn = Math.sin(a); cx.fillRect(Math.round(x + c * 12), Math.round(y - 4 - sn * 12), 1, 1); if (s.kind === 'heavy' || (s.kind === 'spring' && (i & 1))) cx.fillRect(Math.round(x + c * 13.5), Math.round(y - 4 - sn * 13.5), 1, 1); }
+    }
     if (t.flash > 0 && ((t.flash * 20) | 0) & 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - 6, y - 7, 13, 6); }
   }
   // Flash lighting. Each light casts rays outward through the air; a ray lights the first few pixels of
@@ -1373,21 +1488,23 @@
   let hudDirty = true;
   function banner(text, col) { const b = el('banner'); b.textContent = text; b.style.color = col || ''; b.classList.add('on'); bannerT = 1.6; }
   function buildTankHud() {
+    el('tanks').className = tanks.length > 4 ? 'many' : '';
     el('tanks').innerHTML = tanks.map(function (t, i) {
-      return '<div class="tk" id="tk' + i + '"><i style="background:' + t.team.main + '"></i><span>' + t.team.name + (t.cpu ? '<em> CPU</em>' : '') + '</span><div class="hp"><b style="background:' + t.team.main + '"></b></div></div>';
+      return '<div class="tk" id="tk' + i + '"><i style="background:' + t.team.main + '"></i><span>' + t.team.name + (opts.teams === 'on' ? '<em> ' + 'ABCD'[t.side - 10] + '</em>' : t.cpu ? '<em> CPU</em>' : '') + '</span><div class="bars"><div class="hp"><b style="background:' + t.team.main + '"></b></div><div class="sp"><b></b></div></div></div>';
     }).join('');
   }
   function drawHud() {
     if (!hudDirty) return; hudDirty = false;
-    document.body.className = 'mode-' + (state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '');
+    document.body.className = 'mode-' + (state === 'shop' ? 'menu' : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '');
     if (state === 'menu') return;
-    tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + (i === cur && state !== 'over' ? ' cur' : ''); e.querySelector('.hp b').style.width = t.hp + '%'; });
+    tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + (i === cur && state !== 'over' ? ' cur' : ''); e.querySelector('.hp b').style.width = t.hp + '%'; const sp = e.querySelector('.sp b'); sp.style.width = (t.sh ? Math.max(0, t.sh.hp / t.sh.max * 100) : 0) + '%'; if (t.sh) sp.style.background = t.sh.col; });
     const t = tanks[cur]; if (!t) return;
     const mine = state === 'aim' && !t.cpu;
     el('ctl').classList.toggle('off', !mine);
     el('v-ang').textContent = (t.a > 90 ? '◄' : '') + String(t.a > 90 ? 180 - t.a : t.a) + (t.a < 90 ? '►' : '');
     el('v-pow').textContent = String(t.p);
     el('w-name').textContent = WEAPONS[t.w].name; el('w-icon').style.backgroundImage = 'url(' + ICON[WEAPONS[t.w].id] + ')'; el('w-ammo').textContent = t.ammo[t.w] === Infinity ? '∞' : 'x' + t.ammo[t.w];
+    el('v-fuel').textContent = String(t.pl.fuel); el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(t.pl.money) + '</b>';
     el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
   }
 
@@ -1425,74 +1542,142 @@
     mother: '.....yy.........ymmy........mmmm.......mmtmmm.....mmmmmmmm....mtmmmtmm...mmmmmmmmmm..mmmtmmmmtm.mmmmmmmtmmmmmmtmmmmmmmmmmmmmmtmmmtmmkkkkkkkkkkkk',
     mud: '................tttt......tttttttt...ttmtttttmt..tttttttttt.tttttmtttttttttttttttttt.tt.ttt.ttt..tt..t..tt....t..t...t.......t..................',
     rain: '................www.......wwwwwww....wwwwwwwwww.wwwwwwwwwwww.gggggggggg..............b..b..b..b.b..b..b..b................b..b..b....b..b..b....',
-    tracer: '................y.y.......y.....y....y.......y..y.........y...........y......................ryr..........r...........k..........kkk............'
+    tracer: '................y.y.......y.....y....y.......y..y.........y...........y......................ryr..........r...........k..........kkk............',
+    sh_light: '................cccc......cc....cc...c........c..c........c.c....kk....cc...kggk...cc..kkkkkk..cc..kggggk..cc..kkkkkk..c........................',
+    sh_med: '................bbbb......bbbbbbbb...bb......bb..b........b.bb...kk...bbb...kggk...bb..kkkkkk..bb..kggggk..bb..kkkkkk..b........................',
+    sh_spring: '................nnnn......nn....nn...n..w..w..n..n.w.ww.w.n.n....kk....nn...kggk...nn..kkkkkk..nn..kggggk..nn..kkkkkk..n........................',
+    sh_heavy: '....yyyy......yyyyyyyy...yyy....yyy.yy........yyyy........yyyy...kk...yyyy..kggk..yyyy.kkkkkk.yyyy.kggggk.yyyy.kkkkkk.yy........................',
+    canopy: '........................ggggggggggggwwwwwwwwwwww.d........d..d........d..d...kk...d..d..kggk..d..d.kkkkkk.d..d.kggggk.d..d.kkkkkk.d.mmmmmmmmmmmm',
+    chute: '...wwwwww.....wrrwwrrw...wrrrwwrrrw.wrrrrwwrrrrww..w.ww.w..w.w..w..w..w...w.w..w.w.....ww..ww.......kkkk.......kggggk......kkkkkk...............',
+    health: '.............kkkkkkkkkk..kwwwwwwwwk..kwwwrrwwwk..kwwwrrwwwk..kwrrrrrrwk..kwrrrrrrwk..kwwwrrwwwk..kwwwrrwwwk..kwwwwwwwwk..kkkkkkkkkk.............',
+    fuel: '..............kkkk..kk....krrk.kk....kkkkkkkk....krrrrrrk....krwrrwrk....krrwwrrk....krrwwrrk....krwrrwrk....krrrrrrk....kkkkkkkk...............'
   };
   const ICON = {};
   (function () {
     const c = document.createElement('canvas'); c.width = c.height = 12; const k = c.getContext('2d');
     for (const id in ICON_ART) { k.clearRect(0, 0, 12, 12); const a = ICON_ART[id]; for (let i = 0; i < 144; i++) if (a[i] !== '.') { k.fillStyle = ICON_PAL[a[i]]; k.fillRect(i % 12, i / 12 | 0, 1, 1); } ICON[id] = c.toDataURL(); }
   })();
+  document.getElementById('i-icon').style.backgroundImage = 'url(' + ICON.sh_med + ')';
   function iconTag(w) { return '<i class="wi" style="background-image:url(' + ICON[w.id] + ')"></i>'; }
 
   // ---------- weapon picker ----------
-  let picking = false;
+  let picking = false, pickMode = 'w';
   function closePicker() { if (picking) { picking = false; el('picker').hidden = true; } }
-  function openPicker() {
-    if (state !== 'aim' || paused || tanks[cur].cpu) return; const t = tanks[cur];
-    el('picker').innerHTML = WEAPONS.map(function (w, i) { return '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '>' + iconTag(w) + '<span>' + w.name + '</span><b>' + (t.ammo[i] === Infinity ? '\u221E' : t.ammo[i]) + '</b></button>'; }).join('');
+  function openPicker(mode) {
+    if (state !== 'aim' || paused || tanks[cur].cpu) return; const t = tanks[cur]; pickMode = mode || 'w';
+    if (pickMode === 'w') el('picker').innerHTML = WEAPONS.map(function (w, i) { return t.ammo[i] > 0 || i === t.w ? '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '>' + iconTag(w) + '<span>' + w.name + '</span><b>' + (t.ammo[i] === Infinity ? '\u221E' : t.ammo[i]) + '</b></button>' : ''; }).join('');
+    else el('picker').innerHTML = ITEMS.filter(function (it) { return !it.fuel; }).map(function (it) { const n = t.pl.items[it.id] || 0, can = n > 0 && !it.passive && (it.shield ? !t.sh : t.hp < 100); return '<button class="wp" data-it="' + it.id + '"' + (can ? '' : ' disabled') + '>' + iconTag(it) + '<span>' + it.name + (it.passive ? ' (AUTO)' : '') + '</span><b>' + n + '</b></button>'; }).join('');
     picking = true; el('picker').hidden = false; snd('ui');
   }
   el('picker').addEventListener('click', function (e) {
-    const b = e.target.closest('[data-w]'); if (!b || state !== 'aim') return; const t = tanks[cur], i = +b.getAttribute('data-w');
-    if (t.cpu || !(t.ammo[i] > 0)) return; t.w = i; hudDirty = true; snd('weapon'); closePicker();
+    if (state !== 'aim' || tanks[cur].cpu) return; const t = tanks[cur], it = e.target.closest('[data-it]'), b = e.target.closest('[data-w]');
+    if (it) { useItem(t, item(it.getAttribute('data-it'))); closePicker(); return; }
+    if (!b) return; const i = +b.getAttribute('data-w');
+    if (!(t.ammo[i] > 0)) return; t.w = i; hudDirty = true; snd('weapon'); closePicker();
   });
 
+  // ---------- the game: players, rounds, the shop, the scoreboard ----------
+  function startGame() {
+    store('ffe-setup3', JSON.stringify({ m: setup, s: sides })); RATE = +opts.bounty; players = [];
+    for (let i = 0; i < 8; i++) if (setup[i]) players.push({ id: i, col: TEAMS[i], mode: MODES[setup[i]], cpu: setup[i] > 1, side: opts.teams === 'on' ? 10 + sides[i] : i, money: +opts.cash, earned: 0, got: 0, kills: 0, wins: 0, ammo: WEAPONS.map(function (w) { return w.id === 'shell' ? Infinity : 0; }), items: {}, fuel: 0 });
+    round = 0; nextRound();
+  }
+  function nextRound() {
+    round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return w.ammo; }); });
+    players.forEach(function (p) { if (p.cpu) aiShop(p); });
+    shopQ = players.filter(function (p) { return !p.cpu; }); shopTab = opts.arms === 'all' ? 'i' : 'w'; shopNext();
+  }
+  function shopNext() {
+    shopPl = shopQ.shift() || null;
+    if (!shopPl) { show(null); newMatch(); return; }
+    state = 'shop'; hudDirty = true; drawShop(); show('shop'); snd('ui');
+  }
+  function drawShop() {
+    const p = shopPl, all = opts.arms === 'all', list = el('shop-list'), top = list.scrollTop;
+    el('shop-title').innerHTML = '<i style="background:' + p.col.main + '"></i>' + p.col.name + ' \u2014 SHOP'; el('shop-title').style.color = p.col.lite;
+    el('shop-cash').textContent = '$' + fmt(p.money); el('shop-round').textContent = 'ROUND ' + round + ' OF ' + opts.rounds;
+    el('tab-w').hidden = all; el('tab-w').setAttribute('aria-pressed', shopTab === 'w' ? 'true' : 'false'); el('tab-i').setAttribute('aria-pressed', shopTab === 'i' ? 'true' : 'false');
+    const row = function (key, o, have) { return '<button class="wp buy" data-buy="' + key + '"' + (o.cost <= p.money ? '' : ' disabled') + '>' + iconTag(o) + '<span>' + o.name + '</span><em>' + have + '</em><b>$' + fmt(o.cost) + '</b></button>'; };
+    list.innerHTML = shopTab === 'w' ? WEAPONS.map(function (w, i) { return w.cost > 0 ? row('w' + i, w, 'x' + p.ammo[i]) : ''; }).join('') : ITEMS.map(function (it) { return row('i' + it.id, it, it.fuel ? String(p.fuel) : 'x' + (p.items[it.id] || 0)); }).join('');
+    list.scrollTop = top; el('btn-shop-done').textContent = shopQ.length ? 'NEXT: ' + shopQ[0].col.name : 'START ROUND';
+  }
+  function scoreTable() {
+    const tm = opts.teams === 'on', rows = players.slice().sort(function (a, b) { return b.earned - a.earned; });
+    return '<table class="tbl"><tr><th>PLAYER</th>' + (tm ? '<th>TEAM</th>' : '') + '<th>KILLS</th><th>WINS</th><th>THIS ROUND</th><th>CASH</th><th>SCORE</th></tr>' + rows.map(function (p) {
+      return '<tr><td><i style="background:' + p.col.main + '"></i>' + p.col.name + ' <em>' + (p.cpu ? AIS[p.mode].name : 'HUMAN') + '</em></td>' + (tm ? '<td>' + 'ABCD'[p.side - 10] + '</td>' : '') + '<td>' + p.kills + '</td><td>' + p.wins + '</td><td>+$' + fmt(p.got) + '</td><td>$' + fmt(p.money) + '</td><td>' + fmt(p.earned) + '</td></tr>'; }).join('') + '</table>';
+  }
+  function openScore() { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = true; closePicker(); if (AU) { AU.whistle(null); AU.burn(0); } hudDirty = true; el('score-sub').textContent = 'Round ' + round + ' of ' + opts.rounds + ' \u00B7 bounty ' + Math.round(RATE * 100) + '%'; el('score-table').innerHTML = scoreTable(); show('score'); snd('ui'); }
+
   // ---------- menu ----------
-  const MODES = ['OFF', 'HUMAN', 'CPU'];
+  // ---------- menu ----------
   const OPTS = {
     walls: { label: 'WALLS', vals: ['out', 'rubber', 'spring', 'wrap', 'random'], names: { out: 'OPEN', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' } },
     grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' } },
-    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'rainy', 'thunder'], names: { random: 'RANDOM' } }
+    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'rainy', 'thunder'], names: { random: 'RANDOM' } },
+    rounds: { label: 'ROUNDS', vals: ['1', '3', '5', '10', '15', '20'], names: {} },
+    bounty: { label: 'BOUNTY RATE', vals: ['0.5', '1', '1.5', '2', '3'], names: { '0.5': '50%', '1': '100%', '1.5': '150%', '2': '200%', '3': '300%' } },
+    cash: { label: 'START CASH', vals: ['0', '5000', '10000', '25000', '50000', '100000'], names: {} },
+    arms: { label: 'ARSENAL', vals: ['buy', 'all'], names: { buy: 'BUY IN SHOP', all: 'FULL EVERY ROUND' } },
+    teams: { label: 'TEAMS', vals: ['off', 'on'], names: { off: 'FREE FOR ALL', on: 'TEAM GAME' } }
   };
-  function optName(k) { const o = OPTS[k], v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : BIOMES[v].name); }
+  function optName(k) { const o = OPTS[k], v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' ? '$' + fmt(+v) : v); }
   function drawSetup() {
+    for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
+    const tm = opts.teams === 'on';
     el('opts').innerHTML = Object.keys(OPTS).map(function (k) { return '<button class="slot opt" data-opt="' + k + '"><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
-    el('slots').innerHTML = TEAMS.map(function (t, i) { return '<button class="slot m' + setup[i] + '" data-slot="' + i + '"><i style="background:' + t.main + '"></i><span>' + t.name + '</span><b>' + MODES[setup[i]] + '</b></button>'; }).join('');
-    const n = setup.filter(Boolean).length; el('btn-start').disabled = n < 2;
-    el('setup-note').textContent = n < 2 ? 'Pick at least two tanks.' : setup.filter(function (v) { return v === 1; }).length > 1 ? 'Hot-seat: pass the device between shots.' : ' ';
+    el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '"><i style="background:' + t.main + '"></i><span>' + t.name + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name) + '</b></button>' + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-label="Team">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
+    const on = []; for (let i = 0; i < 8; i++) if (setup[i]) on.push(i);
+    const split = on.some(function (i) { return sides[i] !== sides[on[0]]; }), bad = on.length < 2 ? 'Pick at least two tanks.' : tm && !split ? 'Put the tanks on at least two teams.' : '';
+    el('btn-start').disabled = !!bad;
+    el('setup-note').textContent = bad || (on.filter(function (i) { return setup[i] === 1; }).length > 1 ? 'Hot-seat: pass the device between shots.' : 'Tap a tank to change who drives it.');
   }
-  function show(id) { ['menu', 'over', 'pause'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
+  function show(id) { ['menu', 'over', 'pause', 'shop', 'score'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
   function toMenu() { amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; shots = []; hudDirty = true; drawSetup(); show('menu'); snapCam(); }
-  function start() { store('ffe-setup', JSON.stringify(setup)); show(null); newMatch(); }
-  function setPause(on) { if (state === 'menu' || state === 'over') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
+  function start() { startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
+  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 
   // ---------- input ----------
-  el('slots').addEventListener('click', function (e) { const b = e.target.closest('[data-slot]'); if (!b) return; const i = +b.getAttribute('data-slot'); setup[i] = (setup[i] + 1) % 3; drawSetup(); snd('ui'); });
+  el('slots').addEventListener('click', function (e) { const c = e.target.closest('[data-side]'), b = e.target.closest('[data-slot]'); if (c) { const i = +c.getAttribute('data-side'); sides[i] = (sides[i] + 1) % 4; } else if (b) { const i = +b.getAttribute('data-slot'); setup[i] = (setup[i] + 1) % MODES.length; } else return; drawSetup(); snd('ui'); });
   function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   function toggleSound() { if (!AU) return; AU.unlock(); AU.set(!AU.get()); drawSound(); snd('ui'); }
   Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.addEventListener('click', toggleSound); });
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU) AU.unlock(); }, true); });
   drawSound();
   el('opts').addEventListener('click', function (e) { const b = e.target.closest('[data-opt]'); if (!b) return; const k = b.getAttribute('data-opt'), v = OPTS[k].vals; opts[k] = v[(v.indexOf(opts[k]) + 1) % v.length]; store('ffe-opts', JSON.stringify(opts)); drawSetup(); snd('ui'); });
-  el('btn-start').addEventListener('click', start);
-  el('btn-again').addEventListener('click', start);
+  el('btn-start').addEventListener('click', startGame);
+  el('btn-again').addEventListener('click', function () { if (final) startGame(); else nextRound(); });
+  el('btn-score').addEventListener('click', openScore);
+  el('btn-score-close').addEventListener('click', function () { setPause(false); });
+  el('btn-shop-done').addEventListener('click', shopNext);
+  el('btn-shop-quit').addEventListener('click', toMenu);
+  el('tab-w').addEventListener('click', function () { shopTab = 'w'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
+  el('tab-i').addEventListener('click', function () { shopTab = 'i'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
+  el('shop-list').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-buy]'); if (!b || !shopPl) return; const key = b.getAttribute('data-buy'), p = shopPl;
+    if (key[0] === 'w') { const i = +key.slice(1), w = WEAPONS[i]; if (p.money < w.cost) return; p.money -= w.cost; p.ammo[i]++; }
+    else { const it = item(key.slice(1)); if (p.money < it.cost) return; p.money -= it.cost; if (it.fuel) p.fuel += it.fuel; else p.items[it.id] = (p.items[it.id] || 0) + 1; }
+    snd('weapon'); drawShop();
+  });
+  el('itm').addEventListener('click', function () { if (picking && pickMode === 'i') closePicker(); else openPicker('i'); });
   el('btn-setup').addEventListener('click', toMenu);
   el('btn-menu').addEventListener('click', function () { setPause(true); });
   el('btn-resume').addEventListener('click', function () { setPause(false); });
   el('btn-quit').addEventListener('click', toMenu);
   el('fire').addEventListener('click', function () { if (state === 'aim' && !tanks[cur].cpu) fire(); });
-  el('wpn').addEventListener('click', function () { if (picking) closePicker(); else openPicker(); });
+  el('wpn').addEventListener('click', function () { if (picking && pickMode === 'w') closePicker(); else openPicker('w'); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
     const k = b.getAttribute('data-k');
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); nudge(k, 1); held[k] = { t: 0, acc: 0 }; try { b.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function () { delete held[k]; }); });
   });
-  const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd' };
+  const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd', a: 'ml', A: 'ml', d: 'mr', D: 'mr' };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state !== 'menu' && state !== 'over') setPause(!paused); return; }
     if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
-    if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled) start(); return; }
-    if (state === 'over') { if (e.key === 'Enter') start(); return; }
+    if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled) startGame(); return; }
+    if (state === 'over') { if (e.key === 'Enter') el('btn-again').click(); return; }
+    if (state === 'shop') { if (e.key === 'Enter') shopNext(); return; }
+    if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); openScore(); return; }
     const k = KEYS[e.key];
     if (k) { e.preventDefault(); if (!held[k]) { nudge(k, 1); held[k] = { t: 0, acc: 0 }; } }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat && state === 'aim' && !tanks[cur].cpu) fire(); }
@@ -1512,10 +1697,10 @@
   ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { drag = null; }); });
   // no zooming or scrolling the page out from under the game
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
-  document.addEventListener('touchmove', function (e) { if (e.target && e.target.closest && e.target.closest('#picker')) return; if (e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', function (e) { if (e.target && e.target.closest && e.target.closest('#picker, .card')) return; if (e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden && state !== 'menu' && state !== 'over') setPause(true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && state !== 'menu' && state !== 'over' && state !== 'shop' && !paused) setPause(true); });
   window.addEventListener('resize', layout);
 
   // ---------- main loop ----------
@@ -1536,7 +1721,8 @@
     get state() { return state; }, get tanks() { return tanks; }, get cur() { return cur; }, get wind() { return wind; }, set wind(v) { wind = v; },
     get moves() { return moves; }, get fireN() { return fireN; }, get bullets() { return bullets; }, get mines() { return mines; }, get strikes() { return strikes; }, get planes() { return planes; }, get balls() { return balls; }, get grains() { return grains; }, get shots() { return shots; }, get W() { return W; }, H: H, get G() { return G; },
     get view() { return { S: S, VW: VW, VH: VH, camX: camX, camY: camY }; },
-    start: start, fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length }; }, tick: tick, step: step, WEAPONS: WEAPONS, setup: setup, simShot: simShot,
+    start: start, startGame: startGame, shopNext: shopNext, nextRound: nextRound, get players() { return players; }, get round() { return round; }, get sides() { return sides; }, get setup() { return setup; }, useItem: useItem, item: item, moveTank: moveTank, plan: plan, simShot: simShot, step: step, WEAPONS: WEAPONS, ITEMS: ITEMS, get final() { return final; },
+    fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length }; }, tick: tick, step: step, WEAPONS: WEAPONS, setup: setup, simShot: simShot,
     count: function () { const n = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < G.length; i++) n[G[i] & 7]++; return n; }
   };
 })();

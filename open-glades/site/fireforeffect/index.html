@@ -70,9 +70,24 @@
     .card h1 { margin: 0 0 4px; font: 400 18px/1.4 'Press Start 2P', monospace; color: var(--gold); letter-spacing: .04em; text-shadow: 3px 3px 0 #8f2a2e; }
     .card h2 { margin: 0 0 8px; font: 400 14px/1.5 'Press Start 2P', monospace; }
     .card p { margin: 6px 0; font-size: 19px; line-height: 1.15; color: var(--mute); }
-    #slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 4px; }
-    #opts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin: 6px 0 4px; } #opts .slot { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 7px; } #opts .slot span { color: var(--mute); }
-    #env { padding: 6px 8px; background: rgba(20,18,38,.78); border: 2px solid rgba(247,238,221,.35); color: var(--gold); white-space: nowrap; font-size: 7px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+    .card.wide { width: min(800px, calc(100vw - 24px)); }
+    .card, .card button { touch-action: pan-y; }
+    #slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
+    .slotw { display: flex; gap: 3px; min-width: 0; } .slotw .slot { flex: 1; min-width: 0; font-size: 7px; padding: 9px 6px; gap: 5px; } .slotw .side { flex: none; width: 26px; justify-content: center; color: var(--gold); } .slotw.m0 { opacity: .5; } .slotw.m0 b { color: var(--mute); }
+    .tbl { width: 100%; border-collapse: collapse; margin: 6px 0; font: 400 7px/1.4 'Press Start 2P', monospace; } .tbl th { color: var(--mute); font-weight: 400; } .tbl td, .tbl th { padding: 6px 5px; text-align: right; border-bottom: 1px solid rgba(247,238,221,.14); white-space: nowrap; }
+    .tbl td:first-child, .tbl th:first-child { text-align: left; } .tbl td i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; } .tbl em { font-style: normal; color: var(--mute); }
+    #shop-head { display: flex; align-items: center; gap: 12px; font: 400 8px 'Press Start 2P', monospace; } #shop-head h2 { margin: 0; flex: 1; text-align: left; font-size: 12px; } #shop-head h2 i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; } #shop-round { color: var(--mute); } #shop-cash { color: var(--gold); font-weight: 400; font-size: 12px; }
+    #shop-tabs { display: flex; gap: 6px; margin: 8px 0; } #shop-tabs .btn { margin: 0; padding: 9px 10px; font-size: 8px; } #shop-tabs .btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); } #btn-shop-done { margin-left: auto !important; }
+    #shop-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-height: calc(100vh - 150px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    .wp.buy em { font-style: normal; color: var(--mute); margin-left: auto; } .wp.buy b { margin-left: 8px; min-width: 52px; text-align: right; }
+    #info, #btn-score { padding: 6px 8px; background: rgba(20,18,38,.78); border: 2px solid rgba(247,238,221,.35); color: var(--mute); white-space: nowrap; font-size: 7px; } #info b { color: var(--gold); font-weight: 400; } #btn-score { pointer-events: auto; color: var(--cream); min-height: 36px; }
+    #tanks.many .tk span { display: none; } #tanks.many .hp, #tanks.many .sp { width: 26px; } #tanks.many .tk { padding: 5px 5px; gap: 4px; }
+    .bars { display: grid; gap: 1px; } .sp { width: 44px; height: 2px; } .sp b { display: block; height: 100%; width: 0; }
+    #itm { height: 48px; padding: 0 8px; background: rgba(20,18,38,.8); border: 2px solid rgba(247,238,221,.4); font-size: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; } #itm:active { border-color: var(--gold); }
+    @media (max-width: 760px) { #env { display: none; } }
+    @media (max-height: 420px) { .card .tag { display: none; } }
+    #opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 4px; } #opts .slot { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 7px; } #opts .slot span { color: var(--mute); }
+    #env { padding: 6px 8px; background: rgba(20,18,38,.78); border: 2px solid rgba(247,238,221,.35); color: var(--gold); white-space: nowrap; font-size: 7px; max-width: 20vw; overflow: hidden; text-overflow: ellipsis; }
     .slot { display: flex; align-items: center; gap: 8px; padding: 9px 8px; background: rgba(247,238,221,.06); border: 2px solid rgba(247,238,221,.4); font-size: 8px; letter-spacing: .06em; }
     .slot i { width: 10px; height: 10px; flex: none; } .slot span { flex: 1; text-align: left; } .slot b { font-weight: 400; color: var(--gold); }
     .slot.m0 { opacity: .5; } .slot.m0 b { color: var(--mute); }
@@ -89,14 +104,16 @@
 <body class="mode-menu">
   <canvas id="ffe-canvas"></canvas>
 
-  <div id="top"><div id="tanks"></div><div id="env"></div><div id="wind"></div><button id="btn-menu" aria-label="Pause">II</button></div>
+  <div id="top"><div id="tanks"></div><div id="info"></div><div id="env"></div><div id="wind"></div><button id="btn-score">SCORE</button><button id="btn-menu" aria-label="Pause">II</button></div>
   <div id="banner"></div>
   <div id="ctl">
     <div>
       <div class="dial"><span class="lab">ANGLE</span><button data-k="al" aria-label="Swing left">&#9668;</button><b id="v-ang">60</b><button data-k="ar" aria-label="Swing right">&#9658;</button></div>
       <div class="dial"><span class="lab">POWER</span><button data-k="pd" aria-label="Less power">-</button><b id="v-pow">60</b><button data-k="pu" aria-label="More power">+</button></div>
+      <div class="dial"><span class="lab">MOVE &middot; FUEL</span><button data-k="ml" aria-label="Drive left">&#9668;</button><b id="v-fuel">0</b><button data-k="mr" aria-label="Drive right">&#9658;</button></div>
     </div>
     <div>
+      <button id="itm" aria-label="Shields and kit"><i class="wi" id="i-icon"></i><span>KIT</span></button>
       <button id="wpn" aria-label="Change weapon"><i class="wi" id="w-icon"></i><span id="w-name">SHELL</span><span id="w-ammo"></span></button>
       <button id="fire">FIRE</button>
     </div>
@@ -104,19 +121,31 @@
 
   <div id="picker" hidden></div>
 
-  <div class="card" id="card-menu">
+  <div class="card wide" id="card-menu">
     <h1>FIRE FOR EFFECT</h1>
-    <p>Set the angle, set the power, mind the wind. Last tank standing wins.</p>
+    <p class="tag">Set the angle, set the power, mind the wind. Earn bounties, spend them in the shop between rounds.</p>
     <div id="slots"></div>
     <div id="opts"></div>
     <p id="setup-note">&nbsp;</p>
     <button class="btn" id="btn-start">START</button><button class="btn alt" data-snd>SOUND ON</button>
-    <p class="keys"><span class="desk">Arrows aim and set power. Q / E change weapon. Space fires. M mutes.</span><span class="touch">Drag the field to aim: sideways for angle, up and down for power.</span></p>
+    <p class="keys"><span class="desk">Arrows aim and set power. A / D drive. Q / E change weapon. Space fires. M mutes.</span><span class="touch">Drag the field to aim: sideways for angle, up and down for power.</span></p>
   </div>
-  <div class="card" id="card-over" hidden>
+  <div class="card wide" id="card-over" hidden>
     <h2 id="over-title">GAME OVER</h2>
     <p id="over-sub"></p>
-    <button class="btn" id="btn-again">REMATCH</button><button class="btn alt" id="btn-setup">SETUP</button>
+    <div id="over-table"></div>
+    <button class="btn" id="btn-again">NEXT ROUND</button><button class="btn alt" id="btn-setup">QUIT TO SETUP</button>
+  </div>
+  <div class="card wide" id="card-score" hidden>
+    <h2>SCOREBOARD</h2>
+    <p id="score-sub"></p>
+    <div id="score-table"></div>
+    <button class="btn" id="btn-score-close">BACK TO THE FIGHT</button>
+  </div>
+  <div class="card wide" id="card-shop" hidden>
+    <div id="shop-head"><h2 id="shop-title">SHOP</h2><span id="shop-round"></span><b id="shop-cash">$0</b></div>
+    <div id="shop-tabs"><button class="btn alt" id="tab-w">WEAPONS</button><button class="btn alt" id="tab-i">SHIELDS + KIT</button><button class="btn" id="btn-shop-done">START ROUND</button><button class="btn alt" id="btn-shop-quit">QUIT</button></div>
+    <div id="shop-list"></div>
   </div>
   <div class="card" id="card-pause" hidden>
     <h2>PAUSED</h2>
@@ -124,7 +153,7 @@
   </div>
 
   <div id="rotate">TURN YOUR PHONE<br />SIDEWAYS TO PLAY</div>
-  <script src="audio.js?v=23"></script>
-  <script src="game.js?v=23"></script>
+  <script src="audio.js?v=25"></script>
+  <script src="game.js?v=25"></script>
 </body>
 </html>
