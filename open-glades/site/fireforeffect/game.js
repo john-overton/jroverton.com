@@ -49,6 +49,7 @@
     { id: 'air', name: 'AIRSTRIKE', ammo: 1, call: 'air' },
     { id: 'rod', name: 'RODS FROM GOD', ammo: 1, call: 'rod' },
     { id: 'ion', name: 'ION CANNON', ammo: 1, call: 'ion' },
+    { id: 'broken', name: 'BROKEN ARROW', ammo: 1, call: 'broken' },
     { id: 'plasma', name: 'PLASMA CUTTER', ammo: 2, dmg: 34, cone: true },
     { id: 'minigun', name: 'MINIGUN', ammo: 1, gun: 3 },
     { id: 'lance', name: 'LANCE', ammo: 2, dmg: 45, beam: true },
@@ -62,7 +63,7 @@
     { id: 'tracer', name: 'TRACER', ammo: 5, tracer: true }
   ];
   const BOMBLET = { id: 'bomblet', r: 8, dmg: 18 }, DISCO = { id: 'disco2', r: 10, dmg: 20, disco: true };
-  const MINE = { id: 'mine', r: 11, dmg: 34, mine: true }, AIRBOMB = { id: 'airbomb', r: 12, dmg: 32 };
+  const MINE = { id: 'mine', r: 11, dmg: 34, mine: true }, AIRBOMB = { id: 'airbomb', r: 12, dmg: 32 }, NAPALM = { id: 'napalm', r: 6, dmg: 10, napalm: 8 };
   const NEON = ['#ff4fd8', '#4ff0ff', '#7dff5a', '#ffe14f', '#b06bff', '#ff8a3c'];
 
   // ---------- helpers ----------
@@ -722,6 +723,16 @@
   }
   function groundAt(x, from) { x = clamp(Math.round(x), 0, W - 1); for (let y = Math.max(0, from || 0); y < H; y++) if (solid(G[y * W + x])) return y; return H - 1; }
   // called-in strikes: an aircraft's bomb run, a rod dropped from orbit, a beam from the sky
+  // sends an aircraft across for a Broken Arrow: a bomber with a load for both sides of the smoke, or (no load) a gunship
+  function flyIn(k, dir, w, offs) {
+    let top = H; for (let x = 0; x < W; x += 4) top = Math.min(top, groundAt(x));
+    const alt = Math.max(12, top - 55), x0 = dir > 0 ? -50 : W + 50;
+    if (!w) { planes.push({ x: x0, y: alt + 24, dir: dir, drops: [], own: k.own, heli: true, cx: k.x, spd: 150 }); snd('buzz'); return; }
+    const tf = Math.sqrt(2 * Math.max(10, groundAt(k.x) - alt) / GRAV), lead = 60 * tf, drops = [];
+    offs.forEach(function (o) { drops.push(k.x - o, k.x + o); });
+    drops.sort(function (a, b) { return (a - b) * dir; });
+    planes.push({ x: x0, y: alt - (w === NAPALM ? 10 : 0), dir: dir, drops: drops.map(function (t) { return t - dir * lead; }), own: k.own, w: w, spd: 190 }); snd('flyby');
+  }
   function updateStrikes() {
     for (let i = strikes.length - 1; i >= 0; i--) {
       const k = strikes[i]; k.t += DT;
@@ -733,6 +744,14 @@
           planes.push({ x: k.dir > 0 ? -50 : W + 50, y: alt, dir: k.dir, drops: drops, own: k.own }); snd('flyby');
           strikes.splice(i, 1);
         }
+      } else if (k.kind === 'broken') {                                  // everything in the air, all round the purple smoke and never on it
+        if (tickN % 5 === 0) puff(k.x + (rnd() - 0.5) * 4, groundAt(k.x) - 2, 2 + rnd() * 2.5, 1.4 + rnd() * 1.2, (rnd() - 0.5) * 6, -12 - rnd() * 8, 0, '#b06bff');
+        const st = k.st || 0;
+        if (st < 5 && k.t > [0.8, 1.5, 2.6, 3.4, 4.1][st]) {
+          k.st = st + 1; const d = st & 1 ? -k.dir : k.dir;
+          if (st === 0 || st === 3) flyIn(k, d, AIRBOMB, [45, 60, 75, 90, 105, 120, 135]); else if (st === 2) flyIn(k, d, NAPALM, [58, 88, 118]); else flyIn(k, d, null);
+        }
+        if (k.st >= 5) strikes.splice(i, 1);
       } else if (k.kind === 'rod') {
         if (k.t < 0.9) { if (((k.t * 60) | 0) % 12 === 0) snd('lock'); continue; }
         if (!k.go) { k.go = true; k.gy = groundAt(k.x); k.ry = k.gy - 760; snd('rod'); }
@@ -788,8 +807,16 @@
       }
     }
     for (let i = planes.length - 1; i >= 0; i--) {
-      const P = planes[i]; P.x += P.dir * 190 * DT;
-      while (P.drops.length && (P.x - P.drops[0]) * P.dir >= 0) { P.drops.shift(); shots.push({ x: P.x, y: P.y + 4, vx: P.dir * 60, vy: 12, w: AIRBOMB, own: P.own, t: 1, kid: true, wet: false, calm: true }); snd('drop'); }
+      const P = planes[i]; P.x += P.dir * (P.spd || 190) * DT;
+      while (P.drops.length && (P.x - P.drops[0]) * P.dir >= 0) { P.drops.shift(); shots.push({ x: P.x, y: P.y + 4, vx: P.dir * 60, vy: 12, w: P.w || AIRBOMB, own: P.own, t: 1, kid: true, wet: false, calm: true }); snd('drop'); }
+      if (P.heli) {                                                       // a gun run: rakes the ground ahead, and holds fire over the smoke
+        const ax = P.x + P.dir * 34, off = Math.abs(ax - P.cx);
+        if (tickN % 3 === 0 && off > 40 && off < 140 && ax > 1 && ax < W - 1) {
+          const mx = P.x + P.dir * 10, my = P.y + 5, a = Math.atan2(groundAt(ax) - my, ax - mx) + (rnd() - 0.5) * 0.09;
+          bullets.push({ x: mx, y: my, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: null, life: 1.2 }); snd('gun');
+        }
+        if (tickN % 8 === 0) snd('buzz');
+      } else
       if (tickN % 3 === 0) sparks.push({ x: P.x - P.dir * 13, y: P.y + 1, vx: -P.dir * 20, vy: 0, life: 0.5, col: '#d8d2e8', g: 0 });
       if (P.x < -70 || P.x > W + 70) planes.splice(i, 1);
     }
@@ -840,7 +867,7 @@
     x = Math.round(x); y = Math.round(y);
     if (w.tracer) { for (let k = 0; k < 6; k++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 30, vy: -10 - rnd() * 30, life: 0.4, col: '#fff3c4', g: 0.6 }); snd('ping'); if (s && s.own) { s.own.beacon = { x: x, y: y, spent: false }; light(x, y, 30, 0.4); } return; }
     if (w.call) {                                                         // a marker: something much worse is on its way
-      const col = w.call === 'air' ? '#e0524a' : w.call === 'rod' ? '#ffe14f' : '#4ff0ff';
+      const col = w.call === 'broken' ? '#b06bff' : w.call === 'air' ? '#e0524a' : w.call === 'rod' ? '#ffe14f' : '#4ff0ff';
       strikes.push({ kind: w.call, x: clamp(x, 20, W - 20), y: y, dir: s && s.dir ? s.dir : 1, t: 0, own: s ? s.own : null });
       for (let k = 0; k < 16; k++) puff(x + (rnd() - 0.5) * 6, y - 2, 2 + rnd() * 2.5, 1.2 + rnd() * 1.6, (rnd() - 0.5) * 8, -12 - rnd() * 10, k * 0.07, col);
       snd('canister'); return;
@@ -1112,6 +1139,14 @@
 
   // ---------- drawing ----------
   const planeSpr = {};
+  const heliSpr = {};
+  function heliSprite(dir) {
+    if (heliSpr[dir]) return heliSpr[dir];
+    const rows = ['........................', '............oo..........', 'o.........ooMMooo.......', 'oo......ooMMMMCCCo......', 'oMoooooooMMMMMMCCCo.....', '.ooddddddMMMMMMMMMo.....', '.......ooMMMMMMMoo......', '.........oodddoo..o.....', '........oooooooooo......'];
+    const c = document.createElement('canvas'); c.width = 24; c.height = 9; const k = c.getContext('2d'), col = { o: '#141226', M: '#6f8a5a', d: '#4a5c40', C: '#4ff0ff' };
+    rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = col[r[x]]; k.fillRect(dir > 0 ? x : 23 - x, y, 1, 1); } });
+    return (heliSpr[dir] = c);
+  }
   function planeSprite(dir) {
     if (planeSpr[dir]) return planeSpr[dir];
     const rows = ['..o.....................', '.oMo.........oo.........', '.oMMo.......oMMoo.......', '.oMMMoooooooMMMCCooo....', 'oLMMMMMMMMMMMMMMMMMMoo..', '.ooMMMdddddMMMMMMMMMMMo.', '...oooooddddooooooooooo.', '........oooo............'];
@@ -1280,7 +1315,7 @@
       cx.fillStyle = '#141226'; cx.fillRect(x - 2, y - 2, 5, 3); cx.fillStyle = '#5d6472'; cx.fillRect(x - 1, y - 1, 3, 1);
       cx.fillStyle = m.fuse >= 0 || (m.t > 1 && ((time * 2.5) | 0) & 1) ? '#ff4f4f' : m.own ? m.own.team.main : '#8a88a0'; cx.fillRect(x, y - 2, 1, 1);
     }
-    for (let i = 0; i < planes.length; i++) { const P = planes[i]; cx.drawImage(planeSprite(P.dir), Math.round(P.x) - 12 - camXi, Math.round(P.y) - 4 - camYi); }
+    for (let i = 0; i < planes.length; i++) { const P = planes[i], px = Math.round(P.x) - 12 - camXi, py = Math.round(P.y) - 4 - camYi; cx.drawImage(P.heli ? heliSprite(P.dir) : planeSprite(P.dir), px, py); if (P.heli) { const rw = (tickN >> 1) & 1 ? 22 : 8; cx.fillStyle = '#141226'; cx.fillRect(px + (P.dir > 0 ? 13 : 11) - (rw >> 1), py, rw, 1); cx.fillRect(px + (P.dir > 0 ? 0 : 23), py + 1 + ((tickN >> 1) & 1), 1, 2); } }
     for (let i = 0; i < strikes.length; i++) {
       const k = strikes[i], x = Math.round(k.x) - camXi, gy = Math.round(k.gy || groundAt(k.x)) - camYi, fl = ((k.t * 30) | 0) & 1;
       if (k.kind === 'rod') {
@@ -1352,16 +1387,59 @@
     el('ctl').classList.toggle('off', !mine);
     el('v-ang').textContent = (t.a > 90 ? '◄' : '') + String(t.a > 90 ? 180 - t.a : t.a) + (t.a < 90 ? '►' : '');
     el('v-pow').textContent = String(t.p);
-    el('w-name').textContent = WEAPONS[t.w].name; el('w-ammo').textContent = t.ammo[t.w] === Infinity ? '∞' : 'x' + t.ammo[t.w];
+    el('w-name').textContent = WEAPONS[t.w].name; el('w-icon').style.backgroundImage = 'url(' + ICON[WEAPONS[t.w].id] + ')'; el('w-ammo').textContent = t.ammo[t.w] === Infinity ? '∞' : 'x' + t.ammo[t.w];
     el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
   }
+
+  // ---------- weapon icons: 12 x 12 pixel art, one character per pixel ----------
+  const ICON_PAL = { k: '#6c7494', w: '#f7eedd', g: '#b4bcd2', d: '#474d6c', r: '#e0524a', o: '#ff9a3c', y: '#ffe27a', b: '#4a8fe0', c: '#4ff0ff', n: '#5cb850', m: '#b0763f', t: '#6e5038', p: '#ff4fd8', u: '#b06bff' };
+  const ICON_ART = {
+    shell: '...................kkk........kwggk......kwgggk.....kwgggdk....kwgggdk....kogggdk....kyogddk.....kyyokk.......kkk...............................',
+    heavy: '.....kk.........kwgk.......kwgggk......kwgggk.....kwggggdk....kwggggdk....kwggggdk....krrrrrrk....kwggggdk....kwggggdk....kddddddk.....kkkkkk...',
+    bnuke: '............................kkkk.......koyyok.....koywwyok....kroyyork.....kkoykk.......koyk........koyk.......kroork.....kkkkkkkk..............',
+    nuke: '...kkkkkk.....kooyyook...koyyyyyyok..koyywwyyok..kroyyyyork...krrookrk.....kkoykk.......koyk........koyk.......kroyrk.....kroooork...kkkkkkkkkk.',
+    cluster: '................kk.........kggk..kk....kggk.kggk.kk.kk..kggkkggk.....kk.kggk.kk......kk.kggk.kk.....kggkkggk.....kk.kggk.........kk.............',
+    mirv: '.k...kk...k.kgk.kggk.kgkkgk.kggk.kgkkgk.kggk.kgkkyk.kyyk.kyk.k..kyyk..k......kk...................o......o.......oo........oyyyyo.....kkkkkkkk..',
+    area: '.kk......kk.kggk.kk.kggkkggkkggkkggk.kk.kggk.kk......kk......................r...........k..........kdk........kdddk....kkkkkkkkkkkkmmmmmmmmmmmm',
+    layer: '.................................................r...r...r...k...k...k..kdk.kdk.kdk.dddkdddkdddkkkkkkkkkkkkkmmmmmmmmmmmmmmmmmmmmmmmm............',
+    barrage: '.........kk.........kwgk.....kk.kgk.....kwgk.k...kk.kgk.....kwgk.k......kgk.....kk...k.....kwgk....kk..kgk....kwgk..k.....kgk..........k........',
+    scatter: 'r..........r.o........o...y......y......kkkk.......kwgggk...roykggggkyorroykgggdkyor...kgggdk.......kkkk......y......y...o........o.r..........r',
+    disco: '.....kk..........kk........kkkkkk.....kwcwpwck...kcwpwcwuwk..kwpwcwuwck..kpwcwuwcwk..kwcwuwcwpk...kwuwcwpk.....kkkkkk....y........p....c....y...',
+    skipper: '.........................ww.........w..w..ww........ww..w.kk........wkwg.........kgg..........kkbbbbbbbbbbbbbcbbbcbbbcbbbbbbbbbbbbbb............',
+    roller: '............................kkkk.......kggggk.....kgwkkggk....kgkggkgk....kgkggkgk....kggkkdgk.....kggdgk...m...kkkk....mmmm........mmmmmmmmmmmm',
+    digger: '...kkkkkk......kggggk......kgwgdk......kkkkkk...mmkwgggdkmmmmmmkddddkmmmmmmkwggdkmmmmmmmkddkmmmmmmmmkwdkmmmmmmmmmkkmmmmmmmmmmmmmmmmmmmmmmmmmmmmm',
+    buster: '...dk..kd......dkkkkd.......kggk........kwgk........kwgk....ggggkwgkgggggdggkwgkggdgggggkrrkgggggggdgkkgggggggggykkygggggggggyyggdgggggggggggggg',
+    drone: '............kkkk....kkkk.kk......kk..kkkkkkkkkk...kdgggggk....kdgrrgdk.....kkkkkk.......k..k.......y....y.................y......y..............',
+    guided: 'kk..........kdk..........kgk..........kgk..........kwk..........kwk..........krk.r........k..r.........rr.rr.........r...........r..............',
+    air: '........................k...........kk......k...kgkkkkkkgkk.kggggggggwck.kkkkgggkkk.....kgk.........kk........r...r...r...r...r...r.............',
+    rod: '.....ww..........gg..........gg.........kggk........kwgk........kwgk........kwgk........kwgk.......okwgko.....oykwgkyo...oyy.kk.yyo.oy........yo',
+    ion: '....cwwc........cwwc........cwwc........cwwc........cwwc.......ccwwcc......ccwwcc.....cccwwccc...c.ccwwcc.c.c.cwwwwwwc.c.ccwwwwwwcc....cccccc...',
+    broken: 'kkkkkkkk.......kk.....k..kkggkkkkkk..kgcgggk......kkkkk.................r.y..u..y.r.r.y.uuu.y.r...o.uuu.o...ooo..u..ooo.oyo..k..oyo.mmmmmmmmmmmm',
+    plasma: '.........ppu.......ppwpu.....ppwwppukkk.ppwwwwpukgkppwwwwwpukgkppwwwwwpukkk.ppwwwwpu.....ppwwppu.......ppwpu.........ppu........................',
+    minigun: '........................kkkkkkkkk..ykggggggggkyokkkkkkkkk.y.kddddddddkyykkkkkkkkk.y.kggggggggkyokkkkkkkkk..y.kdk.........kdk.........kkk........',
+    lance: '..........rw.........rwr........rwr........rwr........rwr........rwr........rwr........rwr........rwr........kkr........kgkk........kkk.........',
+    inferno: '.....r..........rr..........ror........roor..r.....royor.r....rroyorrr....royyyoor...rroywyyor...royywwyor...royywwyor....royyyor......rrrrr....',
+    excav: '.........kk.........kmmk.......kmmk.......kmmk.......kmmk.......kmmk.....kkkmmk.....kgggkk......kgwggk......kgggdk.......kgdk.........kk........',
+    dirt: '.................................n..........nnn..........n.......mm.........mmmm.......mmtmmm.....mmmmmtmm...mmtmmmmmmm.mmmmmmtmmmmmkkkkkkkkkkkk',
+    mover: '.................mm.........mmmm.......mmtmmm......mmmmmm.....mmmmtmmm....mtmmmmmm...mmmmmtmmmm..mmtmmmmmtm.mmmmmmmmmmmmmmmtmmmmtmmmkkkkkkkkkkkk',
+    mother: '.....yy.........ymmy........mmmm.......mmtmmm.....mmmmmmmm....mtmmmtmm...mmmmmmmmmm..mmmtmmmmtm.mmmmmmmtmmmmmmtmmmmmmmmmmmmmmtmmmtmmkkkkkkkkkkkk',
+    mud: '................tttt......tttttttt...ttmtttttmt..tttttttttt.tttttmtttttttttttttttttt.tt.ttt.ttt..tt..t..tt....t..t...t.......t..................',
+    rain: '................www.......wwwwwww....wwwwwwwwww.wwwwwwwwwwww.gggggggggg..............b..b..b..b.b..b..b..b................b..b..b....b..b..b....',
+    tracer: '................y.y.......y.....y....y.......y..y.........y...........y......................ryr..........r...........k..........kkk............'
+  };
+  const ICON = {};
+  (function () {
+    const c = document.createElement('canvas'); c.width = c.height = 12; const k = c.getContext('2d');
+    for (const id in ICON_ART) { k.clearRect(0, 0, 12, 12); const a = ICON_ART[id]; for (let i = 0; i < 144; i++) if (a[i] !== '.') { k.fillStyle = ICON_PAL[a[i]]; k.fillRect(i % 12, i / 12 | 0, 1, 1); } ICON[id] = c.toDataURL(); }
+  })();
+  function iconTag(w) { return '<i class="wi" style="background-image:url(' + ICON[w.id] + ')"></i>'; }
 
   // ---------- weapon picker ----------
   let picking = false;
   function closePicker() { if (picking) { picking = false; el('picker').hidden = true; } }
   function openPicker() {
     if (state !== 'aim' || paused || tanks[cur].cpu) return; const t = tanks[cur];
-    el('picker').innerHTML = WEAPONS.map(function (w, i) { return '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '><span>' + w.name + '</span><b>' + (t.ammo[i] === Infinity ? '\u221E' : t.ammo[i]) + '</b></button>'; }).join('');
+    el('picker').innerHTML = WEAPONS.map(function (w, i) { return '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '>' + iconTag(w) + '<span>' + w.name + '</span><b>' + (t.ammo[i] === Infinity ? '\u221E' : t.ammo[i]) + '</b></button>'; }).join('');
     picking = true; el('picker').hidden = false; snd('ui');
   }
   el('picker').addEventListener('click', function (e) {
