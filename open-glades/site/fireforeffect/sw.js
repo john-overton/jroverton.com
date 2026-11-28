@@ -1,6 +1,6 @@
 // Fire for Effect service worker: keeps the game available so the installed app always opens,
 // even offline. Network first, so deploys show up immediately.
-const CACHE = 'fire-for-effect-v22';
+const CACHE = 'fire-for-effect-v23';
 const SHELL = ['./', 'game.js', 'audio.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   '/assets/fonts/fonts.css', '/assets/fonts/vt323-400-latin.woff2', '/assets/fonts/pressstart2p-400-latin.woff2'];
 

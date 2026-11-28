@@ -29,7 +29,7 @@
     .ps, button, #top, #banner, .lab { font-family: 'Press Start 2P', monospace; }
 
     /* top bar: tanks, wind, menu */
-    #top { position: fixed; left: var(--sl); right: var(--sr); top: var(--st); display: flex; align-items: flex-start; gap: 8px; pointer-events: none; font-size: 8px; letter-spacing: .06em; }
+    #top { position: fixed; left: var(--sl); right: var(--sr); top: calc(var(--st) + 26px); display: flex; align-items: flex-start; gap: 8px; pointer-events: none; font-size: 8px; letter-spacing: .06em; }
     #tanks { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
     .tk { display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: rgba(20,18,38,.78); border: 2px solid rgba(247,238,221,.35); }
     .tk i { width: 8px; height: 8px; } .tk em { font-style: normal; color: var(--mute); }
@@ -37,7 +37,7 @@
     .tk.cur { border-color: var(--gold); } .tk.dead { opacity: .35; }
     #wind, #btn-menu { padding: 6px 8px; background: rgba(20,18,38,.78); border: 2px solid rgba(247,238,221,.35); color: var(--mute); white-space: nowrap; font-size: 8px; }
     #wind b { color: var(--cream); font-weight: 400; }
-    #btn-menu { pointer-events: auto; color: var(--cream); }
+    #btn-menu { pointer-events: auto; color: var(--cream); min-width: 46px; min-height: 36px; font-size: 10px; }
     #banner { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); padding: 9px 12px; font-size: 10px; letter-spacing: .08em; white-space: nowrap; pointer-events: none;
       background: rgba(20,18,38,.85); border: 2px solid currentColor; opacity: 0; transition: opacity .25s; }
     #banner.on { opacity: 1; }
@@ -56,7 +56,9 @@
     #wpn #w-ammo { color: var(--gold); } #wpn:active { border-color: var(--gold); }
     #fire { height: 48px; padding: 0 16px; background: var(--fire); color: #fff; border: 2px solid #fff3c4; box-shadow: 0 3px 0 #8f2a2e; font-size: 12px; letter-spacing: .08em; }
     #fire:active { transform: translateY(2px); box-shadow: 0 1px 0 #8f2a2e; }
-    #picker { position: fixed; right: var(--sr); bottom: calc(var(--sb) + 56px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; background: rgba(20,18,38,.94); border: 2px solid var(--cream); box-shadow: 4px 4px 0 rgba(10,8,24,.5); max-width: calc(100vw - 20px); max-height: calc(100vh - var(--sb) - 110px); overflow-y: auto; touch-action: pan-y; }
+    #picker { position: fixed; right: var(--sr); bottom: calc(var(--sb) + 56px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; background: rgba(20,18,38,.94); border: 2px solid var(--cream); box-shadow: 4px 4px 0 rgba(10,8,24,.5); max-width: calc(100vw - 20px); max-height: calc(100vh - var(--sb) - var(--st) - 136px); overflow-y: scroll; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--gold) rgba(247,238,221,.12); }
+    #picker::-webkit-scrollbar { width: 6px; } #picker::-webkit-scrollbar-thumb { background: var(--gold); } #picker::-webkit-scrollbar-track { background: rgba(247,238,221,.12); }
+    #picker .wp { touch-action: pan-y; }
     .wp { display: flex; align-items: center; gap: 7px; padding: 5px 7px; background: rgba(247,238,221,.07); border: 2px solid rgba(247,238,221,.3); font-size: 7px; letter-spacing: .04em; white-space: nowrap; }
     .wp b { font-weight: 400; color: var(--gold); margin-left: auto; } .wp.sel { border-color: var(--gold); background: rgba(255,206,92,.16); } .wp:disabled { opacity: .3; }
     body:not(.mode-play) #picker, body.paused #picker { display: none; }
@@ -122,7 +124,7 @@
   </div>
 
   <div id="rotate">TURN YOUR PHONE<br />SIDEWAYS TO PLAY</div>
-  <script src="audio.js?v=22"></script>
-  <script src="game.js?v=22"></script>
+  <script src="audio.js?v=23"></script>
+  <script src="game.js?v=23"></script>
 </body>
 </html>
