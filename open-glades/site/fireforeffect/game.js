@@ -17,7 +17,7 @@
   const AIR = 0, DIRT = 1, LOOSE = 2, MUD = 3, WATER = 4, ROCK = 5, FIRE = 6;
   const H = 300, FLOOR = 8;                 // world height; the bottom rows can never be destroyed
   const WIND_K = 3, DT = 1 / 60;
-  let GRAV = 120, WALL = 'out', SOFT = 0;   // set per match: gravity, what the side walls do, and whether the ground is loose sand or dust
+  let GRAV = 120, WALL = 'out', SOFT = 0, FIRM = false, JELLO = false;   // set per match: gravity, what the side walls do, and whether the ground is loose sand or dust
   const GRASS = 6, SCORCH = 7;              // reserved shades
   let W = 640, G = new Uint8Array(W * H);
 
@@ -85,11 +85,15 @@
     moon: { name: 'THE MOON', dirt: '#9a9aa6', top: '#c8c8d2', mud: '#6a6a74', rock: '#52525e', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.6, waterP: 0, mudN: 0, soft: 2, craters: 9, grav: 0.17, sky: 'space', weather: ['clear', 'clear', 'meteor'] },
     beach: { name: 'BEACH', dirt: '#e6cf8a', top: '#f6e8b0', mud: '#b8a070', rock: '#8a7f70', water: '#3fb8dc', foam: '#e8fbff', topD: 2, amp: 0.5, waterP: 1, sea: true, mudN: 0, soft: 1, times: ['day', 'day', 'dawn', 'dusk'], weather: ['clear', 'clear', 'rain'] },
     desert: { name: 'DESERT', dirt: '#d8a85a', top: '#ecc878', mud: '#a07a48', rock: '#a8643e', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.7, waterP: 0, mudN: 0, dust: true, mesa: true, times: ['day', 'dusk', 'night', 'dawn'], weather: ['clear', 'dust', 'dust'] },
+    // firm: the ground holds its shape (overhangs, holes) and comes away in lumps that stick where they land
+    cheese: { name: 'SWISS CHEESE', dirt: '#f0c23c', top: '#f9e08a', mud: '#c89a30', rock: '#eef0f6', water: '#3f8fdc', foam: '#bfe6ff', topD: 2, amp: 0.8, waterP: 0, mudN: 0, firm: true, holes: true, smooth: true, plate: true, sky: 'cheese', times: ['day'], weather: ['clear'] },
+    jello: { name: 'JELLO BOWL', dirt: '#e0364a', top: '#ff8a96', mud: '#8a2230', rock: '#eef0f6', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.4, waterP: 0, mudN: 0, firm: true, jello: true, bowl: true, smooth: true, alpha: 218, sky: 'jello', times: ['day'], weather: ['clear'],
+      flavors: [['#e0364a', '#ff8a96'], ['#5ccc3a', '#b6f58a'], ['#f08a2a', '#ffc47a'], ['#8a4ad0', '#c8a0f8'], ['#2a9ae0', '#8ad4ff']] },
     rainy: { name: 'RAINY', like: 'grass', weather: ['rain'] },
     thunder: { name: 'THUNDERSTORM', like: 'grass', weather: ['storm'] }
   };
   ['rainy', 'thunder'].forEach(function (k) { const b = BIOMES[k], g = BIOMES[b.like]; for (const f in g) if (!(f in b)) b[f] = g[f]; });
-  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert'];
+  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello'];
   const WEATHER = { clear: '', rain: 'RAIN', storm: 'THUNDERSTORM', snow: 'SNOWFALL', dust: 'DUST STORM', meteor: 'METEOR STORM' };
   const SKY = {
     dusk: { bands: ['#171c40', '#232552', '#3a2c66', '#5b3674', '#86417a', '#b55372', '#de7062', '#f39a5c', '#fbc670', '#fde3a0'], hills: [['#6a3f78', '#7d4a80'], ['#3d2a5c', '#4a3168']], cloud: ['#f7c9b0', '#c98a9a', '#ffe9d0'], stars: 1, orb: { c: '#fff3c4', c2: '#ffd27a', halo: '#ffd9a0', x: 0.7, y: 0.5, r: 0.085 } },
@@ -99,6 +103,8 @@
     storm: { bands: ['#14161f', '#1e222e', '#2a303c', '#363e4a', '#444c58', '#525a66'], hills: [['#3a4250', '#444c5a'], ['#262c38', '#2e3442']], cloud: ['#4a5262', '#343a48', '#5a6272'], stars: 0, clouds: 11 },
     mars: { bands: ['#3a2030', '#5a3038', '#8a4a40', '#b06a4a', '#cc8656', '#e0a066', '#eeb87a', '#f4cc90'], hills: [['#a8603e', '#b87048'], ['#7a3e2c', '#8a4a34']], cloud: null, stars: 0.5, orb: { c: '#fff4e8', c2: '#ffe8d0', halo: '#f0c8a0', x: 0.66, y: 0.3, r: 0.032 } },
     marsnight: { bands: ['#07050c', '#0e0a14', '#170f1c', '#221524', '#2e1c2a', '#3a2430'], hills: [['#3a2028', '#462830'], ['#22121a', '#2c1820']], cloud: null, stars: 2.8, dots: [[0.3, 0.22, 2, '#d8c8b8'], [0.58, 0.13, 1, '#e8dcd0']] },   // no big moon: Phobos and Deimos are specks
+    cheese: { bands: ['#5aa0e0', '#78b4ea', '#98c8f0', '#b8dcf6', '#d8ecf8', '#f4f0d8', '#fbe8b8'], hills: [['#d8604e', '#f08a78'], ['#a83a34', '#c8504a']], fade: 0.5, cloud: ['#ffffff', '#d8e4f0', '#ffffff'], stars: 0, orb: { c: '#fffbe0', c2: '#fff3a8', halo: '#fff7c8', x: 0.2, y: 0.18, r: 0.05 } },
+    jello: { bands: ['#f8a8c8', '#f9b8d0', '#fac8d8', '#fbd8e0', '#fce8e8', '#fdf2ec', '#fef8f0'], hills: [['#a8e8c8', '#d0f8e4'], ['#f0b0d8', '#f8d0e8']], cloud: ['#ffffff', '#f4d8e4', '#ffffff'], stars: 0 },
     space: { bands: ['#000004', '#010108', '#03030c', '#05050f'], hills: [['#5a5a66', '#6c6c78'], ['#3a3a44', '#4a4a54']], cloud: null, stars: 3.6, orb: { c: '#3f8fdc', c2: '#5cb850', halo: '#16284a', x: 0.72, y: 0.24, r: 0.08, earth: true } }
   };
   let ENV = { key: 'grass', b: BIOMES.grass, time: 'dusk', weather: 'clear', sky: 'dusk' };
@@ -108,7 +114,7 @@
   const PAL = new Uint32Array(64); let WSURF = 0;
   function buildPal(B) {
     for (let s = 0; s < 8; s++) {
-      PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(s === 6 ? B.top : s === 7 ? shadeHex(B.dirt, 0.3) : shadeHex(B.dirt, 1 - s * 0.085));
+      PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(s === 6 ? B.top : s === 7 ? shadeHex(B.dirt, B.firm ? 0.45 : 0.3) : shadeHex(B.dirt, 1 - s * (B.holes ? 0.05 : 0.085)), B.alpha);
       PAL[MUD | s << 3] = abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));
       PAL[ROCK | s << 3] = abgr(s === 7 ? shadeHex(B.rock, 0.42) : shadeHex(B.rock, 1 - (s % 5) * 0.09 + (s === 5 ? 0.12 : 0)));
       PAL[WATER | s << 3] = abgr(s & 1 ? shadeHex(B.water, 0.94) : B.water, 190);
@@ -186,7 +192,7 @@
       }
     }
     hills = [];
-    [[K.hills[0][0], K.hills[0][1], 0.44, 0.012, 0.12], [K.hills[1][0], K.hills[1][1], 0.6, 0.02, 0.25]].forEach(function (L, li) {
+    [[K.hills[0][0], K.hills[0][1], 0.44, 0.012, 0.12], [K.hills[1][0], K.hills[1][1], 0.6, 0.02, 0.25]].concat(K.more || []).forEach(function (L, li) {
       const hc = document.createElement('canvas'), hw = VW + 260; hc.width = hw; hc.height = VH;
       const k = hc.getContext('2d'), ph = [r() * 9, r() * 9, r() * 9], amp = B.peaks ? 1.7 : B.soft === 2 ? 0.35 : B.sea ? 0.3 : 1;
       if (B.sea && li === 1) { k.fillStyle = shadeHex(B.water, 0.8); k.fillRect(0, Math.round(VH * 0.6), hw, VH); k.fillStyle = B.foam; for (let x = 0; x < hw; x += 9) k.fillRect(x + (x * 7) % 5, Math.round(VH * 0.6) + (x * 3) % 14, 4, 1); }
@@ -195,12 +201,13 @@
         if (B.peaks) n = n * 0.6 + Math.abs(Math.sin(x * L[3] * 3.3 + ph[1])) * 0.55 - 0.45;   // sharp summits
         if (B.mesa) n = Math.round((Math.sin(x * L[3] + ph[0]) * 0.5 + Math.sin(x * L[3] * 2.7 + ph[1]) * 0.28) * 2.5) / 2.5;   // flat-topped mesas
         if (B.bumpy) n -= Math.abs(Math.sin(x * 0.35 + li)) * 0.06 + Math.abs(Math.sin(x * 0.13 + ph[2])) * 0.05;
-        const jag = B.soft === 2 || B.mesa ? 0 : ((x * 7 + li * 13) % 11 < 3 ? 1 : 0) + ((x >> 2) % 3 === 0 ? 1 : 0);
+        const jag = B.soft === 2 || B.mesa || B.smooth ? 0 : ((x * 7 + li * 13) % 11 < 3 ? 1 : 0) + ((x >> 2) % 3 === 0 ? 1 : 0);
         const top = Math.round(VH * (L[2] + (B.sea ? 0.12 : 0)) + n * VH * 0.13 * amp + jag);
         if (B.sea && li === 1) continue;
         k.fillStyle = L[0]; k.fillRect(x, top, 1, VH - top);
         k.fillStyle = B.rim || L[1]; k.fillRect(x, top, 1, 2 + ((x * 5) % 7 < 2 ? 3 : 0));   // rim light, or snow on the tops
       }
+      if (K.fade && li === 1) { k.globalCompositeOperation = 'source-atop'; const y0 = Math.round(VH * 0.5), n = 10, sh = Math.ceil((VH - y0) / n); for (let q = 1; q <= n; q++) { k.fillStyle = 'rgba(0,0,0,' + (K.fade * q / n).toFixed(3) + ')'; k.fillRect(0, y0 + (q - 1) * sh, hw, sh); } }   // darkens toward the bottom, so a hole reads as depth
       hills.push({ c: hc, par: L[4] });
     });
     clouds = [];
@@ -221,12 +228,12 @@
   function noise1(r, n) { const a = []; for (let i = 0; i < n + 2; i++) a.push(r()); return function (x) { const i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f); return a[i % n] * (1 - s) + a[(i + 1) % n] * s; }; }
   function generate(seed) {
     const r = rngOf(seed), B = ENV.b;
-    SOFT = B.soft || 0;
+    SOFT = B.soft || 0; FIRM = !!B.firm; JELLO = !!B.jello;
     W = clamp(VW, 520, 840); G = new Uint8Array(W * H);
     const n1 = noise1(r, 64), n2 = noise1(r, 64), n3 = noise1(r, 64), n4 = noise1(r, 64), n5 = noise1(r, 64), n6 = noise1(r, 256);
     const surf = new Int16Array(W), rock = new Int16Array(W), tilt = B.sea ? (r() < 0.5 ? 1 : -1) : 0;
     for (let x = 0; x < W; x++) {
-      let s = H * 0.56 + ((n1(x / 170) - 0.5) * 120 + (n2(x / 62) - 0.5) * 46 + (n3(x / 21) - 0.5) * (B.peaks ? 34 : 10)) * B.amp;
+      let s = H * 0.56 + ((n1(x / 170) - 0.5) * 120 + (n2(x / 62) - 0.5) * 46 + (n3(x / 21) - 0.5) * (B.peaks ? 34 : B.smooth ? 0 : 10)) * B.amp;
       if (B.peaks) s -= Math.pow(Math.abs(Math.sin(x / 47 + n1(x / 90) * 4)), 3) * 30;
       if (tilt) s += (x / W - 0.5) * 90 * tilt + 6;
       surf[x] = s;
@@ -240,17 +247,29 @@
       let s = clamp(Math.round(surf[x]), 84, H - 66);
       let k = H - 20 - n4(x / 80) * 30 - Math.max(0, n5(x / 60) - 0.74) * 240;   // bedrock, with the odd outcrop
       if (B.rocky) k = Math.min(k, s + 7 + n4(x / 26) * 24 - Math.max(0, n5(x / 40) - 0.6) * 60);
-      if (B.noRock) k = H;
-      k = Math.max(Math.round(k), s - 12);
+      if (B.noRock || B.plate) k = H;
+      if (B.bowl) { const e = Math.abs(x - W / 2) / (W / 2); k = H - 12 - e * e * 14 - Math.pow(e, 9) * H * 0.6; }   // a china bowl: thin floor, sides that rise past the jello
+      k = Math.max(Math.round(k), B.bowl ? 0 : s - 12);
       if (k < s) s = k;
       surf[x] = s; rock[x] = k;
     }
     for (let x = 0; x < W; x++) for (let y = surf[x]; y < H; y++) {
       const d = y - surf[x]; let c;
-      if (y >= rock[x] || y >= H - FLOOR) c = ROCK | (((n6(x * 0.31 + y * 0.17) * 6) | 0) + ((x * 3 + y * 5) % 17 === 0 ? 1 : 0)) % 6 << 3;
+      if ((B.bowl || B.plate) && (y >= rock[x] || y >= H - FLOOR)) c = ROCK | (y - Math.min(rock[x], H - FLOOR) < 2 ? 5 : (y + (x >> 1)) % 9 === 0 ? 1 : 0) << 3;   // glazed china
+      else if (y >= rock[x] || y >= H - FLOOR) c = ROCK | (((n6(x * 0.31 + y * 0.17) * 6) | 0) + ((x * 3 + y * 5) % 17 === 0 ? 1 : 0)) % 6 << 3;
       else if (d < B.topD + (n6(x * 0.9) > 0.6 ? 1 : 0)) c = DIRT | GRASS << 3;
+      else if (B.holes) c = DIRT | ((n6(x * 0.7 + y * 0.9) > 0.66 ? 1 : 0) + (n6(x * 0.05 + y * 0.04) > 0.55 ? 1 : 0)) << 3;
+      else if (B.jello) c = DIRT | clamp((d / 20 | 0) + (n6(x * 0.21 + y * 0.33) > 0.8 ? 1 : 0), 0, 5) << 3;
       else c = DIRT | clamp(((d + n6(x * 0.13) * 22) / 13 | 0) % 4 + (n6(x * 0.7 + y * 0.9) > 0.62 ? 1 : 0) + (d > 60 ? 1 : 0), 0, 5) << 3;
       G[y * W + x] = c;
+    }
+    if (B.holes) for (let k = 0, n = W / 7 | 0; k < n; k++) {               // the holes
+      const hx = 6 + (r() * (W - 12) | 0), hy = surf[hx] + 2 + (r() * (H - FLOOR - surf[hx]) | 0), hr = 3 + r() * r() * 11, sq = 0.8 + r() * 0.4;
+      for (let y = -hr | 0; y <= hr; y++) for (let x = -hr - 2 | 0; x <= hr + 2; x++) {
+        const px = hx + x, py = hy + y; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue;
+        const q = x * x * sq + y * y / sq, i = py * W + px;
+        if (q < hr * hr) G[i] = 0; else if (q < (hr + 1.6) * (hr + 1.6) && (G[i] & 7) === DIRT && y > 0) G[i] = DIRT | 3 << 3;   // a shaded lower lip
+      }
     }
     for (let k = 0, n = B.mudN ? B.mudN - 1 + (r() * 3 | 0) : 0; k < n; k++) {   // mud pockets
       const mx = 30 + (r() * (W - 60) | 0), my = surf[mx] + (r() * 26 | 0), mr = 10 + r() * 12;
@@ -282,7 +301,9 @@
         if (c === 0) continue;
         const m = c & 7; if (m === ROCK) continue;
         const b = i + W, cb = G[b], mb = cb & 7;
-        if (m === DIRT && !SOFT) {
+        if (m === DIRT && FIRM) {                                        // cheese and jello hold; only a stray crumb drops
+          if (cb === 0 && x > 0 && x < W - 1 && G[i - 1] === 0 && G[i + 1] === 0) { G[b] = (c & 0x38) | LOOSE; G[i] = 0; mv++; }
+        } else if (m === DIRT && !SOFT) {
           if (cb === 0) { G[b] = (c & 0x38) | LOOSE; G[i] = 0; mv++; }
           else if (mb === WATER) { if (rnd() < 0.5) { G[b] = (c & 0x38) | LOOSE; G[i] = cb; } mv++; }
           else if (mb === FIRE) { G[b] = (c & 0x38) | LOOSE; G[i] = cb; mv++; }
@@ -374,6 +395,7 @@
     ENV = { key: key, b: b, time: sky === 'night' || sky === 'marsnight' ? 'night' : time, weather: weather, sky: sky };
     const walls = ['out', 'rubber', 'spring', 'wrap']; WALL = opts.walls === 'random' ? walls[(rnd() * 4) | 0] : opts.walls;
     ENV.g = opts.grav === 'auto' ? (b.grav || 1) : +opts.grav; GRAV = 120 * ENV.g;
+    if (b.flavors) { const f = b.flavors[(rnd() * b.flavors.length) | 0]; b.dirt = f[0]; b.top = f[1]; b.mud = shadeHex(f[0], 0.6); }
     buildPal(b); buildBackdrop(); wxT = 4 + rnd() * 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = 20 + rnd() * 80; metT = 8 + rnd() * 12;
   }
   function newMatch() {
@@ -465,11 +487,37 @@
       }
       const ix = Math.floor(nx), iy = Math.floor(ny);
       if (ix < -80 || ix >= W + 80 || iy >= H) return 2;
-      if (ix >= 0 && ix < W && iy >= 0 && solid(G[iy * W + ix])) return 1;
+      if (ix >= 0 && ix < W && iy >= 0 && solid(G[iy * W + ix])) {
+        if (JELLO && !s.jet && (G[iy * W + ix] & 7) !== ROCK) { const j = jelly(s, ix, iy, real); if (j === 1) return 0; if (j === 2) { s.x = nx; s.y = ny; if (hitsTank(nx, ny, s)) return 1; continue; } }
+        return 1;
+      }
       s.x = nx; s.y = ny;
       if (hitsTank(nx, ny, s)) return 1;
     }
     return s.t > 70 ? 2 : 0;
+  }
+  // Jello: a glancing shell skips off once; one that comes in square-on sinks in a little way before it goes off.
+  // Returns 1 bounced, 2 still sinking, 0 time to burst.
+  function jelly(s, ix, iy, real) {
+    if (s.pen > 0) { s.pen--; if (real) { G[iy * W + ix] = 0; if (rnd() < 0.3) sparks.push({ x: ix, y: iy, vx: -s.vx * 0.2 + (rnd() - 0.5) * 30, vy: -s.vy * 0.2 - 20, life: 0.4, col: ENV.b.top, g: 1 }); } return s.pen > 0 ? 2 : 0; }
+    if (s.jel) return 0;
+    s.jel = 1;
+    let sx = 0, sy = 0;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (solid(cell(ix + dx, iy + dy))) { sx += dx; sy += dy; }
+    const l = Math.sqrt(sx * sx + sy * sy), v = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    if (l < 0.5 || v < 1) return 0;
+    const nx = -sx / l, ny = -sy / l, dot = s.vx * nx + s.vy * ny, into = -dot / v;
+    if (into <= 0.05) return 0;
+    const w = s.w || {};
+    if (into > 0.8) {                                                     // within about 35 degrees of square-on
+      if (w.roll || w.dig || w.mine || w.tracer || w.call) return 0;
+      s.pen = Math.round(clamp(7 + v / 30, 8, 16)); s.vx *= 0.5; s.vy *= 0.5; if (real) snd('mud');
+      return 2;
+    }
+    if (v < 45) return 0;
+    s.vx = (s.vx - 2 * dot * nx) * 0.55; s.vy = (s.vy - 2 * dot * ny) * 0.55;
+    if (real) { snd('bounce'); for (let q = 0; q < 7; q++) sparks.push({ x: ix, y: iy - 1, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 50, life: 0.35 + rnd() * 0.3, col: q & 1 ? ENV.b.top : ENV.b.dirt, g: 1 }); }
+    return 1;
   }
   // a roller follows the ground, downhill for preference; it bursts when it meets a tank, a wall or a climb it has no momentum for
   function stepRoll(s) {
@@ -783,10 +831,10 @@
   }
 
   // ---------- explosions and terrain edits ----------
-  function throwGrain(x, y, c, cx0, cy0, power) {
+  function throwGrain(x, y, c, cx0, cy0, power, sz) {
     if (grains.length > (SOFT ? 1700 : 700)) return;
     const dx = x - cx0, dy = y - cy0, d = Math.sqrt(dx * dx + dy * dy) || 1, v = power * (0.5 + rnd() * 0.8);
-    grains.push({ x: x, y: y, vx: dx / d * v + (rnd() - 0.5) * 30, vy: dy / d * v - 50 - rnd() * 50, c: c });
+    grains.push({ x: x, y: y, vx: dx / d * v + (rnd() - 0.5) * 30, vy: dy / d * v - 50 - rnd() * 50, c: c, sz: sz || 0 });
   }
   function burst(x, y, w, s) {
     x = Math.round(x); y = Math.round(y);
@@ -854,7 +902,10 @@
       if (d2 > r2) { if ((m === DIRT || m === LOOSE) && rnd() < 0.75) G[i] = m | SCORCH << 3; continue; }
       if (m === ROCK) { if (d2 < chip) { G[i] = 0; if (rnd() < 0.05) throwGrain(px, py, LOOSE | SCORCH << 3, x, y, r * 6); } else if (rnd() < 0.5) G[i] = ROCK | SCORCH << 3; continue; }
       G[i] = 0;
-      if (rnd() < (m === WATER ? 0.5 : SOFT ? 0.5 + SOFT * 0.1 : 0.14)) throwGrain(px, py, m === DIRT ? LOOSE | (c & 0x38) : c, x, y, (30 + r * 5) * (SOFT ? 0.75 : 1));   // sand and dust are thrown, not destroyed
+      if (FIRM && m !== WATER) {                                          // comes away in lumps, with a few crumbs
+        const q = rnd();
+        if (q < 0.05) throwGrain(px, py, DIRT | (c & 0x38), x, y, 34 + r * 5, 2 + (rnd() * 3 | 0)); else if (q < 0.1) throwGrain(px, py, LOOSE | (c & 0x38), x, y, 30 + r * 5);
+      } else if (rnd() < (m === WATER ? 0.5 : SOFT ? 0.5 + SOFT * 0.1 : 0.14)) throwGrain(px, py, m === DIRT ? LOOSE | (c & 0x38) : c, x, y, (30 + r * 5) * (SOFT ? 0.75 : 1));   // sand and dust are thrown, not destroyed
     }
     if (w.dust) {                                                         // an excavator moves earth without a bang
       booms.push({ x: x, y: y, r: r, t: 0, kind: 'dirt' });
@@ -909,6 +960,13 @@
         if (iy >= 0 && G[iy * W + ix] !== 0 && !((g.c & 7) !== WATER && (G[iy * W + ix] & 7) === WATER)) {
           let px = Math.floor(g.x), py = Math.floor(g.y);                // land in the last free cell
           for (let u = 0; u < 8 && py >= 0 && G[py * W + px] !== 0; u++) py--;
+          if (g.sz) {                                                    // a lump sticks where it lands, corners knocked off
+            const z = g.sz, x0 = px - (z >> 1);
+            for (let b = 0; b < z; b++) for (let a = 0; a < z; a++) {
+              if (z > 2 && (a === 0 || a === z - 1) && (b === 0 || b === z - 1) && ((px + py + a) & 1)) continue;
+              const qx = x0 + a, qy = py - b; if (qx >= 0 && qx < W && qy >= 0 && G[qy * W + qx] === 0) G[qy * W + qx] = g.c;
+            }
+          } else
           if (py >= 0 && px >= 0 && px < W && G[py * W + px] === 0) G[py * W + px] = g.c;
           done = true; break;
         }
@@ -1171,7 +1229,7 @@
       const p = 1 - m.life / m.max, x = Math.round(m.x) - camXi, y = Math.round(m.y) - camYi;
       disc(x, y, m.r * (0.55 + p * 0.9), m.col ? m.col : m.hot && p < 0.12 ? '#ff9a3c' : m.hot && p < 0.22 ? '#8a4a50' : p < 0.55 ? '#4e4660' : '#6a6480', p < 0.3 ? 0 : p < 0.65 ? 1 + ((x + y) & 1) : 3);
     }
-    for (let i = 0; i < grains.length; i++) { const g = grains[i], c = PAL[g.c & 63]; cx.fillStyle = 'rgb(' + (c & 255) + ',' + (c >> 8 & 255) + ',' + (c >> 16 & 255) + ')'; cx.fillRect((g.x | 0) - camXi, (g.y | 0) - camYi, 1, 1); }
+    for (let i = 0; i < grains.length; i++) { const g = grains[i], c = PAL[g.c & 63]; cx.fillStyle = 'rgb(' + (c & 255) + ',' + (c >> 8 & 255) + ',' + (c >> 16 & 255) + ')'; cx.fillRect((g.x | 0) - camXi - (g.sz >> 1), (g.y | 0) - camYi - (g.sz ? g.sz - 1 : 0), g.sz || 1, g.sz || 1); }
     for (let i = 0; i < sparks.length; i++) { const p = sparks[i]; cx.fillStyle = p.hot ? HEAT[Math.min(4, (p.life / p.max * 5) | 0)] : p.col; cx.fillRect((p.x | 0) - camXi, (p.y | 0) - camYi, 1, 1); }
     for (let i = 0; i < shots.length; i++) {
       const s = shots[i], x = Math.round(s.x) - camXi, y = Math.round(s.y) - camYi, big = s.w.r > 18 || s.roll;
@@ -1316,7 +1374,7 @@
   const OPTS = {
     walls: { label: 'WALLS', vals: ['out', 'rubber', 'spring', 'wrap', 'random'], names: { out: 'OPEN', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' } },
     grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' } },
-    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'rainy', 'thunder'], names: { random: 'RANDOM' } }
+    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'rainy', 'thunder'], names: { random: 'RANDOM' } }
   };
   function optName(k) { const o = OPTS[k], v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : BIOMES[v].name); }
   function drawSetup() {
