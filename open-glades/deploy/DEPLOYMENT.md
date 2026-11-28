@@ -135,8 +135,10 @@ sudo systemctl daemon-reload && sudo systemctl enable --now openglades-ffe-relay
 curl -s http://127.0.0.1:8790/fireforeffect/ws/health      # {"ok":true,"rooms":0}
 ```
 
-Add the `location = /fireforeffect/ws` block from `nginx-openglades.conf` to the live server
-block and reload nginx. The relay keeps nothing on disk; restarting it ends any games in
+Add the `location = /fireforeffect/ws` and `location ^~ /fireforeffect/net/` blocks from
+`nginx-openglades.conf` to the live server block and reload nginx. The second is the same relay
+over plain HTTP long-polling: the game falls back to it when a WebSocket cannot be opened, which
+is the case behind the APISIX gateway in front of openglades.com. The relay keeps nothing on disk; restarting it ends any games in
 progress. After changing `relay.mjs`, `sudo systemctl restart openglades-ffe-relay`.
 
 Locally: `node ffe-relay/relay.mjs --dev` serves the site and the relay together at

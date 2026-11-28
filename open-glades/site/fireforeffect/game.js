@@ -1670,19 +1670,51 @@
   // the tank whose turn it is (the host, for computer tanks) decides how that turn comes out and sends everyone
   // the result: terrain changes, tanks, money. The others play the shot back themselves for the show and are
   // then corrected. Shops run on each player's own device.
-  const NET = { on: false, ws: null, me: 0, host: false, code: '', peers: [], kits: {}, queue: [], ready: false, ghost: false, fresh: false, base: null, lastPay: null, lastAim: '', note: '', ping: 0 };
+  const NET = { on: false, ws: null, me: 0, host: false, code: '', peers: [], kits: {}, queue: [], ready: false, ghost: false, fresh: false, base: null, lastPay: null, lastAim: '', note: '', ping: 0, http: false };
   let seats = [null, null, null, null, null, null, null, null];           // per colour: the peer who drives it
   function locked(t) { return t.cpu || (NET.on && t.pl.seat !== NET.me); }
   function netAuth(i) { const t = tanks[i]; if (!t) return NET.host; return t.cpu ? NET.host : t.pl.seat === NET.me; }
   function netSend(d, to) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(to ? { t: 'msg', d: d, to: to } : { t: 'msg', d: d })); }
   function netRaw(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
+  // The same messages over plain HTTP, for gateways that will not pass a WebSocket: one request held open
+  // for whatever arrives, and what we have to say posted in order a few times a second.
+  function HttpSock() {
+    const me = this, base = '/fireforeffect/net/'; let busy = false, out = [], sid = '', fails = 0, timer = 0;
+    me.readyState = 0;
+    const fail = function () { if (me.readyState === 3) return; me.readyState = 3; clearInterval(timer); if (me.onclose) me.onclose(); };
+    const poll = function () {
+      if (me.readyState !== 1) return;
+      fetch(base + 'poll?sid=' + sid, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('gone'); return r.json(); }).then(function (list) {
+        fails = 0; if (me.readyState !== 1) return;
+        for (let i = 0; i < list.length; i++) if (me.onmessage) me.onmessage({ data: JSON.stringify(list[i]) });
+        poll();
+      }).catch(function (e) { if (me.readyState !== 1) return; if (e.message === 'gone' || ++fails > 3) fail(); else setTimeout(poll, 1000); });
+    };
+    const flush = function () {
+      if (busy || !out.length || me.readyState !== 1) return; busy = true; const batch = out; out = [];
+      fetch(base + 'send?sid=' + sid, { method: 'POST', body: '[' + batch.join(',') + ']' }).then(function (r) { busy = false; if (!r.ok) fail(); }).catch(function () { busy = false; out = batch.concat(out); if (++fails > 3) fail(); });
+    };
+    me.send = function (str) { out.push(str); };
+    me.close = function () { if (me.readyState === 3) return; me.readyState = 3; clearInterval(timer); if (sid) try { fetch(base + 'close?sid=' + sid, { method: 'POST', keepalive: true }); } catch (e) { /* leaving anyway */ } };
+    fetch(base + 'open', { method: 'POST' }).then(function (r) { if (!r.ok) throw new Error('no'); return r.json(); }).then(function (j) {
+      if (me.readyState === 3) return; sid = j.sid; me.readyState = 1; timer = setInterval(flush, 110); if (me.onopen) me.onopen(); flush(); poll();
+    }).catch(fail);
+  }
   function netOpen(first) {
     netClose(); NET.note = 'Connecting…'; drawSetup();
-    let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/fireforeffect/ws'); } catch (e) { NET.note = 'Online play is not available here.'; drawSetup(); return; }
-    NET.ws = ws;
-    ws.onopen = function () { ws.send(JSON.stringify(first)); };
-    ws.onmessage = function (e) { if (NET.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (err) { return; } netIn(m); };
-    ws.onclose = function () { if (NET.ws !== ws) return; const was = NET.on; netReset(); NET.note = was ? 'Lost the connection to the game.' : NET.note === 'Connecting…' ? 'Could not reach the game server.' : NET.note; if (was || state === 'menu') toMenu(); };
+    const wire = function (ws, isWs) {
+      NET.ws = ws; let opened = false;
+      ws.onopen = function () { opened = true; ws.send(JSON.stringify(first)); };
+      ws.onmessage = function (e) { if (NET.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (err) { return; } netIn(m); };
+      ws.onclose = function () {
+        if (NET.ws !== ws) return;
+        if (isWs && !opened) { NET.http = true; wire(new HttpSock(), false); return; }   // no WebSocket here: use plain requests
+        const was = NET.on; netReset(); NET.note = was ? 'Lost the connection to the game.' : NET.note === 'Connecting…' ? 'Could not reach the game server.' : NET.note; if (was || state === 'menu') toMenu();
+      };
+    };
+    let ws = null;
+    if (!NET.http) try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/fireforeffect/ws'); } catch (e) { ws = null; }
+    if (ws) { wire(ws, true); setTimeout(function () { if (NET.ws === ws && ws.readyState === 0) try { ws.close(); } catch (e) { /* falls back on close */ } }, 4000); } else wire(new HttpSock(), false);
     clearInterval(NET.ping); NET.ping = setInterval(function () { netRaw({ t: 'ping' }); }, 25000);
   }
   function netReset() { clearInterval(NET.ping); NET.on = false; NET.ws = null; NET.me = 0; NET.host = false; NET.code = ''; NET.peers = []; NET.kits = {}; NET.queue = []; NET.base = null; seats = [null, null, null, null, null, null, null, null]; }
@@ -1920,6 +1952,7 @@
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && state !== 'menu' && state !== 'over' && state !== 'shop' && !paused) setPause(true); });
   window.addEventListener('resize', layout);
+  window.addEventListener('pagehide', function (e) { if (!e.persisted && NET.ws) try { NET.ws.close(); } catch (err) { /* going anyway */ } });
 
   // ---------- main loop ----------
   let last = 0, acc = 0;

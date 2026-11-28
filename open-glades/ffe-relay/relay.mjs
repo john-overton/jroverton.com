@@ -13,6 +13,13 @@
  *   others see { t: 'peer', id, on }        when someone joins or leaves
  *   everyone sees { t: 'closed' }           when the host leaves; the room is gone
  *
+ * The same messages also travel over plain HTTP, for networks and gateways that will not pass a
+ * WebSocket (all under /fireforeffect/net/):
+ *   POST open            <- { sid }            start a session
+ *   POST send?sid=       -> [ msg, ... ]       messages from the client, in order
+ *   GET  poll?sid=       <- [ msg, ... ]       held open up to 20 s until there is something to say
+ *   POST close?sid=                            leave now (otherwise a silent session is dropped after 45 s)
+ *
  * The host is always peer 1. Nothing is stored; a room lives as long as its host's socket.
  *
  * Run:  node relay.mjs          (production; nginx proxies /fireforeffect/ws to 127.0.0.1:8790)
@@ -27,14 +34,27 @@ import { dirname, join, normalize, extname } from 'node:path';
 const DEV = process.argv.includes('--dev');
 const PORT = +(process.env.PORT || 8790);
 const WS_PATH = '/fireforeffect/ws';
-const MAX_ROOMS = 300, MAX_PEERS = 8, MAX_MSG = 640 * 1024, MAX_CONNS_PER_IP = 12;
+const MAX_ROOMS = 300, MAX_PEERS = 8, MAX_MSG = 640 * 1024, MAX_CONNS_PER_IP = 40;
+const NET_PATH = '/fireforeffect/net/', POLL_MS = 20 * 1000, HTTP_IDLE_MS = 45 * 1000;
 const IDLE_MS = 90 * 1000, ROOM_MAX_MS = 6 * 60 * 60 * 1000;
 const ORIGINS = ['https://openglades.com', 'https://www.openglades.com'];
 
 const rooms = new Map();           // code -> { code, peers: Map(id -> conn), next, locked, born }
 const perIp = new Map();
 
-function send(c, obj) { if (!c.dead) writeFrame(c.sock, 1, Buffer.from(JSON.stringify(obj))); }
+function send(c, obj) {
+  if (c.dead) return;
+  if (c.http) { c.q.push(obj); flush(c); } else writeFrame(c.sock, 1, Buffer.from(JSON.stringify(obj)));
+}
+function flush(c) {                                               // answer a waiting poll, if there is one
+  if (!c.wait || !c.q.length) return;
+  const res = c.wait; c.wait = null; clearTimeout(c.waitT);
+  const body = JSON.stringify(c.q); c.q = [];
+  res.writeHead(200, JSON_HEAD); res.end(body);
+}
+function hangUp(c) { if (c.http) { if (c.wait) flush(c); } else try { c.sock.end(); } catch { /* gone */ } }
+const JSON_HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store' };
+const sessions = new Map();        // sid -> conn, for the HTTP transport
 function writeFrame(sock, op, body) {
   const n = body.length; let head;
   if (n < 126) head = Buffer.from([0x80 | op, n]);
@@ -45,12 +65,14 @@ function writeFrame(sock, op, body) {
 function newCode() { for (;;) { const c = crypto.randomBytes(3).toString('hex').toUpperCase(); if (!rooms.has(c)) return c; } }
 
 function leave(c) {
-  if (c.dead) return; c.dead = true;
+  if (c.dead) return;
+  if (c.http) { sessions.delete(c.sid); if (c.wait) { const res = c.wait; c.wait = null; clearTimeout(c.waitT); res.writeHead(410, JSON_HEAD); res.end('[]'); } }
+  c.dead = true;
   perIp.set(c.ip, Math.max(0, (perIp.get(c.ip) || 1) - 1));
   const r = c.room; if (!r) return; c.room = null;
   r.peers.delete(c.id);
   if (c.id === 1 || r.peers.size === 0) {                       // the host has gone: so has the room
-    for (const p of r.peers.values()) { send(p, { t: 'closed' }); p.room = null; try { p.sock.end(); } catch { /* gone */ } }
+    for (const p of r.peers.values()) { send(p, { t: 'closed' }); p.room = null; hangUp(p); }
     rooms.delete(r.code);
   } else for (const p of r.peers.values()) send(p, { t: 'peer', id: c.id, on: false });
 }
@@ -118,6 +140,7 @@ const SITE = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const server = http.createServer(async (req, res) => {
   const path = (req.url || '/').split('?')[0];
   if (path === '/fireforeffect/ws/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, rooms: rooms.size })); }
+  if (path.startsWith(NET_PATH)) return netHttp(req, res, path.slice(NET_PATH.length));
   if (!DEV) { res.writeHead(404); return res.end(); }
   try {
     let p = normalize(decodeURIComponent(path)); if (p.endsWith('/')) p += 'index.html';
@@ -127,9 +150,42 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end('not found'); }
 });
 
+function clientIp(req, sock) { const f = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim(); return f || String(req.headers['x-real-ip'] || sock.remoteAddress || ''); }
+function readBody(req) {
+  return new Promise((ok, bad) => { const parts = []; let n = 0; req.on('data', (d) => { n += d.length; if (n > MAX_MSG) { bad(new Error('too big')); req.destroy(); } else parts.push(d); }); req.on('end', () => ok(Buffer.concat(parts).toString('utf8'))); req.on('error', bad); });
+}
+async function netHttp(req, res, op) {
+  const origin = req.headers.origin || '';
+  if (!DEV && origin && !ORIGINS.includes(origin)) { res.writeHead(403, JSON_HEAD); return res.end('{}'); }
+  const sid = new URL(req.url, 'http://x').searchParams.get('sid') || '';
+  if (op === 'open' && req.method === 'POST') {
+    const ip = clientIp(req, req.socket);
+    if ((perIp.get(ip) || 0) >= MAX_CONNS_PER_IP) { res.writeHead(429, JSON_HEAD); return res.end('{}'); }
+    const c = { http: true, sid: crypto.randomBytes(16).toString('hex'), ip, q: [], wait: null, waitT: null, room: null, id: 0, dead: false, last: Date.now() };
+    perIp.set(ip, (perIp.get(ip) || 0) + 1); sessions.set(c.sid, c);
+    res.writeHead(200, JSON_HEAD); return res.end(JSON.stringify({ sid: c.sid }));
+  }
+  const c = sessions.get(sid);
+  if (!c || c.dead) { res.writeHead(410, JSON_HEAD); return res.end('[]'); }
+  c.last = Date.now();
+  if (op === 'poll' && req.method === 'GET') {
+    if (c.wait) { const old = c.wait; c.wait = null; clearTimeout(c.waitT); old.writeHead(200, JSON_HEAD); old.end('[]'); }
+    c.wait = res; c.waitT = setTimeout(() => { if (c.wait === res) { c.wait = null; res.writeHead(200, JSON_HEAD); res.end('[]'); } }, POLL_MS);
+    req.on('close', () => { if (c.wait === res) { c.wait = null; clearTimeout(c.waitT); } });
+    return flush(c);
+  }
+  if (op === 'send' && req.method === 'POST') {
+    let list; try { list = JSON.parse(await readBody(req)); } catch { res.writeHead(400, JSON_HEAD); return res.end('{}'); }
+    if (Array.isArray(list)) for (const m of list.slice(0, 64)) { if (c.dead) break; onMessage(c, JSON.stringify(m)); }
+    res.writeHead(200, JSON_HEAD); return res.end('{"ok":true}');
+  }
+  if (op === 'close') { leave(c); res.writeHead(200, JSON_HEAD); return res.end('{"ok":true}'); }
+  res.writeHead(404, JSON_HEAD); res.end('{}');
+}
+
 server.on('upgrade', (req, sock) => {
   const path = (req.url || '').split('?')[0], key = req.headers['sec-websocket-key'], origin = req.headers.origin || '';
-  const ip = String(req.headers['x-real-ip'] || sock.remoteAddress || '');
+  const ip = clientIp(req, sock);
   const okOrigin = DEV || ORIGINS.includes(origin);
   if (path !== WS_PATH || !key || !okOrigin || (perIp.get(ip) || 0) >= MAX_CONNS_PER_IP) { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
@@ -146,6 +202,7 @@ const conns = new Set();
 setInterval(() => {                                                // drop silent sockets and rooms left open all day
   const now = Date.now();
   for (const c of conns) if (now - c.last > IDLE_MS) c.sock.destroy();
+  for (const c of sessions.values()) if (now - c.last > HTTP_IDLE_MS) leave(c);
   for (const r of rooms.values()) if (now - r.born > ROOM_MAX_MS) { const h = r.peers.get(1); if (h) h.sock.destroy(); else rooms.delete(r.code); }
 }, 15000).unref();
 
