@@ -123,11 +123,13 @@
     yard: { name: 'BACK YARD', dirt: '#8a5a34', top: '#7ad04e', mud: '#5e4a3a', rock: '#8a8478', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.8, waterP: 0.5, mudN: 3, sky: 'yard', times: ['day'], weather: ['clear'] },
     // a station in low orbit: every panel is bedrock, laid in terraces and ramps
     station: { name: 'STATION', dirt: '#7a7f8a', top: '#b4bac6', mud: '#5a5e68', rock: '#8a909c', water: '#3f8fdc', foam: '#bfe6ff', topD: 0, amp: 0.8, waterP: 0, mudN: 0, station: true, grav: 0.6, sky: 'orbit', weather: ['clear', 'clear', 'meteor'] },
+    // a city block: towers stand until something takes the floors out from under them, then they come down as rubble
+    city: { name: 'CITY', dirt: '#8a8f9a', top: '#c8ccd4', mud: '#5a5e68', rock: '#5c606c', water: '#3f8fdc', foam: '#bfe6ff', topD: 2, amp: 0.25, waterP: 0, mudN: 0, city: true, smooth: true, scene: 'city', times: ['day', 'dusk', 'dusk', 'night', 'dawn'], weather: ['clear', 'clear', 'clear', 'rain', 'storm'] },
     rainy: { name: 'RAINY', like: 'grass', weather: ['rain'] },
     thunder: { name: 'THUNDERSTORM', like: 'grass', weather: ['storm'] }
   };
   ['rainy', 'thunder'].forEach(function (k) { const b = BIOMES[k], g = BIOMES[b.like]; for (const f in g) if (!(f in b)) b[f] = g[f]; });
-  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station'];
+  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city'];
   const WEATHER = { clear: '', rain: 'RAIN', storm: 'THUNDERSTORM', snow: 'SNOWFALL', dust: 'DUST STORM', meteor: 'METEOR STORM' };
   const SKY = {
     dusk: { bands: ['#171c40', '#232552', '#3a2c66', '#5b3674', '#86417a', '#b55372', '#de7062', '#f39a5c', '#fbc670', '#fde3a0'], hills: [['#6a3f78', '#7d4a80'], ['#3d2a5c', '#4a3168']], cloud: ['#f7c9b0', '#c98a9a', '#ffe9d0'], stars: 1, orb: { c: '#fff3c4', c2: '#ffd27a', halo: '#ffd9a0', x: 0.7, y: 0.5, r: 0.085 } },
@@ -153,6 +155,7 @@
       PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(s === 6 ? B.top : s === 7 ? shadeHex(B.dirt, B.firm ? 0.45 : 0.3) : shadeHex(B.dirt, 1 - s * (B.holes ? 0.05 : 0.085)), B.alpha);
       PAL[MUD | s << 3] = abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));
       PAL[ROCK | s << 3] = abgr(s === 7 ? shadeHex(B.rock, 0.42) : shadeHex(B.rock, 1 - (s % 5) * 0.09 + (s === 5 ? 0.12 : 0)));
+      if (B.city) PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(['#9aa0ac', '#4a4e58', '#a8584a', '#8a4638', '#2c3850', '#ffd97a', '#c8ccd4', '#2a2a30'][s]);   // concrete, asphalt, brick, mortar, glass, a lit window, roof, char
       if (B.station && s === 6) PAL[ROCK | s << 3] = abgr('#ffe27a');   // a lit port
       PAL[WATER | s << 3] = abgr(s & 1 ? shadeHex(B.water, 0.94) : B.water, 190);
       PAL[FIRE | s << 3] = abgr(['#7a2430', '#a83232', '#d8483e', '#e8603a', '#ff9a3c', '#ffb04a', '#ffe27a', '#fff3c4'][s]);
@@ -206,11 +209,12 @@
   function blade(k, x, base, h, w, lean, col, rim) {                     // one blade of lawn grass, tapering and bending at the tip
     for (let i = 0; i < h; i++) { const t = i / h, bw = Math.max(1, Math.round(w * (1 - t * t))), bx = Math.round(x + lean * t * t * h * 0.5 - bw / 2); k.fillStyle = col; k.fillRect(bx, base - i, bw, 1); k.fillStyle = rim; k.fillRect(lean > 0 ? bx : bx + bw - 1, base - i, bw > 3 ? 2 : 1, 1); }
   }
-  function ant(k, ax, gy, dk, md, lt) {                                   // a worker ant, facing left, about 190 px long: a monster next to a 14 px tank
+  function ant(k, ax, gy, dk, md, lt, ph) {                                   // a worker ant, facing left, about 190 px long: a monster next to a 14 px tank
     const by = gy - 46;
     [[-28, 0], [6, 1], [34, 2]].forEach(function (L) {                    // far-side legs first, darker
-      const hx = ax + L[0] * 0.5 + 8, kx = ax + L[0] * 1.5 - 8 + L[1] * 14, fx = kx + (L[1] - 1) * 20 - 6;
-      pxLine(k, hx, by + 6, kx, by - 26, 3, dk); pxLine(k, kx, by - 26, fx, gy, 3, dk);
+      const g = ph + (L[1] & 1 ? 0 : Math.PI), sw = Math.cos(g) * 9, up = Math.max(0, Math.sin(g)) * 6;   // far legs step opposite the near ones
+      const hx = ax + L[0] * 0.5 + 8, kx = ax + L[0] * 1.5 - 8 + L[1] * 14 + sw * 0.4, fx = kx + (L[1] - 1) * 20 - 6 + sw;
+      pxLine(k, hx, by + 6, kx, by - 26, 3, dk); pxLine(k, kx, by - 26, fx, gy - up, 3, dk);
     });
     pxEll(k, ax + 78, by - 10, 44, 27, md); pxEll(k, ax + 72, by - 20, 30, 12, lt); for (let i = 0; i < 3; i++) pxLine(k, ax + 58 + i * 18, by - 35 + i * 2, ax + 54 + i * 18, by + 14 - i * 2, 1, dk);   // abdomen, banded
     pxEll(k, ax + 30, by + 2, 8, 6, md);                                  // waist
@@ -218,24 +222,46 @@
     pxEll(k, ax - 44, by - 6, 19, 16, md); pxEll(k, ax - 48, by - 13, 10, 5, lt);   // head
     pxEll(k, ax - 52, by - 6, 4, 5, dk); k.fillStyle = '#f4e8d8'; k.fillRect(Math.round(ax - 54), Math.round(by - 9), 2, 2);   // eye
     pxLine(k, ax - 58, by + 6, ax - 72, by + 14, 3, dk); pxLine(k, ax - 72, by + 14, ax - 64, by + 20, 3, dk); pxLine(k, ax - 52, by + 8, ax - 62, by + 20, 2, dk);   // jaws
-    pxLine(k, ax - 50, by - 20, ax - 66, by - 50, 2, dk); pxLine(k, ax - 66, by - 50, ax - 96, by - 40, 2, dk); pxLine(k, ax - 42, by - 21, ax - 52, by - 56, 2, dk); pxLine(k, ax - 52, by - 56, ax - 82, by - 58, 2, dk);   // feelers
+    { const f = Math.sin(ph * 0.5) * 6, f2 = Math.cos(ph * 0.5) * 5; pxLine(k, ax - 50, by - 20, ax - 66, by - 50, 2, dk); pxLine(k, ax - 66, by - 50, ax - 96, by - 40 + f, 2, dk); pxLine(k, ax - 42, by - 21, ax - 52, by - 56, 2, dk); pxLine(k, ax - 52, by - 56, ax - 82, by - 58 + f2, 2, dk); }   // feelers, twitching
     [[-28, 0], [6, 1], [34, 2]].forEach(function (L) {                    // near-side legs
-      const hx = ax + L[0] * 0.5, kx = ax + L[0] * 1.5 - 22 + L[1] * 14, fx = kx + (L[1] - 1) * 22 - 4;
-      pxLine(k, hx, by + 8, kx, by - 20, 4, md); pxLine(k, kx, by - 20, fx, gy, 3, md); pxLine(k, fx, gy, fx - 7, gy + 1, 3, md);
+      const g = ph + (L[1] & 1 ? Math.PI : 0), sw = Math.cos(g) * 9, up = Math.max(0, Math.sin(g)) * 6;   // tripod gait
+      const hx = ax + L[0] * 0.5, kx = ax + L[0] * 1.5 - 22 + L[1] * 14 + sw * 0.4, fx = kx + (L[1] - 1) * 22 - 4 + sw;
+      pxLine(k, hx, by + 8, kx, by - 20, 4, md); pxLine(k, kx, by - 20, fx, gy - up, 3, md); pxLine(k, fx, gy - up, fx - 7, gy - up + 1, 3, md);
     });
   }
+  let antFrames = null;
+  function drawAnt() {                                                    // strolls through the lawn, between the far grass and the near
+    if (!antFrames) { antFrames = []; for (let f = 0; f < 8; f++) { const c = document.createElement('canvas'); c.width = 250; c.height = 130; ant(c.getContext('2d'), 108, 126, '#1c100c', '#3c2218', '#60382a', f * Math.PI / 4); antFrames.push(c); } }
+    const span = VW + 560, walk = time * 7 + VW * 0.45 + 280, ax = span - (walk % span) - 280, bob = (walk * 0.5) % 1 < 0.5 ? 0 : 1;
+    cx.drawImage(antFrames[((walk * 0.55) | 0) % 8], Math.round(ax - clamp(camX * 0.2 + 40, 0, 260)), Math.round(VH * 0.7 - 126 + bob - (camY - (H - VH)) * 0.2));
+  }
   const SCENES = {
-    yard: function (k, hw, li, r, L) {
-      const base = VH + 4;
+    yard: function (k, hw, li, r) {
+      const base = VH + 4, far = ['#4c8a58', '#579662', '#437c50', '#62a068', '#4f9160'], near = ['#2c6632', '#357438', '#255a2e', '#3f7e3a', '#2f6c2a', '#3a7a44'];
+      const pick = function (a) { return a[(r() * a.length) | 0]; };
       if (li === 0) {                                                     // the far lawn: a hazy wall of grass and one daisy
-        for (let x = -6; x < hw + 6; x += 5 + (r() * 7 | 0)) blade(k, x, base, VH * (0.42 + r() * 0.3), 8 + (r() * 7 | 0), (r() - 0.5) * 0.5, L[0], L[1]);
-        const dx = Math.round(hw * 0.3), dy = Math.round(VH * 0.36); pxLine(k, dx, base, dx + 6, dy, 5, '#7ab868');
-        for (let a = 0; a < 12; a++) pxEll(k, dx + 6 + Math.cos(a * 0.5236) * 20, dy + Math.sin(a * 0.5236) * 16, 9, 6, a & 1 ? '#f4f6f0' : '#ffffff');
-        pxEll(k, dx + 6, dy, 10, 8, '#ffd24a'); pxEll(k, dx + 4, dy - 2, 5, 3, '#ffe88a');
-      } else {                                                            // nearer blades, with the ant walking between them
-        for (let x = -6; x < hw + 6; x += 9 + (r() * 12 | 0)) blade(k, x, base, VH * (0.3 + r() * 0.28), 10 + (r() * 8 | 0), (r() - 0.5) * 0.6, shadeHex(L[0], 0.86), L[0]);
-        ant(k, Math.round(hw * 0.56), Math.round(VH * 0.66), '#241410', '#4a2a1c', '#7a4a30');
-        for (let x = -6; x < hw + 6; x += 13 + (r() * 16 | 0)) blade(k, x, base, VH * (0.16 + r() * 0.3), 11 + (r() * 9 | 0), (r() - 0.5) * 0.7, L[0], L[1]);
+        for (let x = -6; x < hw + 6; x += 5 + (r() * 7 | 0)) { const c = pick(far); blade(k, x, base, VH * (0.42 + r() * 0.3), 8 + (r() * 7 | 0), (r() - 0.5) * 0.5, c, shadeHex(c, 1.14)); }
+        const dx = Math.round(hw * 0.3), dy = Math.round(VH * 0.36); pxLine(k, dx, base, dx + 6, dy, 5, '#5a9a62');
+        for (let a = 0; a < 12; a++) pxEll(k, dx + 6 + Math.cos(a * 0.5236) * 20, dy + Math.sin(a * 0.5236) * 16, 9, 6, a & 1 ? '#e4e8e0' : '#f2f4ee');
+        pxEll(k, dx + 6, dy, 10, 8, '#e8be44'); pxEll(k, dx + 4, dy - 2, 5, 3, '#f4d87a');
+      } else {                                                            // nearer blades; the ant walks behind these (see drawAnt)
+        for (let x = -6; x < hw + 6; x += 8 + (r() * 10 | 0)) { const c = pick(near); blade(k, x, base, VH * (0.34 + r() * 0.3), 10 + (r() * 8 | 0), (r() - 0.5) * 0.6, shadeHex(c, 0.86), c); }
+        for (let x = -6; x < hw + 6; x += 10 + (r() * 12 | 0)) { const c = pick(near); blade(k, x, base, VH * (0.24 + r() * 0.3), 11 + (r() * 9 | 0), (r() - 0.5) * 0.7, c, shadeHex(c, 1.16)); }
+      }
+    },
+    city: function (k, hw, li, r, L) {                                    // a skyline: towers with setbacks, masts, water tanks and lit windows
+      const night = ENV.time === 'night' ? 0.45 : ENV.time === 'dusk' || ENV.sky === 'storm' ? 0.28 : ENV.time === 'dawn' ? 0.1 : 0, lit = '#ffd97a', dark = shadeHex(L[0], 0.8);
+      let x = -4;
+      while (x < hw) {
+        const w = (li ? 22 : 14) + (r() * (li ? 40 : 30) | 0), tall = r() < 0.22, t = Math.round(VH * ((li ? 0.62 : 0.48) - r() * (tall ? 0.34 : 0.16)));
+        k.fillStyle = L[0]; k.fillRect(x, t, w, VH - t); k.fillStyle = L[1]; k.fillRect(x, t, w, 1); k.fillRect(x, t, 1, VH - t);
+        const kind = r();
+        if (kind < 0.25 && w > 16) { const sw = w - 8 - (r() * 6 | 0), sh = 6 + (r() * 16 | 0); k.fillStyle = L[0]; k.fillRect(x + ((w - sw) >> 1), t - sh, sw, sh); k.fillStyle = L[1]; k.fillRect(x + ((w - sw) >> 1), t - sh, sw, 1); if (tall) { k.fillRect(x + (w >> 1), t - sh - 14, 1, 14); k.fillStyle = '#e0524a'; k.fillRect(x + (w >> 1), t - sh - 14, 1, 1); } }
+        else if (kind < 0.4) { k.fillStyle = L[1]; k.fillRect(x + 3 + (r() * (w - 6) | 0), t - 9 - (r() * 10 | 0), 1, 20); }
+        else if (kind < 0.52 && w > 14) { const tx = x + 3 + (r() * (w - 12) | 0); k.fillStyle = dark; k.fillRect(tx, t - 7, 7, 5); k.fillRect(tx + 1, t - 2, 1, 2); k.fillRect(tx + 5, t - 2, 1, 2); k.fillStyle = L[1]; k.fillRect(tx, t - 8, 7, 1); }
+        const gx = li ? 5 : 4, gy = li ? 6 : 5;
+        for (let wy = t + 4; wy < VH; wy += gy) for (let wx = x + 3; wx < x + w - 3; wx += gx) { k.fillStyle = r() < night ? lit : dark; k.fillRect(wx, wy, li ? 3 : 2, li ? 3 : 2); }
+        x += w + (r() < 0.2 ? 2 + (r() * 8 | 0) : 0);
       }
     },
     orbit: function (k, hw, li, r, L) {                                   // the rest of the station: towers, masts and lit ports against the Earth
@@ -289,7 +315,7 @@
     hills = [];
     [[K.hills[0][0], K.hills[0][1], 0.44, 0.012, 0.12], [K.hills[1][0], K.hills[1][1], 0.6, 0.02, 0.25]].concat(K.more || []).forEach(function (L, li) {
       const hc = document.createElement('canvas'), hw = VW + 260; hc.width = hw; hc.height = VH;
-      if (K.scene) { SCENES[K.scene](hc.getContext('2d'), hw, li, r, L); hills.push({ c: hc, par: L[4] }); return; }
+      if (K.scene || B.scene) { SCENES[K.scene || B.scene](hc.getContext('2d'), hw, li, r, L); hills.push({ c: hc, par: L[4] }); return; }
       const k = hc.getContext('2d'), ph = [r() * 9, r() * 9, r() * 9], amp = B.peaks ? 1.7 : B.soft === 2 ? 0.35 : B.sea ? 0.3 : 1;
       if (B.sea && li === 1) { k.fillStyle = shadeHex(B.water, 0.8); k.fillRect(0, Math.round(VH * 0.6), hw, VH); k.fillStyle = B.foam; for (let x = 0; x < hw; x += 9) k.fillRect(x + (x * 7) % 5, Math.round(VH * 0.6) + (x * 3) % 14, 4, 1); }
       for (let x = 0; x < hw; x++) {
@@ -349,6 +375,13 @@
       const cxr = 30 + r() * (W - 60), cr = 10 + r() * r() * 30;
       for (let x = Math.max(0, cxr - cr - 6 | 0); x < Math.min(W, cxr + cr + 6); x++) { const d = Math.abs(x - cxr); surf[x] += d < cr ? Math.sqrt(cr * cr - d * d) * 0.45 - 2 : -2 * (1 - (d - cr) / 6); }
     }
+    let street = null, bld = null;
+    if (B.city) {                                                         // streets with towers standing on them
+      street = new Int16Array(W); bld = new Int16Array(W); for (let x = 0; x < W; x++) street[x] = Math.round(H * 0.7 + (surf[x] - H * 0.56) * 0.6);
+      let x = 6 + (r() * 16 | 0), id = 1;
+      while (x < W - 30) { const w = 28 + (r() * 40 | 0), base = Math.max(street[x], street[Math.min(W - 1, x + w - 1)]), top = Math.max(92, base - 22 - (r() * r() * 150 | 0) - (r() * 30 | 0)); for (let i = x; i < Math.min(W, x + w); i++) { surf[i] = top; bld[i] = id; street[i] = base; } id++; x += w + (r() < 0.3 ? 0 : 12 + (r() * 26 | 0)); }
+      for (let x = 0; x < W; x++) if (!bld[x]) surf[x] = street[x];
+    }
     if (B.station) {                                                      // decks at set heights, joined by ramps or the odd sheer wall
       const wall = new Uint8Array(W + 1); let x = 0;
       while (x < W) { const w = 24 + (r() * 70 | 0), hh = clamp(Math.round(surf[Math.min(W - 1, x + (w >> 1))] / 12) * 12 + ((r() * 3 | 0) - 1) * 12, 96, H - 80); if (r() < 0.25) wall[x] = 1; for (let i = x; i < Math.min(W, x + w); i++) surf[i] = hh; x += w; }
@@ -362,6 +395,7 @@
       if (B.rocky) k = Math.min(k, s + 7 + n4(x / 26) * 24 - Math.max(0, n5(x / 40) - 0.6) * 60);
       if (B.noRock || B.plate) k = H;
       if (B.station) k = s;
+      if (B.city) k = Math.max(k, street[x] + 8);
       if (B.bowl) { const e = Math.abs(x - W / 2) / (W / 2); k = H - 12 - e * e * 14 - Math.pow(e, 9) * H * 0.6; }   // a china bowl: thin floor, sides that rise past the jello
       k = Math.max(Math.round(k), B.bowl ? 0 : s - 12);
       if (k < s) s = k;
@@ -370,6 +404,14 @@
     for (let x = 0; x < W; x++) for (let y = surf[x]; y < H; y++) {
       const d = y - surf[x]; let c;
       if (B.station) c = ROCK | panelShade(x, y, d) << 3;
+      else if (B.city && y < rock[x] && y < H - FLOOR) {
+        if (bld[x] && y < street[x]) {                                    // a tower: brick or concrete, with a window grid
+          const id = bld[x], brick = hash2(id, 3) > 0.5, lx = x - (function () { let q = x; while (q > 0 && bld[q - 1] === id) q--; return q; })(), wy = d % 8, wx = lx % 7;
+          if (d < 2) c = DIRT | 6 << 3;
+          else if (lx > 1 && wx >= 2 && wx <= 4 && wy >= 3 && wy <= 6 && bld[Math.min(W - 1, x + 2)] === id) c = DIRT | (hash2(id * 31 + (lx / 7 | 0), d / 8 | 0) < (ENV.time === 'day' ? 0.08 : 0.4) ? 5 : 4) << 3;
+          else c = DIRT | (brick ? (wy === 0 || (x + (d >> 2 & 1) * 3) % 6 === 0 && wy % 4 ? 3 : 2) : (wy === 0 ? 1 : 0)) << 3;
+        } else { const g = y - street[x]; c = DIRT | (g < 2 ? 6 : g === 2 ? 4 : g > 5 && g % 9 === 0 ? 4 : 1) << 3; }   // the street and what is under it
+      }
       else if ((B.bowl || B.plate) && (y >= rock[x] || y >= H - FLOOR)) c = ROCK | (y - Math.min(rock[x], H - FLOOR) < 2 ? 5 : (y + (x >> 1)) % 9 === 0 ? 1 : 0) << 3;   // glazed china
       else if (y >= rock[x] || y >= H - FLOOR) c = ROCK | (((n6(x * 0.31 + y * 0.17) * 6) | 0) + ((x * 3 + y * 5) % 17 === 0 ? 1 : 0)) % 6 << 3;
       else if (d < B.topD + (n6(x * 0.9) > 0.6 ? 1 : 0)) c = DIRT | GRASS << 3;
@@ -1491,7 +1533,7 @@
     cx.drawImage(sky, 0, 0);
     if (skyFlash > 0) { cx.fillStyle = 'rgba(220,230,255,' + (skyFlash * 0.55).toFixed(3) + ')'; cx.fillRect(0, 0, VW, VH); }
     for (let i = 0; i < clouds.length; i++) cx.drawImage(clouds[i].c, Math.round(clouds[i].x), clouds[i].y - Math.round((camY - (H - VH)) * 0.15));
-    for (let i = 0; i < hills.length; i++) { const h = hills[i]; cx.drawImage(h.c, -Math.round(clamp(camX * h.par + 40, 0, 260)), -Math.round((camY - (H - VH)) * h.par)); }
+    for (let i = 0; i < hills.length; i++) { const h = hills[i]; if (i === 1 && ENV.sky === 'yard') drawAnt(); cx.drawImage(h.c, -Math.round(clamp(camX * h.par + 40, 0, 260)), -Math.round((camY - (H - VH)) * h.par)); }
     for (let i = 0; i < ufos.length; i++) {                               // in the sky, behind the ground
       const u = ufos[i], x = Math.round(u.x), y = Math.round(u.y), w = u.big ? 9 : 6, bl = (tickN >> 3);
       cx.fillStyle = '#141226'; cx.fillRect(x - w - 1, y - 1, w * 2 + 3, 4); cx.fillRect(x - 3, y - 5, 7, 5);
@@ -1937,7 +1979,7 @@
   const OPTS = {
     walls: { label: 'WALLS', vals: ['out', 'rubber', 'spring', 'wrap', 'random'], names: { out: 'OPEN', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' } },
     grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' } },
-    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'rainy', 'thunder'], names: { random: 'RANDOM' } },
+    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city', 'rainy', 'thunder'], names: { random: 'RANDOM' } },
     rounds: { label: 'ROUNDS', vals: ['1', '3', '5', '10', '15', '20'], names: {} },
     bounty: { label: 'BOUNTY RATE', vals: ['0.5', '1', '1.5', '2', '3'], names: { '0.5': '50%', '1': '100%', '1.5': '150%', '2': '200%', '3': '300%' } },
     cash: { label: 'START CASH', vals: ['0', '5000', '10000', '25000', '50000', '100000'], names: {} },
