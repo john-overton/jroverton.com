@@ -9,7 +9,9 @@
  *   ROCK    bedrock. Never moves; only the heaviest shells chip it.
  *   FIRE    burning fuel. Runs downhill like water, burns out (its shade bits hold the fuel left), and dies in water.
  * A cell is one byte: material in the low 3 bits, a colour shade in the next 3.
- * Everything is drawn in code; there are no image or sound files.
+ * Everything is drawn in code; there are no image files. Recorded sounds and music live in sfx/ (see audio.js).
+ *
+ * game.js is built from the parts in src/ by ./build.sh. Edit the parts, not game.js.
  */
 (function () {
   'use strict';
@@ -640,7 +642,7 @@
     el('over-title').textContent = title; el('over-title').style.color = col;
     el('over-sub').textContent = final ? 'Final standings after ' + round + (round > 1 ? ' rounds.' : ' round.') : 'Round ' + round + ' of ' + opts.rounds + '. The shop opens next.';
     el('over-table').innerHTML = scoreTable(); el('btn-again').textContent = NET.on && !NET.host ? 'WAITING FOR HOST' : final ? (NET.on ? 'BACK TO LOBBY' : 'NEW GAME') : 'NEXT ROUND'; el('btn-again').disabled = NET.on && !NET.host;
-    show('over'); snd(alive.length && !alive[0].cpu ? 'win' : 'lose'); amb(true);
+    show('over'); snd('over', alive.length && !alive[0].cpu);      // the weather bed keeps playing under the scoreboard
   }
 
   // ---------- shots ----------
@@ -1067,10 +1069,11 @@
     grains.push({ x: x, y: y, vx: dx / d * v + (rnd() - 0.5) * 30, vy: dy / d * v - 50 - rnd() * 50, c: c, sz: sz || 0 });
   }
   const scaledW = new Map(); let scaledK = 1;
-  function scaleW(w) {                                                    // WEAPON SCALE: blast size follows the setting, damage only up to 1.5x
+  const DMG_SCALE = { '0.5': 0.75, '1': 1, '2': 1.25, '5': 1.5 };          // WEAPON SCALE setting -> damage multiplier (the menu shows these)
+  function scaleW(w) {                                                    // WEAPON SCALE: blast size follows the setting, damage rises far more gently
     const k = +opts.scale || 1; if (k === 1 || !w.r) return w;
     if (k !== scaledK) { scaledW.clear(); scaledK = k; }
-    let v = scaledW.get(w); if (!v) { v = Object.create(w); v.r = Math.max(2, Math.round(w.r * k)); if (w.dmg) v.dmg = w.dmg * (k < 1 ? 0.75 : Math.min(1.5, k)); scaledW.set(w, v); }
+    let v = scaledW.get(w); if (!v) { v = Object.create(w); v.r = Math.max(2, Math.round(w.r * k)); if (w.dmg) v.dmg = w.dmg * (DMG_SCALE[k] || (k < 1 ? 0.75 : Math.min(1.5, k))); scaledW.set(w, v); }
     return v;
   }
   function burst(x, y, w, s) {
@@ -1424,30 +1427,38 @@
     return (planeSpr[dir] = c);
   }
   // what a player drives. Looks only, bar the height that can be hit: every vehicle fires from the same place.
+  // band: the sprite row that takes the player's own colour in a team game (above the tracks; on the dome, under the white).
+  // len, py: the gun's length and the height of its pivot. px: how far the pivot sits ahead of centre (negative is toward the rear).
   const KINDS = [
-    { name: "CLASSIC", len: 9, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oLMMMdo....", "...oMMMMMMdo...", ".oooooooooooooo", "oLMMMMMMMMMMMdo", "oddddddddddddd.", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
-    { name: "ABRAMS", len: 10, py: 6, hh: 7, gat: false, rows: ["....ooooooo....", "..ooLMMMMMdoo..", ".oLMMMMMMMMMdo.", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "oddkdkdkdkdkddo", ".owkwkwkwkwkwo.", "..ooooooooooo.."] },
-    { name: "FIELD GUN", len: 10, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oMdMdMo....", "...oMdMLMdMo...", "...oMMLWLMMo...", "...oMdMLMdMo...", ".dd.oMdMdMo....", "dd...ooooo....."] },
-    { name: "MARK I", len: 7, py: 6, hh: 7, gat: false, rows: ["..ooooooooooo..", ".okkkkkkkkkkko.", "okMMMMMMMMMMMko", "okMLMMoooMMMdko", "okMMMMoWodMMdko", "okdMMMoooMMddko", ".okkkkkkkkkkko.", "..ooooooooooo.."] },
-    { name: "LEOPARD", len: 10, py: 6, hh: 7, gat: false, rows: ["......oooo.....", "....ooLMMdoo...", "...oLMMMMMMdo..", "ooooooooooooooo", "oLMdMdMdMdMdMdo", "oddddddddddddd.", "owkwkwkwkwkwkwo", ".ooooooooooooo."] },
-    { name: "HOWITZER", len: 12, py: 7, hh: 7, gat: false, rows: ["..ooooooooo....", ".oLMMMMMMMdo...", ".oMMMMMMMMdo...", ".oMMdMMMMMdo...", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
-    { name: "MECH", len: 9, py: 8, hh: 10, gat: false, rows: ["....ooooooo....", "...oLMMMMMdo...", "...oMCCMMMdo...", "...oMMMMMMdo...", "...oddddddo....", "....oo..oo.....", "...oMo..oMo....", "...oMo..oMo....", "..oMo....oMo...", "..odo....odo...", ".oooo....oooo.."] },
-    { name: "GATLING DOME", len: 7, py: 6, hh: 9, gat: true, rows: [".....ooooo.....", "....oWWWWWo....", "....oWWWWgo....", "....oWWWgGo....", "....oMMMMdo....", "...ooMMMMdoo...", "..oLMMMMMMMdo..", ".oooooooooooo..", ".okwkwkwkwkko..", "..oooooooooo..."] },
-    { name: "HIMARS", len: 8, py: 5, hh: 7, gat: false, pod: true, rows: ["...............", "..........oooo.", ".........oLCCdo", "oooooooooMMMMdo", "oLMMMMMMMMMMMdo", "oooooooooooooo.", ".okwo.okwo.okwo", "..oo...oo...oo."] }
+    { name: "CLASSIC", band: 5, len: 9, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oLMMMdo....", "...oMMMMMMdo...", ".oooooooooooooo", "oLMMMMMMMMMMMdo", "oddddddddddddd.", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
+    { name: "ABRAMS", band: 4, len: 10, py: 6, hh: 7, gat: false, rows: ["..ooooo........", ".oLMMMMoooo....", ".oMMMMMMMMdoo..", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "oddkdkdkdkdkddo", ".owkwkwkwkwkwo.", "..ooooooooooo.."] },      // a low wedge turret: tall at the back, sloping to the gun
+    { name: "FIELD GUN", band: 3, len: 10, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oMdMdMo....", "...oMdMLMdMo...", "...oMMLWLMMo...", "...oMdMLMdMo...", ".dd.oMdMdMo....", "dd...ooooo....."] },
+    { name: "MARK I", band: 5, len: 7, py: 6, hh: 7, gat: false, rows: ["..ooooooooooo..", ".okkkkkkkkkkko.", "okMMMMMMMMMMMko", "okMLMMoooMMMdko", "okMMMMoWodMMdko", "okdMMMoooMMddko", ".okkkkkkkkkkko.", "..ooooooooooo.."] },
+    { name: "LEOPARD", band: 5, len: 10, py: 6, hh: 7, gat: false, rows: ["......oooo.....", "....ooLMMdoo...", "...oLMMMMMMdo..", "ooooooooooooooo", "oLMdMdMdMdMdMdo", "oddddddddddddd.", "owkwkwkwkwkwkwo", ".ooooooooooooo."] },
+    { name: "HOWITZER", band: 5, len: 12, py: 7, hh: 7, gat: false, rows: ["..ooooooooo....", ".oLMMMMMMMdo...", ".oMMMMMMMMdo...", ".oMMdMMMMMdo...", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
+    { name: "MECH", band: 4, len: 9, py: 8, hh: 10, gat: false, rows: ["....ooooooo....", "...oLMMMMMdo...", "...oMCCMMMdo...", "...oMMMMMMdo...", "...oddddddo....", "....oo..oo.....", "...oMo..oMo....", "...oMo..oMo....", "..oMo....oMo...", "..odo....odo...", ".oooo....oooo.."] },
+    { name: "GATLING DOME", band: 4, len: 7, py: 6, hh: 9, gat: true, rows: [".....ooooo.....", "....oWWWWWo....", "....oWWWWgo....", "....oWWWgGo....", "....oMMMMdo....", "...ooMMMMdoo...", "..oLMMMMMMMdo..", ".oooooooooooo..", ".okwkwkwkwkko..", "..oooooooooo..."] },
+    { name: "HIMARS", band: 4, len: 8, py: 5, px: -4, hh: 7, gat: false, pod: true, rows: ["...............", "..........oooo.", ".........oLCCdo", "oooooooooMMMMdo", "oLMMMMMMMMMMMdo", "oooooooooooooo.", ".okwo.okwo.okwo", "..oo...oo...oo."] }
   ];
+  // In a team game the four teams are red, blue, green and yellow, and every tank is painted in its team's colour
+  // with one band in its player's own colour. In a free-for-all the two are the same colour, so no band shows.
+  const SIDE_COL = [TEAMS[0], TEAMS[1], TEAMS[2], TEAMS[3]], SIDE_NAME = ['RED', 'BLUE', 'GREEN', 'YELLOW'];
+  function bodyCol(t) { return t.side >= 10 ? SIDE_COL[t.side - 10] : t.team; }
   const tankSpr = {};
-  function tankSprite(team, kind, flip) {
-    const key = team.name + kind + (flip ? 'f' : ''); if (tankSpr[key]) return tankSpr[key];
+  function tankSprite(team, kind, flip, accent) {       // team: the body colour. accent: the band colour, if different
+    if (accent === team) accent = null;
+    const key = team.name + kind + (flip ? 'f' : '') + (accent ? accent.name : ''); if (tankSpr[key]) return tankSpr[key];
     const rows = KINDS[kind].rows, c = document.createElement('canvas'); c.width = 15; c.height = rows.length; const k = c.getContext('2d');
     const col = { o: '#141226', L: team.lite, M: team.main, d: team.dark, k: '#2a2838', w: '#8a88a0', W: '#f7eedd', g: '#b4bcd2', G: '#6c7494', C: '#4ff0ff' };
-    rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = col[r[x]]; k.fillRect(flip ? 14 - x : x, y, 1, 1); } });
+    const band = accent ? KINDS[kind].band : -1;
+    rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = y === band && 'LMd'.indexOf(r[x]) >= 0 ? accent.main : col[r[x]]; k.fillRect(flip ? 14 - x : x, y, 1, 1); } });
     return (tankSpr[key] = c);
   }
-  function line(x0, y0, x1, y1, col, wide) {
+  function line(x0, y0, x1, y1, col, wide, g) {            // g: another canvas context to draw on instead of the field
     x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
     const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
-    cx.fillStyle = col;
-    for (;;) { cx.fillRect(x0 - (wide ? 1 : 0), y0 - (wide ? 1 : 0), wide ? 3 : 1, wide ? 3 : 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+    g = g || cx; g.fillStyle = col;
+    for (;;) { g.fillRect(x0 - (wide ? 1 : 0), y0 - (wide ? 1 : 0), wide ? 3 : 1, wide ? 3 : 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
   }
   function disc(x, y, r, col, dither) {
     cx.fillStyle = col; r = Math.round(r); if (r < 1) { cx.fillRect(x, y, 1, 1); return; }
@@ -1468,13 +1479,27 @@
       }
     }
   }
+  // the gun of vehicle K (or its rocket pod, or gatling tip) raised to `deg`, from the vehicle's ground point x, y, on context g
+  function drawBarrel(g, x, y, K, deg, team, flash) {
+    if (K.px) x += deg > 90 ? -K.px : K.px;                       // the vehicle turns round to aim left, and the pivot goes with it
+    const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), bx = x + ca * K.len, by = y - K.py - sa * K.len;
+    line(x, y - K.py, bx, by, '#141226', true, g);
+    line(x, y - K.py, bx, by, flash ? '#ffffff' : K.gat ? '#b4bcd2' : team.dark, false, g);
+    if (K.pod) { for (let q = -2; q <= 2; q++) line(x - sa * q - ca * 2, y - K.py - ca * q + sa * 2, bx - sa * q, by - ca * q, Math.abs(q) === 2 ? '#141226' : flash ? '#ffffff' : q ? team.main : team.dark, false, g); g.fillStyle = '#141226'; g.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 2, 2); }   // a rocket pod, not a barrel
+    if (K.gat) { g.fillStyle = '#141226'; g.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3); g.fillStyle = '#f7eedd'; g.fillRect(Math.round(bx) - ((time * 30 | 0) & 1), Math.round(by), 1, 1); }
+  }
+  // a vehicle for the setup menu: facing right with its gun raised 35 degrees, as an image URL
+  const tankIco = {};
+  function tankIcon(team, kind, accent) {
+    const key = team.name + kind + (accent && accent !== team ? accent.name : ''); if (tankIco[key]) return tankIco[key];
+    const spr = tankSprite(team, kind, false, accent), c = document.createElement('canvas'); c.width = 20; c.height = 16;
+    const g = c.getContext('2d'); drawBarrel(g, 7, 16, KINDS[kind], 35, team, false); g.drawImage(spr, 0, 16 - spr.height);
+    return (tankIco[key] = c.toDataURL());
+  }
   function drawTank(t) {
-    const x = t.x - camXi, y = t.y - camYi, a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], ca = Math.cos(a), sa = Math.sin(a), spr = tankSprite(t.team, t.kind || 0, t.a > 90);
+    const x = t.x - camXi, y = t.y - camYi, a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], ca = Math.cos(a), sa = Math.sin(a), body = bodyCol(t), spr = tankSprite(body, t.kind || 0, t.a > 90, t.team);
     const bx = x + ca * K.len, by = y - K.py - sa * K.len;
-    line(x, y - K.py, bx, by, '#141226', true);
-    line(x, y - K.py, bx, by, t.flash > 0 ? '#ffffff' : K.gat ? '#b4bcd2' : t.team.dark, false);
-    if (K.pod) { for (let q = -2; q <= 2; q++) line(x - sa * q - ca * 2, y - K.py - ca * q + sa * 2, bx - sa * q, by - ca * q, Math.abs(q) === 2 ? '#141226' : t.flash > 0 ? '#ffffff' : q ? t.team.main : t.team.dark, false); cx.fillStyle = '#141226'; cx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 2, 2); }   // a rocket pod, not a barrel
-    if (K.gat) { cx.fillStyle = '#141226'; cx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3); cx.fillStyle = '#f7eedd'; cx.fillRect(Math.round(bx) - ((time * 30 | 0) & 1), Math.round(by), 1, 1); }
+    drawBarrel(cx, x, y, K, t.a, body, t.flash > 0);
     cx.drawImage(spr, x - 7, y - spr.height);
     if (t.flash > 0 && ((t.flash * 20) | 0) & 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - 6, y - spr.height + 1, 13, spr.height - 2); }
     if (t.chute) {
@@ -1783,7 +1808,7 @@
   function shopNext() {
     shopPl = shopQ.shift() || null;
     if (!shopPl) { if (NET.on) netKitDone(); else { show(null); newMatch(); } return; }
-    state = 'shop'; hudDirty = true; drawShop(); show('shop'); snd('ui');
+    state = 'shop'; hudDirty = true; drawShop(); show('shop'); snd('ui'); amb(true);      // the shop has its own music
   }
   function drawShop() {
     const p = shopPl, all = opts.arms === 'all', list = el('shop-list'), top = list.scrollTop;
@@ -1983,43 +2008,120 @@
   function quitMatch() { if (NET.on) { if (NET.host) { netSend({ k: 'lobby0' }); netRaw({ t: 'lock', on: false }); } else netClose(); } toMenu(); }
 
   // ---------- menu ----------
+  // each setup option: label, the values in order, display names, and (only where the name does not say it) a line about each value
   const OPTS = {
-    walls: { label: 'WALLS', vals: ['out', 'rubber', 'spring', 'wrap', 'random'], names: { out: 'OPEN', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' } },
-    grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' } },
-    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city', 'rainy', 'thunder'], names: { random: 'RANDOM' } },
-    rounds: { label: 'ROUNDS', vals: ['1', '3', '5', '10', '15', '20'], names: {} },
-    bounty: { label: 'BOUNTY RATE', vals: ['0.5', '1', '1.5', '2', '3'], names: { '0.5': '50%', '1': '100%', '1.5': '150%', '2': '200%', '3': '300%' } },
-    cash: { label: 'START CASH', vals: ['0', '5000', '10000', '25000', '50000', '100000'], names: {} },
-    stipend: { label: 'ROUND STIPEND', vals: ['1000', '2000', '5000', '10000', '50000', '100000'], names: {} },
-    scale: { label: 'WEAPON SCALE', vals: ['0.5', '1', '2', '5'], names: { '0.5': '0.5\u00D7', '1': '1\u00D7', '2': '2\u00D7', '5': '5\u00D7' } },
-    arms: { label: 'ARSENAL', vals: ['buy', 'all'], names: { buy: 'BUY IN SHOP', all: 'FULL EVERY ROUND' } },
-    teams: { label: 'TEAMS', vals: ['off', 'on'], names: { off: 'FREE FOR ALL', on: 'TEAM GAME' } }
+    walls: { label: 'WALLS', vals: ['out', 'rubber', 'spring', 'wrap', 'random'], names: { out: 'OPEN', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' },
+      desc: { out: 'Shells that leave the field are gone.', rubber: 'Shells bounce off the sides and lose a little speed.', spring: 'Shells bounce off the sides faster than they arrived.', wrap: 'Shells leave one side and come back in on the other.', random: 'A different wall every round.' } },
+    grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' }, desc: {} },
+    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city', 'rainy', 'thunder'], names: { random: 'RANDOM' }, desc: {} },
+    rounds: { label: 'ROUNDS', vals: ['1', '3', '5', '10', '15', '20'], names: {}, desc: {} },
+    bounty: { label: 'BOUNTY RATE', vals: ['0.5', '1', '1.5', '2', '3'], names: { '0.5': '50%', '1': '100%', '1.5': '150%', '2': '200%', '3': '300%' }, desc: {} },
+    cash: { label: 'START CASH', vals: ['0', '5000', '10000', '25000', '50000', '100000'], names: {}, desc: {} },
+    stipend: { label: 'ROUND STIPEND', vals: ['1000', '2000', '5000', '10000', '50000', '100000'], names: {}, desc: {} },
+    scale: { label: 'WEAPON SCALE', vals: ['0.5', '1', '2', '5'], names: { '0.5': '0.5\u00D7', '1': '1\u00D7', '2': '2\u00D7', '5': '5\u00D7' }, desc: {} },   // desc is filled in below from DMG_SCALE
+    // two-way options flip on a tap instead of opening a list; their line shows as the button's tooltip
+    arms: { label: 'ARSENAL', vals: ['buy', 'all'], names: { buy: 'BUY IN SHOP', all: 'FULL EVERY ROUND' },
+      desc: { buy: 'Spend what you earn on weapons in the shop.', all: 'Every weapon is restocked each round. The shop is for shields and kit.' } },
+    teams: { label: 'TEAMS', vals: ['off', 'on'], names: { off: 'FREE FOR ALL', on: 'TEAM GAME' }, desc: {} }
   };
-  function optName(k) { const o = OPTS[k], v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
+  OPTS.scale.vals.forEach(function (v) { OPTS.scale.desc[v] = 'Explosion scale ' + v + '\u00D7, damage scale ' + DMG_SCALE[v] + '\u00D7'; });
+  // how each computer driver plays, by MODES name
+  const DRIVERS = { nub: 'Wild shots, and rarely anything but the basic shell.', lobber: 'Modest aim, lobs shells in high arcs.', tosser: 'Modest aim, fires flat and fast.', trained: 'Modest aim, goes for the nearest tank.', vet: 'Decent aim, goes for the biggest threat.', expert: 'Good aim, goes for the biggest threat.', cyborg: 'Near-perfect aim and fond of the biggest weapons.' };
+  function optName(k, v) { const o = OPTS[k]; if (v === undefined) v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
   function drawSetup() {
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
     const tm = opts.teams === 'on';
-    el('opts').innerHTML = Object.keys(OPTS).map(function (k) { return '<button class="slot opt" data-opt="' + k + '"><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
-    el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '"><i style="background:' + t.main + '"></i><span>' + t.name + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name).replace('HUMAN', NET.on ? (seats[i] === NET.me ? 'YOU' : 'ONLINE') : 'HUMAN') + '</b></button>' + (m ? '<button class="slot kind" data-kind="' + i + '" aria-label="Vehicle: ' + (kinds[i] ? KINDS[kinds[i] - 1].name : 'random') + '">' + (kinds[i] ? '<img alt="" src="' + tankSprite(t, kinds[i] - 1, false).toDataURL() + '">' : '?') + '</button>' : '') + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-label="Team">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
+    el('opts').innerHTML = Object.keys(OPTS).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]]; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
+    el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '" aria-haspopup="listbox"><i style="background:' + t.main + '"></i><span>' + t.name + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name).replace('HUMAN', NET.on ? (seats[i] === NET.me ? 'YOU' : 'ONLINE') : 'HUMAN') + '</b></button>' + (m ? '<button class="slot kind" data-kind="' + i + '" aria-haspopup="listbox" aria-label="Vehicle: ' + (kinds[i] ? KINDS[kinds[i] - 1].name : 'random') + '">' + (kinds[i] ? '<img alt="" src="' + (tm ? tankIcon(SIDE_COL[sides[i]], kinds[i] - 1, t) : tankIcon(t, kinds[i] - 1)) + '">' : '?') + '</button>' : '') + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-haspopup="listbox" aria-label="Team ' + 'ABCD'[sides[i]] + ', ' + SIDE_NAME[sides[i]].toLowerCase() + '" style="color:' + SIDE_COL[sides[i]].main + ';border-color:' + SIDE_COL[sides[i]].main + '">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
     const on = []; for (let i = 0; i < 8; i++) if (setup[i]) on.push(i);
     const split = on.some(function (i) { return sides[i] !== sides[on[0]]; }), bad = on.length < 2 ? 'Pick at least two tanks.' : tm && !split ? 'Put the tanks on at least two teams.' : '';
     el('btn-start').disabled = !!bad || (NET.on && !NET.host); el('btn-start').hidden = NET.on && !NET.host;
     el('net-off').hidden = NET.on; el('net-on').hidden = !NET.on; el('net-code').textContent = NET.code; el('card-menu').classList.toggle('guest', NET.on && !NET.host);
     el('setup-note').textContent = NET.note && !NET.on ? NET.note : NET.on ? (NET.host ? (NET.peers.length ? NET.peers.length + (NET.peers.length > 1 ? ' players have' : ' player has') + ' joined. ' + (bad || 'Start when everyone is in.') : 'Share the code or the link. Waiting for players\u2026') : 'You are in. Waiting for the host to start.') : bad || (on.filter(function (i) { return setup[i] === 1; }).length > 1 ? 'Hot-seat: pass the device between shots.' : 'Tap a tank to change who drives it.');
   }
-  function show(id) { ['menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
+  // ---- dropdowns: one shared list (#dd) that opens beside whichever setup button asked for it ----
+  let ddOpen = null;                 // { sel: selector of the button that opened it, items, pick(value) }
+  function ddClose(refocus) {
+    if (!ddOpen) return;
+    const a = document.querySelector(ddOpen.sel); ddOpen = null; el('dd').hidden = true;
+    if (a) { a.setAttribute('aria-expanded', 'false'); if (refocus) a.focus(); }
+  }
+  function ddPlace() {               // under the button if there is room, above it if not, and always inside the window
+    const a = ddOpen && document.querySelector(ddOpen.sel), d = el('dd'); if (!a) { ddClose(); return; }
+    const r = a.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, m = 8, wide = ddOpen.items.some(function (it) { return it.desc; });
+    d.style.maxHeight = (vh - 2 * m) + 'px'; d.style.width = Math.min(vw - 2 * m, Math.max(r.width, wide ? 440 : 210)) + 'px';
+    const w = d.offsetWidth, h = d.offsetHeight;
+    let y = r.bottom + 4; if (y + h > vh - m) y = r.top - 4 - h >= m ? r.top - 4 - h : Math.max(m, vh - m - h);
+    d.style.left = Math.min(Math.max(m, r.left), vw - m - w) + 'px'; d.style.top = y + 'px';
+  }
+  // items: [{ v: value, name, desc, img, sw }]; desc, img (a picture) and sw (a colour swatch) are optional. pick(value) runs when one is chosen. Asking again for the open list closes it.
+  function ddShow(sel, title, items, cur, pick) {
+    if (ddOpen && ddOpen.sel === sel) { ddClose(true); return; }
+    ddClose();
+    const a = document.querySelector(sel), d = el('dd'); if (!a) return;
+    d.innerHTML = '<p class="dd-h">' + title + '</p>' + items.map(function (it, i) {
+      return '<button class="dd-o" role="option" data-i="' + i + '" aria-selected="' + (it.v === cur) + '">' + (it.img ? '<img alt="" src="' + it.img + '">' : '') + (it.sw ? '<i style="background:' + it.sw + '"></i>' : '') + '<b>' + it.name + '</b>' + (it.desc ? '<span>' + it.desc + '</span>' : '') + '</button>';
+    }).join('');
+    d.setAttribute('aria-label', title); d.hidden = false; d.scrollTop = 0; a.setAttribute('aria-expanded', 'true');
+    ddOpen = { sel: sel, items: items, pick: pick }; ddPlace();
+    const on = d.querySelector('[aria-selected="true"]') || d.querySelector('.dd-o');
+    if (on) { on.focus({ preventScroll: true }); if (on.offsetTop + on.offsetHeight > d.clientHeight) d.scrollTop = on.offsetTop - d.clientHeight / 2; }
+  }
+  function show(id) { ddClose(); ['menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
   function toMenu() { says = []; NET.queue = []; NET.kits = {}; shopPl = null; shopQ = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; shots = []; hudDirty = true; drawSetup(); show('menu'); snapCam(); }
   function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
   function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 
   // ---------- input ----------
-  el('slots').addEventListener('click', function (e) { const c = e.target.closest('[data-side]'), b = e.target.closest('[data-slot]'); const kd = e.target.closest('[data-kind]'); if (NET.on && !NET.host) return; if (kd) { const i = +kd.getAttribute('data-kind'); kinds[i] = (kinds[i] + 1) % (KINDS.length + 1); } else if (c) { const i = +c.getAttribute('data-side'); sides[i] = (sides[i] + 1) % 4; } else if (b) { const i = +b.getAttribute('data-slot'); if (NET.on) { if (seats[i]) return; setup[i] = setup[i] === 0 ? 2 : (setup[i] + 1) % MODES.length; } else setup[i] = (setup[i] + 1) % MODES.length; } else return; drawSetup(); netLobby(); snd('ui'); });
+  // the tank cards: driver, vehicle and (in a team game) team each open a dropdown
+  el('slots').addEventListener('click', function (e) {
+    const c = e.target.closest('[data-side]'), b = e.target.closest('[data-slot]'), kd = e.target.closest('[data-kind]');
+    if (NET.on && !NET.host) return;
+    const done = function () { drawSetup(); netLobby(); snd('ui'); };
+    if (kd) {
+      const i = +kd.getAttribute('data-kind');
+      ddShow('[data-kind="' + i + '"]', TEAMS[i].name + ' VEHICLE',
+        [{ v: 0, name: 'RANDOM' }].concat(KINDS.map(function (K, n) { return { v: n + 1, name: K.name, img: opts.teams === 'on' ? tankIcon(SIDE_COL[sides[i]], n, TEAMS[i]) : tankIcon(TEAMS[i], n) }; })),
+        kinds[i], function (v) { kinds[i] = v; done(); });
+    } else if (c) {
+      const i = +c.getAttribute('data-side');
+      ddShow('[data-side="' + i + '"]', TEAMS[i].name + ' TEAM',
+        [0, 1, 2, 3].map(function (n) { return { v: n, name: 'TEAM ' + 'ABCD'[n] + ' \u00B7 ' + SIDE_NAME[n], sw: SIDE_COL[n].main }; }), sides[i], function (v) { sides[i] = v; done(); });
+    } else if (b) {
+      const i = +b.getAttribute('data-slot'); if (NET.on && seats[i]) return;       // a seat someone has taken online is theirs
+      const items = []; MODES.forEach(function (m, n) { if (NET.on && n === 1) return; items.push({ v: n, name: n === 0 ? 'OFF' : n === 1 ? 'HUMAN' : AIS[m].name, desc: DRIVERS[m] }); });   // online, people join by code
+      ddShow('[data-slot="' + i + '"]', TEAMS[i].name + ' TANK', items, setup[i], function (v) { setup[i] = v; done(); });
+    }
+  });
   function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   function toggleSound() { if (!AU) return; AU.unlock(); AU.set(!AU.get()); drawSound(); snd('ui'); }
   Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.addEventListener('click', toggleSound); });
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU) AU.unlock(); }, true); });
   drawSound();
-  el('opts').addEventListener('click', function (e) { const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return; const k = b.getAttribute('data-opt'), v = OPTS[k].vals; opts[k] = v[(v.indexOf(opts[k]) + 1) % v.length]; store('ffe-opts', JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); });
+  el('opts').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return;
+    const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { opts[k] = v; store('ffe-opts', JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
+    if (o.vals.length < 3) { ddClose(); set(o.vals[(o.vals.indexOf(opts[k]) + 1) % o.vals.length]); const again = document.querySelector('[data-opt="' + k + '"]'); if (again) again.focus(); return; }   // two choices: just flip
+    ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v] }; }), opts[k], set);
+  });
+  // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes
+  el('dd').addEventListener('click', function (e) {
+    const b = e.target.closest('.dd-o'); if (!b || !ddOpen) return;
+    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; ddOpen = null; el('dd').hidden = true;
+    o.pick(it.v);                                                   // redraws the setup buttons
+    const a = document.querySelector(o.sel); if (a) a.focus();
+  });
+  el('dd').addEventListener('keydown', function (e) {
+    const os = Array.prototype.slice.call(el('dd').querySelectorAll('.dd-o')), i = os.indexOf(document.activeElement); let n = -1;
+    if (e.key === 'ArrowDown') n = Math.min(os.length - 1, i + 1); else if (e.key === 'ArrowUp') n = Math.max(0, i - 1); else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = os.length - 1;
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); ddClose(true); }
+    else if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (n >= 0) { e.preventDefault(); os[n].focus(); }
+    e.stopPropagation();                                            // keep Enter from also starting the game
+  });
+  document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
+  window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
+  el('card-menu').addEventListener('scroll', function () { ddClose(); });
   function hostStart() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats }); } startGame(); }
   el('btn-start').addEventListener('click', hostStart);
   el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
@@ -2062,7 +2164,7 @@
     if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') joinNow(); return; }
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state !== 'menu' && state !== 'over') setPause(!paused); return; }
     if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
-    if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled) hostStart(); return; }
+    if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled && !(e.target.closest && e.target.closest('#slots, #opts'))) hostStart(); return; }   // Enter on a setup button opens its list
     if (state === 'over') { if (e.key === 'Enter') el('btn-again').click(); return; }
     if (state === 'shop') { if (e.key === 'Enter' && shopPl) shopNext(); return; }
     if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); openScore(); return; }
@@ -2106,6 +2208,7 @@
   let last = 0, acc = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    if (AU && AU.music) AU.music(state === 'menu' ? 'menu' : state === 'shop' ? 'shop' : null);
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     const w = watching(); if (w !== watch) { watch = w; hudDirty = true; }
     const sp = watch ? fast : 1;

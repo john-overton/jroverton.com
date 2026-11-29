@@ -1,0 +1,66 @@
+  // ---------- update ----------
+  const held = {};
+  function nudge(k, n) {
+    if (state !== 'aim' || paused) return; const t = tanks[cur]; if (locked(t)) return;
+    if (k === 'ml' || k === 'mr') { moveTank(t, k === 'ml' ? -1 : 1); return; }
+    if (k === 'al') t.a = clamp(t.a + n, 0, 180); else if (k === 'ar') t.a = clamp(t.a - n, 0, 180);
+    else if (k === 'pu') t.p = clamp(t.p + n, 5, 100); else if (k === 'pd') t.p = clamp(t.p - n, 5, 100);
+    hudDirty = true; snd('tick');
+  }
+  function cycleWeapon(d) {
+    if (state !== 'aim' || paused) return; const t = tanks[cur]; if (locked(t)) return;
+    for (let k = 0; k < WEAPONS.length; k++) { t.w = (t.w + d + WEAPONS.length) % WEAPONS.length; if (t.ammo[t.w] > 0) break; }
+    hudDirty = true; snd('weapon');
+  }
+  function step() {
+    time += DT;
+    for (const k in held) { const h = held[k]; h.t += DT; if (h.t > 0.28) { h.acc += DT * (h.t > 1.2 ? 60 : 28); while (h.acc >= 1) { h.acc--; nudge(k, 1); } } }
+    tick();
+    updateGrains();
+    const falling = updateTanks();
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i]; p.life -= DT; if (p.life <= 0) { sparks.splice(i, 1); continue; }
+      p.vy += GRAV * p.g * DT; const nx = p.x + p.vx * DT, ny = p.y + p.vy * DT;
+      if (p.hot && ny >= 0 && solid(cell(nx | 0, ny | 0))) { p.vy *= -0.35; p.vx *= 0.5; p.life *= 0.7; } else { p.x = nx; p.y = ny; }
+    }
+    for (let i = smokes.length - 1; i >= 0; i--) {
+      const m = smokes[i]; if (m.wait > 0) { m.wait -= DT; continue; }
+      m.life -= DT; if (m.life <= 0) { smokes.splice(i, 1); continue; }
+      m.vx += (wind * 2.2 - m.vx) * DT * 1.2; m.vy += ((m.hang ? -1.5 : -13) - m.vy) * DT * 1.8; m.x += m.vx * DT; m.y += m.vy * DT;
+    }
+    for (let i = beams.length - 1; i >= 0; i--) { beams[i].t += DT; if (beams[i].t > 0.35) beams.splice(i, 1); }
+    if (AU) AU.burn(fireN);
+    for (let i = lights.length - 1; i >= 0; i--) { lights[i].t += DT; if (lights[i].t >= lights[i].dur) lights.splice(i, 1); }
+    for (let i = booms.length - 1; i >= 0; i--) { booms[i].t += DT; if (booms[i].t > (booms[i].dur || 0.55)) { booms.splice(i, 1); continue; }
+      const b = booms[i]; if (b.kind !== 'nuke') continue;
+      const q = b.t / (b.dur * 0.6); if (q >= 1 || (tickN & 1)) continue;
+      const ring = b.r * (0.6 + 2.8 * q);
+      for (let sd = -1; sd <= 1; sd += 2) {
+        const gx = Math.round(b.x + sd * ring); if (gx < 2 || gx >= W - 2) continue;
+        const gy = groundAt(gx); if (Math.abs(gy - b.y) > ring * 0.9 + 30) continue;
+        puff(gx, gy - 2, 2 + rnd() * 3, 0.5 + rnd() * 0.6, sd * (30 + rnd() * 30), -6 - rnd() * 10, 0, rnd() < 0.5 ? '#b89a78' : '#8a7460');
+        for (let k = 0; k < 2; k++) sparks.push({ x: gx, y: gy - 1, vx: sd * (40 + rnd() * 60), vy: -20 - rnd() * 50, life: 0.3 + rnd() * 0.4, col: '#c9a070', g: 1 });
+      }
+      shake = Math.max(shake, 3 * (1 - q));
+    }
+    for (let i = floats.length - 1; i >= 0; i--) { floats[i].t += DT; if (floats[i].t > 1.3) floats.splice(i, 1); }
+    for (let i = 0; i < clouds.length; i++) { const c = clouds[i]; c.x += (wind * 0.5 + 0.6) * c.k * DT; if (c.x > VW + 10) c.x = -c.c.width; if (c.x < -c.c.width - 10) c.x = VW; }
+    if (shake > 0) shake = Math.max(0, shake - DT * 22);
+    if (bannerT > 0) { bannerT -= DT; if (bannerT <= 0) el('banner').classList.remove('on'); }
+    updateWeather();
+    if (NET.on) netTick();
+    if (state === 'aim' && (!NET.on || netAuth(cur))) for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { state = 'settle'; stT = 0; quiet = 0; again = true; ai = null; closePicker(); break; }   // weather or a mine got someone mid-turn
+    if (state === 'aim' && ai) updateAI();
+    updateMines();
+    for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
+    if (state === 'flight') { updateSalvo(); updateShots(); updateBullets(); updateStrikes(); if (!salvo && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
+    else if (state === 'settle') {
+      stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
+      let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
+      const calm = !falling && !fused;   // only what decides the turn: tanks at rest and no mine about to go off. Debris, smoke, water and fire carry on into the next turn.
+      if (calm && stT > 0.9 && NET.on && !netAuth(cur)) { killDead(); NET.ready = true; }   // watching someone else's turn: wait to be told how it ended
+      else if (calm && stT > 0.9) { if (killDead()) { stT = 0; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; payPot(); beginTurn(cur); } else { again = false; nextTurn(); } }
+    }
+    followCam();
+  }
+

@@ -1,0 +1,122 @@
+  // ---------- input ----------
+  // the tank cards: driver, vehicle and (in a team game) team each open a dropdown
+  el('slots').addEventListener('click', function (e) {
+    const c = e.target.closest('[data-side]'), b = e.target.closest('[data-slot]'), kd = e.target.closest('[data-kind]');
+    if (NET.on && !NET.host) return;
+    const done = function () { drawSetup(); netLobby(); snd('ui'); };
+    if (kd) {
+      const i = +kd.getAttribute('data-kind');
+      ddShow('[data-kind="' + i + '"]', TEAMS[i].name + ' VEHICLE',
+        [{ v: 0, name: 'RANDOM' }].concat(KINDS.map(function (K, n) { return { v: n + 1, name: K.name, img: opts.teams === 'on' ? tankIcon(SIDE_COL[sides[i]], n, TEAMS[i]) : tankIcon(TEAMS[i], n) }; })),
+        kinds[i], function (v) { kinds[i] = v; done(); });
+    } else if (c) {
+      const i = +c.getAttribute('data-side');
+      ddShow('[data-side="' + i + '"]', TEAMS[i].name + ' TEAM',
+        [0, 1, 2, 3].map(function (n) { return { v: n, name: 'TEAM ' + 'ABCD'[n] + ' \u00B7 ' + SIDE_NAME[n], sw: SIDE_COL[n].main }; }), sides[i], function (v) { sides[i] = v; done(); });
+    } else if (b) {
+      const i = +b.getAttribute('data-slot'); if (NET.on && seats[i]) return;       // a seat someone has taken online is theirs
+      const items = []; MODES.forEach(function (m, n) { if (NET.on && n === 1) return; items.push({ v: n, name: n === 0 ? 'OFF' : n === 1 ? 'HUMAN' : AIS[m].name, desc: DRIVERS[m] }); });   // online, people join by code
+      ddShow('[data-slot="' + i + '"]', TEAMS[i].name + ' TANK', items, setup[i], function (v) { setup[i] = v; done(); });
+    }
+  });
+  function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } }
+  function toggleSound() { if (!AU) return; AU.unlock(); AU.set(!AU.get()); drawSound(); snd('ui'); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.addEventListener('click', toggleSound); });
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU) AU.unlock(); }, true); });
+  drawSound();
+  el('opts').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return;
+    const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { opts[k] = v; store('ffe-opts', JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
+    if (o.vals.length < 3) { ddClose(); set(o.vals[(o.vals.indexOf(opts[k]) + 1) % o.vals.length]); const again = document.querySelector('[data-opt="' + k + '"]'); if (again) again.focus(); return; }   // two choices: just flip
+    ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v] }; }), opts[k], set);
+  });
+  // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes
+  el('dd').addEventListener('click', function (e) {
+    const b = e.target.closest('.dd-o'); if (!b || !ddOpen) return;
+    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; ddOpen = null; el('dd').hidden = true;
+    o.pick(it.v);                                                   // redraws the setup buttons
+    const a = document.querySelector(o.sel); if (a) a.focus();
+  });
+  el('dd').addEventListener('keydown', function (e) {
+    const os = Array.prototype.slice.call(el('dd').querySelectorAll('.dd-o')), i = os.indexOf(document.activeElement); let n = -1;
+    if (e.key === 'ArrowDown') n = Math.min(os.length - 1, i + 1); else if (e.key === 'ArrowUp') n = Math.max(0, i - 1); else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = os.length - 1;
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); ddClose(true); }
+    else if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (n >= 0) { e.preventDefault(); os[n].focus(); }
+    e.stopPropagation();                                            // keep Enter from also starting the game
+  });
+  document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
+  window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
+  el('card-menu').addEventListener('scroll', function () { ddClose(); });
+  function hostStart() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats }); } startGame(); }
+  el('btn-start').addEventListener('click', hostStart);
+  el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
+  el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });
+  function joinNow() { const c = el('join-code').value.toUpperCase().replace(/[^0-9A-F]/g, ''); if (c.length !== 6) { NET.note = 'Type the six-character game code.'; drawSetup(); return; } el('join-code').blur(); netOpen({ t: 'join', code: c }); }
+  el('btn-join').addEventListener('click', joinNow);
+  el('btn-leave').addEventListener('click', function () { netClose(); toMenu(); });
+  el('btn-wait-leave').addEventListener('click', quitMatch);
+  el('btn-link').addEventListener('click', function () {
+    const url = netLink(), b = el('btn-link'), done = function () { b.textContent = 'COPIED'; setTimeout(function () { b.textContent = 'COPY LINK'; }, 1500); };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: 'Fire for Effect', text: 'Join my game: ' + NET.code, url: url }).catch(function () { /* dismissed */ });
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('Game link', url); }); else prompt('Game link', url);
+  });
+  el('btn-score').addEventListener('click', openScore);
+  el('btn-score-close').addEventListener('click', function () { setPause(false); });
+  el('btn-shop-done').addEventListener('click', shopNext);
+  el('btn-shop-quit').addEventListener('click', quitMatch);
+  el('tab-w').addEventListener('click', function () { shopTab = 'w'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
+  el('tab-i').addEventListener('click', function () { shopTab = 'i'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
+  el('shop-list').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-buy]'); if (!b || !shopPl) return; const key = b.getAttribute('data-buy'), p = shopPl;
+    if (key[0] === 'w') { const i = +key.slice(1), w = WEAPONS[i]; if (p.money < w.cost) return; p.money -= w.cost; p.ammo[i]++; }
+    else { const it = item(key.slice(1)); if (p.money < it.cost) return; p.money -= it.cost; if (it.fuel) p.fuel += it.fuel; else p.items[it.id] = (p.items[it.id] || 0) + 1; }
+    snd('weapon'); drawShop();
+  });
+  el('itm').addEventListener('click', function () { if (picking && pickMode === 'i') closePicker(); else openPicker('i'); });
+  el('btn-setup').addEventListener('click', quitMatch);
+  el('btn-menu').addEventListener('click', function () { setPause(true); });
+  el('btn-resume').addEventListener('click', function () { setPause(false); });
+  el('btn-quit').addEventListener('click', quitMatch);
+  el('fire').addEventListener('click', function () { if (state === 'aim' && !locked(tanks[cur])) fire(); });
+  el('wpn').addEventListener('click', function () { if (picking && pickMode === 'w') closePicker(); else openPicker('w'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
+    const k = b.getAttribute('data-k');
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); nudge(k, 1); held[k] = { t: 0, acc: 0 }; try { b.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function () { delete held[k]; }); });
+  });
+  const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd', a: 'ml', A: 'ml', d: 'mr', D: 'mr' };
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') joinNow(); return; }
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state !== 'menu' && state !== 'over') setPause(!paused); return; }
+    if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
+    if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled && !(e.target.closest && e.target.closest('#slots, #opts'))) hostStart(); return; }   // Enter on a setup button opens its list
+    if (state === 'over') { if (e.key === 'Enter') el('btn-again').click(); return; }
+    if (state === 'shop') { if (e.key === 'Enter' && shopPl) shopNext(); return; }
+    if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); openScore(); return; }
+    const k = KEYS[e.key];
+    if (k) { e.preventDefault(); if (!held[k]) { nudge(k, 1); held[k] = { t: 0, acc: 0 }; } }
+    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat && state === 'aim' && !locked(tanks[cur])) fire(); }
+    else if (e.key === 'q' || e.key === 'Q') cycleWeapon(-1);
+    else if (e.key === 'e' || e.key === 'E' || e.key === 'Tab') { e.preventDefault(); cycleWeapon(1); }
+  });
+  document.addEventListener('keyup', function (e) { const k = KEYS[e.key]; if (k) delete held[k]; });
+  // drag anywhere on the field: sideways swings the barrel, up and down sets the power
+  let drag = null;
+  cv.addEventListener('pointerdown', function (e) { closePicker(); if (state !== 'aim' || paused || locked(tanks[cur])) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.ax += (e.clientX - drag.x) * 0.45; drag.ay += (e.clientY - drag.y) * 0.4; drag.x = e.clientX; drag.y = e.clientY;
+    const da = drag.ax | 0, dp = drag.ay | 0; drag.ax -= da; drag.ay -= dp;
+    if (da) nudge(da > 0 ? 'ar' : 'al', Math.abs(da)); if (dp) nudge(dp > 0 ? 'pd' : 'pu', Math.abs(dp));
+  });
+  ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { drag = null; }); });
+  // no zooming or scrolling the page out from under the game
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('touchmove', function (e) { if (e.target && e.target.closest && e.target.closest('#picker, .card')) return; if (e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && state !== 'menu' && state !== 'over' && state !== 'shop' && !paused) setPause(true); });
+  window.addEventListener('resize', layout);
+  window.addEventListener('pagehide', function (e) { if (!e.persisted && NET.ws) try { NET.ws.close(); } catch (err) { /* going anyway */ } });
+

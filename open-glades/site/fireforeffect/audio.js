@@ -1,23 +1,25 @@
 /*
- * Fire for Effect — sound effects, synthesised with Web Audio (no audio files).
- * window.FFEAudio = { unlock, sfx(name, arg), whistle(vy | null), set(on), get() }
+ * Fire for Effect — sound effects. Most are synthesised with Web Audio; the ones listed in SAMPLES
+ * are recordings in sfx/, with the synthesised version as the fallback until they have loaded.
+ * window.FFEAudio = { unlock, sfx(name, arg), whistle(vy | null), burn(n), ambient(kind), music(name | null), set(on), get() }
  */
 (function () {
   'use strict';
   const AC = window.AudioContext || window.webkitAudioContext;
   const KEY = 'ffe-sfx';
-  let meter = null, ctx = null, out = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0;
+  let meter = null, ctx = null, out = null, master = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* private mode */ }
 
   function boot() {
     if (ctx || !AC) return;
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
-    out = ctx.createGain(); out.gain.value = on ? 0.9 : 0; out.connect(comp); comp.connect(ctx.destination);
+    out = ctx.createGain(); out.gain.value = on ? 0.9 : 0; out.connect(comp); comp.connect(ctx.destination); master = comp;
     const an = ctx.createAnalyser(); an.fftSize = 2048; comp.connect(an); const md = new Float32Array(2048);
     meter = function () { an.getFloatTimeDomainData(md); let m = 0; for (let i = 0; i < md.length; i++) m = Math.max(m, Math.abs(md[i])); return m; };
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    loadSamples();
   }
   // iPhone and iPad mute Web Audio when the ring/silent switch is on silent, because the page counts as
   // "ambient" sound. Media playback is not muted, so two things move the page into that category:
@@ -46,13 +48,89 @@
     const now = Date.now();
     if (ctx && ctx.state !== 'running' && lastTry && now - lastTry > 400) {
       try { ctx.close(); } catch (e) { /* already closed */ }
-      ctx = null; out = null; wh = null; fr = null; am = null; meter = null;
+      ctx = null; out = null; master = null; wh = null; fr = null; am = null; meter = null; Object.keys(tracks).forEach(function (k) { clearTimeout(tracks[k].stop); tracks[k].a.pause(); delete tracks[k]; }); mus = null;
     }
     boot();
     if (on && !document.hidden) playback(true);
     if (ctx && ctx.state !== 'running') { lastTry = now; ctx.resume().catch(function () { /* needs a gesture */ }); } else lastTry = 0;
+    Object.keys(tracks).forEach(function (k) { tracks[k].blocked = false; });
+    music(musWant);                // a track that was refused outside a tap gets its chance here
   }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (keep && !keep.paused) keep.pause(); } else if (ctx && ctx.state !== 'running') ctx.resume().catch(function () { /* next tap */ }); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (keep && !keep.paused) keep.pause(); if (mus && mus.playing) mus.a.pause(); } else { if (ctx && ctx.state !== 'running') ctx.resume().catch(function () { /* next tap */ }); if (mus && mus.playing) { const p = mus.a.play(); if (p && p.catch) p.catch(function () { /* next tap */ }); } } });
+
+  // recorded sounds: effect name -> files in sfx/ (one is picked at random each time)
+  const SAMPLES = { fire: ['fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5'], thunder: ['thunder'], over: ['round-end'] };
+  const bufs = {}, lastPick = {}; let loading = false;
+  function loadSamples() {
+    if (loading || !ctx || !window.fetch) return;
+    loading = true;
+    Object.keys(SAMPLES).forEach(function (name) {
+      bufs[name] = [];
+      SAMPLES[name].forEach(function (file, i) {
+        fetch('sfx/' + file + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+          .then(function (ab) { ctx.decodeAudioData(ab, function (b) { bufs[name][i] = b; }, function () { /* keep the synth */ }); })
+          .catch(function () { /* offline or missing: keep the synth */ });
+      });
+    });
+  }
+  // play one recording of `name`, never the same one twice in a row; false if none has loaded yet.
+  // The pitch wanders a little each time unless `steady` is set (for anything musical).
+  function sample(name, vol, rate, at, lowpass, steady) {
+    const have = []; (bufs[name] || []).forEach(function (b, i) { if (b) have.push(i); });
+    if (!have.length) return false;
+    let pick = have[(Math.random() * have.length) | 0];
+    if (have.length > 1 && pick === lastPick[name]) pick = have[(have.indexOf(pick) + 1) % have.length];
+    lastPick[name] = pick;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = bufs[name][pick]; s.playbackRate.value = (rate || 1) * (steady ? 1 : 0.95 + Math.random() * 0.1); g.gain.value = vol;
+    if (lowpass) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; s.connect(f); f.connect(g); } else s.connect(g);
+    g.connect(out); s.start(ctx.currentTime + (at || 0));
+    return true;
+  }
+  // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
+  // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
+  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8], ['storm-thunder', 0.9]] };
+  const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
+  // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
+  function loopsReady(kind) {
+    let ready = true;
+    LOOPS[kind].forEach(function (l) {
+      const file = l[0];
+      if (loopBufs[file] && loopBufs[file] !== 1) return;
+      ready = false;
+      if (loopBufs[file] || !window.fetch) return;
+      loopBufs[file] = 1;
+      fetch('sfx/' + file + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(function (ab) { ctx.decodeAudioData(ab, function (b) { loopBufs[file] = b; if (amKind === kind && loopsReady(kind)) window.FFEAudio.ambient(kind); }, function () { /* keep the synth */ }); })
+        .catch(function () { loopBufs[file] = 0; /* offline or missing: keep the synth, try again next time */ });
+    });
+    return ready;
+  }
+
+  // music: name -> file in sfx/. Each track streams through its own <audio> element (decoded, two minutes would
+  // hold about 40 MB), kept for reuse because iOS only lets an element play again once a tap has started it.
+  const MUSIC = { menu: 'theme', shop: 'shop' }, MUSIC_VOL = 0.5, tracks = {};
+  let mus = null, musWant = null;            // mus: the track that is playing, or the last one that was
+  function music(name) {
+    musWant = name && MUSIC[name] ? name : null;
+    if (!ctx) return;
+    const want = on ? musWant : null, t = ctx.currentTime;
+    if (mus && mus.playing && mus.name !== want) { const o = mus; o.playing = false; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.25); o.stop = setTimeout(function () { o.a.pause(); }, 1200); }
+    if (!want) return;
+    let m = tracks[want];
+    if (!m) {
+      const a = new Audio('sfx/' + MUSIC[want] + '.mp3'), g = ctx.createGain();
+      a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
+      ctx.createMediaElementSource(a).connect(g); g.connect(master);
+      m = tracks[want] = { name: want, a: a, g: g, playing: false, blocked: false, stop: 0 };
+    }
+    if (m.playing || m.blocked) return;
+    clearTimeout(m.stop);
+    if (m.a.paused) { try { m.a.currentTime = 0; } catch (e) { /* not loaded yet */ } }
+    mus = m; m.playing = true; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(0, t); m.g.gain.setTargetAtTime(MUSIC_VOL, t + 0.02, 0.4);
+    const p = m.a.play();
+    if (p && p.catch) p.catch(function () { m.playing = false; m.blocked = true; });      // needs a tap: unlock() tries again
+  }
 
   // a pitched voice: type, start/end frequency, length, level
   function tone(type, f0, f1, dur, vol, at, attack) {
@@ -71,7 +149,7 @@
   }
 
   const FX = {
-    fire: function (heavy) { const k = heavy ? 1.5 : 1; noise('lowpass', 2600, 240, 0.22 * k, 0.7); tone('sine', 150 / k, 38, 0.24 * k, 0.9); tone('square', 90, 40, 0.07, 0.25); },
+    fire: function (heavy) { if (sample('fire', heavy ? 1 : 0.8, heavy ? 0.8 : 1)) return; const k = heavy ? 1.5 : 1; noise('lowpass', 2600, 240, 0.22 * k, 0.7); tone('sine', 150 / k, 38, 0.24 * k, 0.9); tone('square', 90, 40, 0.07, 0.25); },
     boom: function (r) {          // r = blast radius, 7 to 21
       r = r || 10; const k = Math.min(1.6, r / 12), d = 0.45 + r * 0.035;
       noise('lowpass', 3200, 70, d, 0.9 * Math.min(1, 0.55 + k * 0.4));
@@ -121,7 +199,7 @@
       [131, 262, 131, 262].forEach(function (f, i) { tone('sawtooth', f, f, 0.12, 0.16, i * 0.17); }); noise('highpass', 6000, 9000, 0.05, 0.12, 0.17); noise('highpass', 6000, 9000, 0.05, 0.12, 0.51);
     },
     pew: function (n) { const f = [784, 988, 1175, 1319, 1568][(n || 0) % 5]; tone('square', f * 2, f, 0.09, 0.14); noise('highpass', 4000, 2000, 0.04, 0.12); },
-    thunder: function (far) { const v = far ? 0.45 : 1; if (!far) { noise('highpass', 1500, 5000, 0.12, 0.8); noise('bandpass', 2500, 400, 0.3, 0.6, 0.02, 0.6); } noise('lowpass', 260, 40, 3.2, 0.9 * v, far ? 0.3 : 0.05, 0.7, 0.05); tone('sine', 58, 24, 2.6, 0.8 * v, far ? 0.3 : 0.05); for (let i = 0; i < 7; i++) noise('lowpass', 180 + Math.random() * 200, 60, 0.3, 0.4 * v, 0.4 + i * 0.3 + Math.random() * 0.2); },
+    thunder: function (far) { if (sample('thunder', far ? 0.4 : 1, far ? 0.85 : 1, far ? 0.3 : 0, far ? 700 : 0)) return; const v = far ? 0.45 : 1; if (!far) { noise('highpass', 1500, 5000, 0.12, 0.8); noise('bandpass', 2500, 400, 0.3, 0.6, 0.02, 0.6); } noise('lowpass', 260, 40, 3.2, 0.9 * v, far ? 0.3 : 0.05, 0.7, 0.05); tone('sine', 58, 24, 2.6, 0.8 * v, far ? 0.3 : 0.05); for (let i = 0; i < 7; i++) noise('lowpass', 180 + Math.random() * 200, 60, 0.3, 0.4 * v, 0.4 + i * 0.3 + Math.random() * 0.2); },
     bounce: function () { tone('sine', 300, 140, 0.16, 0.5); tone('triangle', 600, 240, 0.1, 0.2); },
     spring: function () { tone('sine', 180, 720, 0.22, 0.4); tone('square', 360, 1440, 0.2, 0.1); tone('sine', 900, 500, 0.3, 0.12, 0.05); },
     ufo: function () { for (let i = 0; i < 6; i++) tone('sine', 620 + (i & 1) * 240, 760 - (i & 1) * 200, 0.16, 0.05, i * 0.15); tone('triangle', 1240, 1500, 0.9, 0.025); },
@@ -130,6 +208,7 @@
     ui: function () { tone('square', 440, 660, 0.06, 0.14); },
     start: function () { [262, 330, 392, 523].forEach(function (f, i) { tone('square', f, f, 0.1, 0.16, i * 0.08); }); },
     win: function () { [392, 523, 659, 784, 659, 784, 1047].forEach(function (f, i) { tone('square', f, f, i === 6 ? 0.5 : 0.12, 0.17, i * 0.12); tone('triangle', f / 2, f / 2, 0.14, 0.2, i * 0.12); }); },
+    over: function (won) { if (sample('over', 0.8, 1, 0, 0, true)) return; FX[won ? 'win' : 'lose'](); },      // the end-of-round sting
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.97, 0.28, 0.25, i * 0.2); }); },
     tick: function () { const n = ctx.currentTime; if (n - lastTick < 0.04) return; lastTick = n; tone('square', 1200, 1100, 0.012, 0.05); }
   };
@@ -160,14 +239,24 @@
       amKind = kind || null;
       if (!ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
-      if (am) { am.g.gain.setTargetAtTime(0, t, 0.2); const o = am; am = null; setTimeout(function () { try { o.s.stop(); } catch (e) { /* already stopped */ } }, 900); }
+      if (am) { am.g.gain.setTargetAtTime(0, t, 0.2); const o = am; am = null; setTimeout(function () { o.srcs.forEach(function (x) { try { x.stop(); } catch (e) { /* already stopped */ } }); }, 900); }
       if (!kind || !on) return;
+      if (LOOPS[kind] && loopsReady(kind)) {
+        const bus = ctx.createGain(), srcs = []; bus.gain.value = 0; bus.gain.setTargetAtTime(1, t, 0.6); bus.connect(out);
+        LOOPS[kind].forEach(function (l) {
+          const b = ctx.createBufferSource(), lg = ctx.createGain(); b.buffer = loopBufs[l[0]]; b.loop = true; b.loopStart = LOOP_PAD; b.loopEnd = LOOP_PAD + LOOP_LEN;
+          lg.gain.value = l[1]; b.connect(lg); lg.connect(bus); b.start(0, LOOP_PAD + Math.random() * LOOP_LEN); srcs.push(b);
+        });
+        am = { g: bus, srcs: srcs }; return;
+      }
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true;
       if (kind === 'wind') { f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.5; } else { f.type = 'highpass'; f.frequency.value = kind === 'storm' ? 1400 : 2200; }
       g.gain.value = 0; g.gain.setTargetAtTime(kind === 'storm' ? 0.13 : kind === 'rain' ? 0.09 : 0.07, t, 0.6);
-      s.connect(f); f.connect(g); g.connect(out); s.start(); am = { s: s, g: g };
+      s.connect(f); f.connect(g); g.connect(out); s.start(); am = { g: g, srcs: [s] };
     },
-    set: function (v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* private mode */ } if (out) out.gain.value = on ? 0.9 : 0; if (!on) { this.whistle(null); this.burn(0); const k = amKind; this.ambient(null); amKind = k; playback(false); } else if (ctx) { playback(true); this.ambient(amKind); } },
+    // music: pass a name from MUSIC ('menu', 'shop'), or null to fade out. Safe to call every frame.
+    music: music,
+    set: function (v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* private mode */ } if (out) out.gain.value = on ? 0.9 : 0; if (!on) { this.whistle(null); this.burn(0); const k = amKind; this.ambient(null); amKind = k; playback(false); } else if (ctx) { playback(true); this.ambient(amKind); } music(musWant); },
     get: function () { return on; }
   };
 })();

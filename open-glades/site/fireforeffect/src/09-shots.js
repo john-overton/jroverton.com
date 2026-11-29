@@ -1,0 +1,206 @@
+  // ---------- shots ----------
+  function muzzle(t) { const a = t.a * Math.PI / 180; return { x: t.x + Math.cos(a) * 9, y: t.y - 5 - Math.sin(a) * 9, c: Math.cos(a), s: Math.sin(a) }; }
+  function speedOf(p) { return 60 + p * 2.7; }
+  function fire() {
+    if (state !== 'aim' || paused) return;
+    const t = tanks[cur], w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p);
+    if (NET.on) { if (NET.ghost) pot = null; else if (!netAuth(cur)) return; else netSend({ k: 'fire', a: t.a, p: t.p, w: t.w, x: t.x, y: t.y }); }
+    payPot(); blame = t; pot = { by: t, sum: 0, hit: [] }; t.threat += 1 + (w.cost || 0) / 1500; say(t, pick(SAY_FIRE), '');
+    if (t.ammo[t.w] !== Infinity) t.ammo[t.w]--;
+    closePicker();
+    if (w.gun) { if (t.beacon) t.beacon.spent = true; salvo = { t: t, w: w, time: w.gun, acc: 0, n: 0 }; state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
+    if (w.salvo) {                                                        // a barrage: shell after shell from the barrel
+      if (t.beacon) t.beacon.spent = true;
+      salvo = { t: t, w: w, left: w.salvo, next: 0 }; state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return;
+    }
+    if (w.cone) { if (t.beacon) t.beacon.spent = true; plasma(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
+    if (w.beam) { lance(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
+    if (w.tracer) t.trace = []; else if (t.beacon) t.beacon.spent = true;
+    shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: w, own: t, t: 0, wet: false });
+    for (let i = 0; i < 12; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
+    for (let i = 0; i < 4; i++) smoke(m.x + m.c * i * 2, m.y - m.s * i * 2, 2 + rnd() * 2, 0.6 + rnd() * 0.5, m.c * (14 - i * 3), -m.s * (14 - i * 3) - 4, i * 0.03);
+    light(m.x, m.y, 26, 0.14); snd(w.tracer ? 'ping' : 'fire', w.r > 18); if (AU) AU.whistle(0);
+    state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on');
+  }
+  function hitsTank(x, y, s) {
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (!t.alive || (s && t === s.own && s.t < 0.3)) continue; if (Math.abs(x - t.x) <= 7 && y >= t.y - KINDS[t.kind || 0].hh && y <= t.y) return t; }
+    return null;
+  }
+  // moves a shot one step; returns 0 flying, 1 burst at (s.x, s.y), 2 left the field
+  function stepShot(s, real) {
+    s.t += DT;
+    const ix0 = s.x | 0, iy0 = s.y | 0, inW = iy0 >= 0 && iy0 < H && ix0 >= 0 && ix0 < W && (G[iy0 * W + ix0] & 7) === WATER;
+    if (!s.jet) s.vy += GRAV * DT;
+    if (inW) { s.vx *= 0.9; s.vy *= 0.9; if (real && !s.wet) { s.wet = true; splash(s.x, s.y, 10); snd('splash'); } } else { if (!s.jet && !s.calm) s.vx += wind * WIND_K * DT; if (real) s.wet = false; }
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(s.vx), Math.abs(s.vy)) * DT)), dy = s.vy * DT / n; let dx = s.vx * DT / n;
+    for (let k = 0; k < n; k++) {
+      let nx = s.x + dx; const ny = s.y + dy;
+      if (WALL !== 'out' && (nx < 0 || nx >= W)) {                        // side walls: wrap round, or bounce (a spring wall adds speed)
+        if (WALL === 'wrap') nx += nx < 0 ? W : -W;
+        else { const e = WALL === 'spring' ? 1.25 : 0.92; s.vx = -s.vx * e; dx = -dx * e; if (WALL === 'spring') s.vy *= 1.08; nx = nx < 0 ? 0.5 : W - 0.5; if (real) { snd(WALL === 'spring' ? 'spring' : 'bounce'); for (let q = 0; q < 6; q++) sparks.push({ x: nx, y: ny, vx: (nx < 5 ? 1 : -1) * rnd() * 50, vy: (rnd() - 0.5) * 60, life: 0.3, col: WALL === 'spring' ? '#7dff5a' : '#ff9a3c', g: 0.4 }); } }
+      }
+      if (real) for (let q = 0; q < tanks.length; q++) {                  // shields that meet a shell before the tank does
+        const o = tanks[q]; if (!o.alive || !o.sh || (o === s.own && s.t < 0.5)) continue;
+        if (o.sh.kind === 'spring') { const ex = nx - o.x, ey = ny - (o.y - 4), d2 = ex * ex + ey * ey; if (d2 < 169 && ex * s.vx + ey * s.vy < 0) { const d = Math.sqrt(d2) || 1, ux = ex / d, uy = ey / d, dot = s.vx * ux + s.vy * uy; s.vx = (s.vx - 2 * dot * ux) * 0.9; s.vy = (s.vy - 2 * dot * uy) * 0.9; o.sh.hp -= 12; o.sh.flash = 0.3; snd('spring'); for (let z = 0; z < 6; z++) sparks.push({ x: nx, y: ny, vx: ux * 60 + (rnd() - 0.5) * 50, vy: uy * 60 + (rnd() - 0.5) * 50, life: 0.3, col: '#7dff5a', g: 0.4 }); if (o.sh.hp <= 0) { o.sh = null; hudDirty = true; snd('steam'); } return 0; } }
+        else if (o.sh.kind === 'canopy' && s.vy > 0 && Math.abs(nx - o.x) <= 10 && ny >= o.y - 18 && ny <= o.y - 15) return 1;   // bursts on the roof
+      }
+      const ix = Math.floor(nx), iy = Math.floor(ny);
+      if (ix < -80 || ix >= W + 80 || iy >= H) return 2;
+      if (ix >= 0 && ix < W && iy >= 0 && solid(G[iy * W + ix])) {
+        if (JELLO && !s.jet && (G[iy * W + ix] & 7) !== ROCK) { const j = jelly(s, ix, iy, real); if (j === 1) return 0; if (j === 2) { s.x = nx; s.y = ny; if (hitsTank(nx, ny, s)) return 1; continue; } }
+        return 1;
+      }
+      s.x = nx; s.y = ny;
+      if (hitsTank(nx, ny, s)) return 1;
+    }
+    return s.t > 70 ? 2 : 0;
+  }
+  // Jello: a glancing shell skips off once; one that comes in square-on sinks in a little way before it goes off.
+  // Returns 1 bounced, 2 still sinking, 0 time to burst.
+  function jelly(s, ix, iy, real) {
+    if (s.pen > 0) { s.pen--; if (real) { G[iy * W + ix] = 0; if (rnd() < 0.3) sparks.push({ x: ix, y: iy, vx: -s.vx * 0.2 + (rnd() - 0.5) * 30, vy: -s.vy * 0.2 - 20, life: 0.4, col: ENV.b.top, g: 1 }); } return s.pen > 0 ? 2 : 0; }
+    if (s.jel) return 0;
+    s.jel = 1;
+    let sx = 0, sy = 0;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (solid(cell(ix + dx, iy + dy))) { sx += dx; sy += dy; }
+    const l = Math.sqrt(sx * sx + sy * sy), v = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    if (l < 0.5 || v < 1) return 0;
+    const nx = -sx / l, ny = -sy / l, dot = s.vx * nx + s.vy * ny, into = -dot / v;
+    if (into <= 0.05) return 0;
+    const w = s.w || {};
+    if (into > 0.8) {                                                     // within about 35 degrees of square-on
+      if (w.roll || w.dig || w.mine || w.tracer || w.call) return 0;
+      s.pen = Math.round(clamp(7 + v / 30, 8, 16)); s.vx *= 0.5; s.vy *= 0.5; if (real) snd('mud');
+      return 2;
+    }
+    if (v < 45) return 0;
+    s.vx = (s.vx - 2 * dot * nx) * 0.55; s.vy = (s.vy - 2 * dot * ny) * 0.55;
+    if (real) { snd('bounce'); for (let q = 0; q < 7; q++) sparks.push({ x: ix, y: iy - 1, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 50, life: 0.35 + rnd() * 0.3, col: q & 1 ? ENV.b.top : ENV.b.dirt, g: 1 }); }
+    return 1;
+  }
+  // a roller follows the ground, downhill for preference; it bursts when it meets a tank, a wall or a climb it has no momentum for
+  function stepRoll(s) {
+    const R = s.roll; s.t += DT; R.acc += 58 * DT;
+    while (R.acc >= 1) {
+      R.acc--; const nx = s.x + R.dir;
+      if (nx < 1 || nx >= W - 1 || ++R.dist > 280) return 1;
+      if (solid(cell(nx, s.y))) { if (!solid(cell(nx, s.y - 1)) && R.climb < 5) { s.y--; R.climb++; } else return 1; }
+      s.x = nx; let d = 0;
+      while (s.y < H - 1 && !solid(cell(s.x, s.y + 1))) { s.y++; d++; }
+      if (d) R.climb = Math.max(0, R.climb - d);
+      if (hitsTank(s.x, s.y, s)) return 1;
+      if (R.dist % 7 === 0) { snd('roll'); if (rnd() < 0.5) sparks.push({ x: s.x, y: s.y, vx: -R.dir * 10, vy: -12, life: 0.3, col: '#c9a070', g: 1 }); }
+    }
+    return 0;
+  }
+  // a digger bores on in the direction it struck, then bursts underground
+  function stepDig(s) {
+    const D = s.dig; s.t += DT; D.acc += 62 * DT;
+    while (D.acc >= 1) {
+      D.acc--; s.x += D.ux; s.y += D.uy; D.left--; D.n++;
+      const ix = Math.round(s.x), iy = Math.round(s.y);
+      if (ix < 2 || ix >= W - 2 || iy >= H - FLOOR - 2 || iy < 2) return 1;
+      const here = G[iy * W + ix] & 7;
+      if (here === ROCK || D.left <= 0 || hitsTank(s.x, s.y, s)) return 1;
+      if (here === AIR) { if (++D.air > 5 && D.n > 8) return 1; } else D.air = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if (dx * dx + dy * dy > 5) continue; const i = (iy + dy) * W + ix + dx, m = G[i] & 7;
+        if (m === DIRT || m === LOOSE || m === MUD) { if (rnd() < 0.3 && grains.length < 700) grains.push({ x: ix + dx, y: iy + dy, vx: -D.ux * (30 + rnd() * 50) + (rnd() - 0.5) * 30, vy: -D.uy * (30 + rnd() * 50) - 30 - rnd() * 30, c: LOOSE | (G[i] & 0x38) }); G[i] = 0; }
+      }
+      if (D.n % 4 === 0) snd('drill');
+    }
+    return 0;
+  }
+  function updateShots() {
+    if (AU) AU.whistle(shots.length && !shots[0].roll && !shots[0].dig ? shots[0].vy : null);
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      if (s.w.guided && s.own && s.own.beacon) {                          // once it is coming down it lights a jet and drives at the beacon
+        const B = s.own.beacon, dx = B.x - s.x, dy = B.y - s.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (!s.jet && s.vy > 0 && s.t > 0.35) { s.jet = true; snd('jet'); light(s.x, s.y, 40, 0.3); }
+        if (s.jet) {
+          if (d < 5) { shots.splice(i, 1); s.dir = dx < 0 ? -1 : 1; burst(s.x, s.y, s.w, s); continue; }
+          s.vx = dx / d * 400; s.vy = dy / d * 400;
+          for (let k = 0; k < 3; k++) ember(s.x, s.y, -s.vx * 0.15 + (rnd() - 0.5) * 40, -s.vy * 0.15 + (rnd() - 0.5) * 40, 0.2 + rnd() * 0.3, 0.2);
+          if (tickN % 3 === 0) smoke(s.x, s.y, 2, 0.7, 0, -4);
+        }
+      }
+      if (s.w.nuke && s.vy > 0) {                                         // airburst: one tank length above whatever is below
+        const ix = Math.round(s.x), iy = Math.round(s.y); let near = false;
+        for (let d = 1; d <= 15 && !near; d++) if (solid(cell(ix, iy + d)) || hitsTank(ix, iy + d, s)) near = true;
+        if (near) { shots.splice(i, 1); s.dir = s.vx < 0 ? -1 : 1; burst(s.x, s.y, s.w, s); continue; }
+      }
+      if (s.w.drone && !s.wet && s.t > 0.3) {                             // a drone guns whatever is ahead of its nose
+        if (tickN % 5 === 0) {
+          const a = Math.atan2(s.vy, s.vx) + (rnd() - 0.5) * 0.07;
+          bullets.push({ x: s.x, y: s.y, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: s.own, life: 1.1 }); snd('gun');
+        }
+        if (tickN % 7 === 0) snd('buzz');
+      }
+      const vy0 = s.vy, vx0 = s.vx, r = s.roll ? stepRoll(s) : s.dig ? stepDig(s) : stepShot(s, true);
+      if (r === 0 && s.w.split && !s.kid && vy0 <= 0 && s.vy > 0) {   // a cluster breaks up at the top of its arc
+        shots.splice(i, 1); const n = s.w.split + (s.w.mines || 0);
+        for (let k = 0; k < n; k++) shots.push({ x: s.x, y: s.y, vx: s.vx * (0.62 + k * 0.76 / (n - 1)), vy: -14 + k * 28 / (n - 1), w: s.w.kidMine || (s.w.mines && k % 3 === 1) ? MINE : s.w, own: s.own, t: 1, kid: true, wet: false });
+        for (let k = 0; k < 14; k++) ember(s.x, s.y, (rnd() - 0.5) * 90, (rnd() - 0.5) * 90, 0.3 + rnd() * 0.2, 0.3);
+        smoke(s.x, s.y, 3, 0.6, 0, -4); light(s.x, s.y, 22, 0.15); snd('split');
+        continue;
+      }
+      if (r === 0) {
+        if (s.roll || s.dig) continue;
+        if (s.w.tracer) { if (tickN & 1) s.own.trace.push(Math.round(s.x), Math.round(s.y)); }
+        else if ((tickN & 1) === 0) sparks.push({ x: s.x, y: s.y, vx: 0, vy: -4, life: 0.35, col: s.wet ? '#bfe6ff' : '#d8d2e8', g: 0 });
+        continue;
+      }
+      if (r === 1 && !s.roll && !s.dig && !hitsTank(s.x, s.y, s)) {          // struck the ground: some shells are only getting started
+        if (s.w.mine) { mines.push({ x: Math.round(s.x), y: Math.round(s.y), own: s.own, t: 0, fuse: -1 }); shots.splice(i, 1); snd('arm'); continue; }
+        if (s.w.roll) { s.x = Math.round(s.x); s.y = Math.round(s.y); s.roll = { dir: vx0 < 0 ? -1 : 1, climb: 0, dist: 0, acc: 0 }; snd('thud'); continue; }
+        if (s.w.dig) { const v = Math.sqrt(vx0 * vx0 + vy0 * vy0) || 1; s.dig = { ux: vx0 / v, uy: vy0 / v, left: s.w.dig, n: 0, air: 0, acc: 0 }; continue; }
+      }
+      shots.splice(i, 1); s.dir = vx0 < 0 ? -1 : 1;
+      if (r === 1) burst(s.x, s.y, s.w, s);
+    }
+  }
+  function updateSalvo() {
+    if (!salvo) return;
+    const t = salvo.t; salvo.next -= DT;
+    if (!t.alive) { salvo = null; return; }
+    if (salvo.w.gun) {                                                    // minigun: 48 rounds a second at full power, whatever the power dial says
+      salvo.time -= DT; salvo.acc += 48 * DT;
+      while (salvo.acc >= 1) {
+        salvo.acc--; salvo.n++;
+        const m = muzzle(t), a = Math.atan2(-m.s, m.c) + (rnd() - 0.5) * 0.035, v = speedOf(100) * (0.985 + rnd() * 0.03);
+        bullets.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, own: t, life: 7, age: 0, g: 1 });
+        if (salvo.n % 3 === 0) { snd('gun'); ember(m.x, m.y, m.c * 60 + (rnd() - 0.5) * 50, -m.s * 60 + (rnd() - 0.5) * 50, 0.15 + rnd() * 0.15, 0.2); }
+        if (salvo.n % 8 === 0) { light(m.x, m.y, 20, 0.08, 0.7); sparks.push({ x: t.x - m.c * 3, y: t.y - 7, vx: -m.c * 30 + (rnd() - 0.5) * 20, vy: -40 - rnd() * 30, life: 0.5, col: '#ffe27a', g: 1 }); }
+      }
+      shake = Math.max(shake, 0.8);
+      if (salvo.time <= 0) salvo = null;
+      return;
+    }
+    if (salvo.next > 0) return;
+    const m = muzzle(t), v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.02);   // each shell within 2% of the set power
+    shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: salvo.w, own: t, t: 0, wet: false, kid: true });
+    for (let i = 0; i < 7; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
+    smoke(m.x, m.y, 2 + rnd() * 2, 0.6 + rnd() * 0.5, m.c * 12, -m.s * 12 - 4);
+    light(m.x, m.y, 26, 0.12); snd('fire'); t.flash = 0; shake = Math.max(shake, 1.5);
+    salvo.next = 0.13; if (--salvo.left <= 0) salvo = null;
+  }
+  function updateBullets() {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i]; b.life -= DT; b.age = (b.age || 0) + DT; let dead = b.life <= 0;
+      if (b.g) { b.vy += GRAV * DT; b.vx += wind * WIND_K * DT; }
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy)) * DT)), dx = b.vx * DT / n, dy = b.vy * DT / n;
+      for (let k = 0; k < n && !dead; k++) {
+        b.x += dx; b.y += dy; const ix = Math.floor(b.x), iy = Math.floor(b.y);
+        if (WALL !== 'out' && (ix < 0 || ix >= W)) { if (WALL === 'wrap') b.x += ix < 0 ? W : -W; else { b.vx = -b.vx; b.x = ix < 0 ? 0.5 : W - 0.5; } continue; }
+        if (ix < -60 || ix >= W + 60 || iy >= H) { dead = true; break; }
+        if (iy < 0 || ix < 0 || ix >= W) continue;
+        const tt = hitsTank(b.x, b.y, { own: b.own, t: b.age });
+        if (tt) { damage(tt, 2, b.vy > 150 ? tt.y - 20 : tt.y); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
+        const c = G[iy * W + ix], m = c & 7;
+        if (solid(c)) { if (m === ROCK && ENV.b.station) snd('clink'); if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (rnd() - 0.5) * 30, vy: -25 - rnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
+        else if (m === WATER) { b.life -= 0.05; if (rnd() < 0.1) sparks.push({ x: b.x, y: b.y, vx: 0, vy: -20, life: 0.2, col: '#bfe6ff', g: 1 }); }
+      }
+      if (dead) bullets.splice(i, 1);
+    }
+  }

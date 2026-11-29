@@ -95,7 +95,7 @@
     .card.guest #slots button, .card.guest #opts button { pointer-events: none; }
     .card, .card button { touch-action: pan-y; }
     #slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
-    .slotw { display: flex; gap: 3px; min-width: 0; } .slotw .slot { flex: 1; min-width: 0; font-size: 7px; padding: 9px 6px; gap: 5px; } .slotw .side { flex: none; width: 26px; justify-content: center; color: var(--gold); } .slotw .kind { flex: none; width: 38px; padding: 0; justify-content: center; color: var(--mute); font-size: 9px; } .slotw .kind img { width: 30px; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; } .slotw.m0 { opacity: .5; } .slotw.m0 b { color: var(--mute); }
+    .slotw { display: flex; gap: 3px; min-width: 0; } .slotw .slot { flex: 1; min-width: 0; font-size: 7px; padding: 9px 6px; gap: 5px; } .slotw .side { flex: none; width: 26px; justify-content: center; color: var(--gold); } .slotw .kind { flex: none; width: 46px; padding: 0; justify-content: center; color: var(--mute); font-size: 9px; } .slotw .kind img { width: 40px; margin: -4px 0; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; } .slotw.m0 { opacity: .5; } .slotw.m0 b { color: var(--mute); }
     .tbl { width: 100%; border-collapse: collapse; margin: 6px 0; font: 400 7px/1.4 'Press Start 2P', monospace; } .tbl th { color: var(--mute); font-weight: 400; } .tbl td, .tbl th { padding: 6px 5px; text-align: right; border-bottom: 1px solid rgba(247,238,221,.14); white-space: nowrap; }
     .tbl td:first-child, .tbl th:first-child { text-align: left; } .tbl td i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; } .tbl em { font-style: normal; color: var(--mute); }
     #shop-head { display: flex; align-items: center; gap: 12px; font: 400 8px 'Press Start 2P', monospace; } #shop-head h2 { margin: 0; flex: 1; text-align: left; font-size: 12px; } #shop-head h2 i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; } #shop-round { color: var(--mute); } #shop-cash { color: var(--gold); font-weight: 400; font-size: 12px; }
@@ -116,6 +116,18 @@
     .btn { display: inline-block; margin: 8px 4px 0; padding: 12px 16px; background: var(--gold); color: var(--ink); border: 2px solid var(--cream); box-shadow: 0 3px 0 #9a7420; font-size: 10px; letter-spacing: .08em; }
     .btn.alt { background: transparent; color: var(--cream); box-shadow: none; } .btn[aria-pressed="false"] { color: var(--mute); border-color: rgba(185,174,207,.4); } .btn:disabled { opacity: .4; }
     .keys { font-size: 17px !important; }
+    /* setup dropdowns: every option and tank button opens the shared #dd list */
+    #opts .slot { position: relative; padding-right: 20px; } #opts .slot::after { content: '\25BE'; position: absolute; right: 6px; top: 8px; color: var(--mute); font-size: 9px; }
+    #opts .slot.tog { padding-right: 8px; } #opts .slot.tog::after { content: none; }                 /* two-way options flip in place */
+    #opts .slot[aria-expanded="true"], .slotw .slot[aria-expanded="true"] { border-color: var(--gold); } #opts .slot[aria-expanded="true"]::after { content: '\25B4'; color: var(--gold); }
+    #dd { position: fixed; z-index: 6; padding: 4px; background: #17152c; border: 2px solid var(--gold); box-shadow: 5px 5px 0 rgba(10,8,24,.6); text-align: left; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    #dd, #dd button { touch-action: pan-y; } #dd::-webkit-scrollbar { width: 6px; } #dd::-webkit-scrollbar-thumb { background: var(--gold); } #dd::-webkit-scrollbar-track { background: rgba(247,238,221,.12); }
+    .dd-h { margin: 0 0 3px; padding: 5px 8px 6px; font: 400 7px 'Press Start 2P', monospace; letter-spacing: .1em; color: var(--mute); border-bottom: 1px solid rgba(247,238,221,.2); }
+    /* a choice: its name large on the left, any helper line small beside it */
+    .dd-o { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 6px 10px 6px 8px; background: transparent; border: 0; border-left: 3px solid transparent; text-align: left; font-size: 11px; letter-spacing: .04em; color: var(--cream); }
+    .dd-o b { flex: none; font-weight: 400; white-space: nowrap; } .dd-o span { flex: 1; font: 400 15px/1 'VT323', monospace; letter-spacing: 0; color: var(--mute); } .dd-o i { flex: none; width: 12px; height: 12px; border: 2px solid #141226; outline: 1px solid rgba(247,238,221,.5); } .dd-o img { flex: none; width: 40px; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; }
+    .dd-o[aria-selected="true"] { border-left-color: var(--gold); } .dd-o[aria-selected="true"] b { color: var(--gold); }
+    .dd-o:hover, .dd-o:focus-visible { background: rgba(255,206,92,.16); outline: none; }
     @media (pointer: coarse) { .keys .desk { display: none; } } @media (pointer: fine) { .keys .touch { display: none; } }
     @media (max-height: 380px) { .card { padding: 10px 14px; } .card h1 { font-size: 14px; } .card h1.logo { font-size: clamp(18px, 4vw, 26px); margin-top: 2px; } .tagline { margin: 3px 0 2px; } .card p { font-size: 17px; margin: 3px 0; } .slot { padding: 7px 8px; } .btn { padding: 10px 14px; } }
 
@@ -185,8 +197,10 @@
     <p class="sub" id="fast-note">Watch speed applies once no human tank is left alive.</p>
   </div>
 
+  <div id="dd" role="listbox" hidden></div>
+
   <div id="rotate">TURN YOUR PHONE<br />SIDEWAYS TO PLAY</div>
-  <script src="audio.js?v=36"></script>
-  <script src="game.js?v=36"></script>
+  <script src="audio.js?v=49"></script>
+  <script src="game.js?v=49"></script>
 </body>
 </html>
