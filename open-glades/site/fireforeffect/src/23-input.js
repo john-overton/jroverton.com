@@ -101,18 +101,23 @@
     else if (e.key === 'e' || e.key === 'E' || e.key === 'Tab') { e.preventDefault(); cycleWeapon(1); }
   });
   document.addEventListener('keyup', function (e) { const k = KEYS[e.key]; if (k) delete held[k]; });
-  // press or drag on the field: the barrel points at the finger, and the further the finger is from the tank the harder the shot
-  const AIM_REACH = 150;                                                  // game pixels from the tank for full power
+  // drag on the field: nothing jumps when the finger lands. Swinging the finger round the tank swings the barrel by the same angle,
+  // and drawing it away from the tank adds power, toward the tank takes it off
+  const AIM_REACH = 150;                                                  // game pixels of pull for the whole power range
   let drag = null;
-  function aimAt(e) {
-    const t = tanks[cur]; if (!t) return;
-    const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left) / r.width * VW + camXi, wy = (e.clientY - r.top) / r.height * VH + camYi, dx = wx - t.x, dy = (t.y - 5) - wy;
-    const a = dy <= 0 ? (dx < 0 ? 180 : 0) : Math.round(Math.atan2(dy, dx) * 180 / Math.PI), p = clamp(Math.round(Math.sqrt(dx * dx + dy * dy) / AIM_REACH * 100), 5, 100);
-    if (a !== t.a) nudge(a > t.a ? 'al' : 'ar', Math.abs(a - t.a));
-    if (p !== t.p) nudge(p > t.p ? 'pu' : 'pd', Math.abs(p - t.p));
+  function polar(e) {                                                     // where the pointer is, as seen from the gun: bearing in degrees, distance in game pixels
+    const t = tanks[cur], r = cv.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width * VW + camXi - t.x, dy = (t.y - 5) - ((e.clientY - r.top) / r.height * VH + camYi);
+    return { a: Math.atan2(dy, dx) * 180 / Math.PI, d: Math.sqrt(dx * dx + dy * dy) };
   }
-  cv.addEventListener('pointerdown', function (e) { const was = picking; closePicker(); if (was || state !== 'aim' || paused || locked(tanks[cur])) return; drag = { id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } aimAt(e); });
-  cv.addEventListener('pointermove', function (e) { if (drag && e.pointerId === drag.id && state === 'aim' && !paused) aimAt(e); });
+  cv.addEventListener('pointerdown', function (e) { const was = picking; closePicker(); if (was || state !== 'aim' || paused || locked(tanks[cur])) return; const q = polar(e); drag = { id: e.pointerId, a: q.a, d: q.d, ra: 0, rp: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id || state !== 'aim' || paused || !tanks[cur]) return;
+    const q = polar(e); let da = q.a - drag.a; if (da > 180) da -= 360; else if (da < -180) da += 360;
+    if (q.d > 10 && drag.d > 10) drag.ra += da;                           // right on top of the tank the bearing swings wildly: ignore it there
+    drag.rp += (q.d - drag.d) / AIM_REACH * 95; drag.a = q.a; drag.d = q.d;
+    const na = drag.ra | 0, np = drag.rp | 0; drag.ra -= na; drag.rp -= np;
+    if (na) nudge(na > 0 ? 'al' : 'ar', Math.abs(na)); if (np) nudge(np > 0 ? 'pu' : 'pd', Math.abs(np));
+  });
   ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { drag = null; }); });
   // no zooming or scrolling the page out from under the game
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
