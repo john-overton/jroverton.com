@@ -10,3 +10,8 @@ tick-1, tick-2     from "Ominous Grandfather Clock Pendulum Ticking" by brktkrgl
 snore-1 to snore-4 from "snoring" by Daxter31                                     https://freesound.org/s/114609/
 squeak-1 to -3     from "Mouse squeak.m4a" by Alexepoch_YT                        https://freesound.org/s/435708/
 fridge.mp3         from "Vending Machine Hum.wav" by doom.blu                    https://freesound.org/s/636034/
+jungle-day.mp3     from "Peruvian Amazon birds frogs daytime" by nonamethefish    https://freesound.org/s/653743/
+jungle-night.mp3   from "Frogs croaking & crickets at night in jungle swamp Africa" by mycompasstv  https://freesound.org/s/462889/
+mountain.mp3       from "Gusty Wind on Ridge" by craigsmith                       https://freesound.org/s/817188/
+eagle-1.mp3        from "Eagle Cry.wav" by kaydinhamby                            https://freesound.org/s/381200/
+eagle-2, eagle-3   from "Bald Eagle.wav" by CCCanary                              https://freesound.org/s/350753/

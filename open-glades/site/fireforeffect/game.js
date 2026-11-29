@@ -714,7 +714,7 @@
   let state = 'menu';              // menu | aim | flight | settle | over
   let tanks = [], cur = 0, wind = 0, shots = [], grains = [], sparks = [], booms = [], floats = [];
   let again = false, ambSet = null;
-  function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : ENV.key === 'grass' ? (ENV.time === 'night' || ENV.time === 'dusk' ? 'grass-night' : 'grass-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
+  function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : ENV.key === 'grass' || ENV.key === 'jungle' ? ENV.key + (ENV.time === 'night' || ENV.time === 'dusk' ? '-night' : '-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : ENV.key === 'mountain' ? 'mountain' : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
   const DEF = { walls: 'out', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off' };
   let opts = {}; for (const k in DEF) opts[k] = DEF[k];
@@ -1528,8 +1528,10 @@
     for (let k = 0; k < WEAPONS.length; k++) { t.w = (t.w + d + WEAPONS.length) % WEAPONS.length; if (t.ammo[t.w] > 0) break; }
     hudDirty = true; snd('weapon');
   }
+  let eagleT = 12;
   function step() {
     time += DT;
+    if (ambSet === 'mountain') { eagleT -= DT; if (eagleT <= 0) { eagleT = 20 + Math.random() * 25; snd('eagle'); } }   // an eagle now and then; sound only, so it stays off the shared dice
     for (const k in held) { const h = held[k]; h.t += DT; if (h.t > 0.28) { h.acc += DT * (h.t > 1.2 ? 60 : 28); while (h.acc >= 1) { h.acc--; nudge(k, 1); } } }
     tick();
     updateGrains();

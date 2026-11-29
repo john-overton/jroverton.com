@@ -12,8 +12,10 @@
     for (let k = 0; k < WEAPONS.length; k++) { t.w = (t.w + d + WEAPONS.length) % WEAPONS.length; if (t.ammo[t.w] > 0) break; }
     hudDirty = true; snd('weapon');
   }
+  let eagleT = 12;
   function step() {
     time += DT;
+    if (ambSet === 'mountain') { eagleT -= DT; if (eagleT <= 0) { eagleT = 20 + Math.random() * 25; snd('eagle'); } }   // an eagle now and then; sound only, so it stays off the shared dice
     for (const k in held) { const h = held[k]; h.t += DT; if (h.t > 0.28) { h.acc += DT * (h.t > 1.2 ? 60 : 28); while (h.acc >= 1) { h.acc--; nudge(k, 1); } } }
     tick();
     updateGrains();
