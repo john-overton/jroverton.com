@@ -11,6 +11,49 @@
     if (h < 0.2) return ly > 3 && ly < 13 && lx > 3 && lx < 25 ? (ly & 1 ? 3 : 1) : 1;
     return (h * 5 | 0) % 3;
   }
+  // swiss cheese: blocks and wedges stacked any old how into a mound, on a china plate, on a wooden table
+  function cheesePile(r, surf, n6) {
+    const TY = H - FLOOR - 2, PY = TY - 7;                                // table top; the flat of the plate
+    for (let x = 0; x < W; x++) {
+      const e = Math.abs(x - W / 2) / (W / 2), top = PY - Math.round(Math.pow(e, 6) * 12);   // the rim lifts toward both ends
+      for (let y = top; y < H; y++) G[y * W + x] = ROCK | (y >= TY ? (y === TY ? 4 : (y * 5 + (x >> 2) + ((x >> 5) & 1) * 2) % 7 === 0 ? 3 : 2) : y - top < 2 ? 5 : y === TY - 1 ? 1 : 0) << 3;
+      surf[x] = top;
+    }
+    // one block: w by h, turned by a, dropped at cx until it touches. wd: 0 a slab, 1 or -1 a wedge thinning to that side. ceil(x): how high the pile may reach there
+    const put = function (cx, w, h, a, sh, wd, ceil) {
+      const ca = Math.cos(a), sa = Math.sin(a), hw = w / 2, hh = h / 2, ex = Math.abs(ca) * hw + Math.abs(sa) * hh, ey = Math.abs(sa) * hw + Math.abs(ca) * hh;
+      const x0 = Math.max(0, Math.ceil(cx - ex)), x1 = Math.min(W - 1, Math.floor(cx + ex));
+      let cy = H;
+      for (let x = x0; x <= x1; x++) {                                    // lowest point of the block over each column, to find where it comes to rest
+        const dx = x - cx; let lo = -ey - 1;
+        for (let dy = Math.ceil(ey); dy >= -ey; dy--) { if (Math.abs(dx * ca + dy * sa) <= hw && Math.abs(dy * ca - dx * sa) <= hh) { lo = dy; break; } }
+        if (lo > -ey - 1) cy = Math.min(cy, surf[x] - lo);
+      }
+      cy = Math.round(cy + 3);                                            // bedded in a little, so it is not balanced on a point
+      if (cy - ey < ceil) return false;
+      for (let x = x0; x <= x1; x++) for (let dy = Math.ceil(ey), under = false; dy >= -ey; dy--) {
+        const dx = x - cx, u = dx * ca + dy * sa, v = dy * ca - dx * sa, y = cy + dy;
+        if (!under && Math.abs(u) <= hw && Math.abs(v) <= hh) { under = true; for (let yy = y + 1; yy < H && G[yy * W + x] === 0; yy++) G[yy * W + x] = DIRT | 5 << 3; }   // what it leans on, in its shadow
+        if (Math.abs(u) > hw || Math.abs(v) > hh || y < 0 || y >= H) continue;
+        const cut = wd ? -hh + (wd * u + hw) / w * h * 0.82 : -hh, dt = v - cut;   // a wedge's top slopes down to its thin end
+        if (dt < 0 || (G[y * W + x] & 7) === ROCK) continue;
+        const edge = Math.min(hw - Math.abs(u), hh - v);
+        G[y * W + x] = DIRT | (dt < 1.6 ? GRASS : edge < 1.2 ? 5 : sh + (n6(x * 0.7 + y * 0.9) > 0.66 ? 1 : 0) + (dt < 4 ? 0 : hh - v < 3 ? 1 : 0)) << 3;
+        if (y < surf[x]) surf[x] = y;
+      }
+      return true;
+    };
+    let x = Math.round(12 + r() * 12);
+    while (x < W - 34) {                                                  // the bottom course, end to end and nearly level
+      const w = Math.round(Math.min(34 + r() * 44, W - 14 - x)), e = Math.abs(x + w / 2 - W / 2) / (W / 2), wd = r() < 0.25 ? (x < W / 2 ? -1 : 1) : 0;
+      put(x + w / 2, w, (34 + r() * 30) * (1 - e * e * 0.5), 0, (r() * 3) | 0, e > 0.6 ? wd : 0, 0);
+      x += w + 1 + (r() < 0.3 ? 1 : 0);                                   // side by side: any overlap and each would climb onto the last
+    }
+    for (let k = 0, n = (W / 7) | 0; k < n; k++) {                       // then whatever was thrown on top, thickest in the middle
+      const cx = W / 2 + (r() + r() - 1) * (W / 2 - 40), e = Math.abs(cx - W / 2) / (W / 2), wd = r() < 0.3 ? (r() < 0.5 ? 1 : -1) : 0;
+      put(cx, 22 + r() * 46, 14 + r() * 30, (r() - 0.5) * (wd ? 0.3 : 0.6), (r() * 3) | 0, wd, 100 + e * 150 + (r() - 0.5) * 30);                       // a rough cone: nothing sheer for long
+    }
+  }
   function generate(seed) {
     const r = rngOf(seed), B = ENV.b;
     SOFT = B.soft || 0; FIRM = !!B.firm; JELLO = !!B.jello;
@@ -53,7 +96,8 @@
       if (k < s) s = k;
       surf[x] = s; rock[x] = k;
     }
-    for (let x = 0; x < W; x++) for (let y = surf[x]; y < H; y++) {
+    if (B.pile) cheesePile(r, surf, n6);
+    else for (let x = 0; x < W; x++) for (let y = surf[x]; y < H; y++) {
       const d = y - surf[x]; let c;
       if (B.station) c = ROCK | panelShade(x, y, d) << 3;
       else if (B.city && y < rock[x] && y < H - FLOOR) {
@@ -75,7 +119,7 @@
     if (B.holes) for (let k = 0, n = W / 7 | 0; k < n; k++) {               // the holes
       const hx = 6 + (r() * (W - 12) | 0), hy = surf[hx] + 2 + (r() * (H - FLOOR - surf[hx]) | 0), hr = 3 + r() * r() * 11, sq = 0.8 + r() * 0.4;
       for (let y = -hr | 0; y <= hr; y++) for (let x = -hr - 2 | 0; x <= hr + 2; x++) {
-        const px = hx + x, py = hy + y; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue;
+        const px = hx + x, py = hy + y; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR || (G[py * W + px] & 7) === ROCK) continue;
         const q = x * x * sq + y * y / sq, i = py * W + px;
         if (q < hr * hr) G[i] = 0; else if (q < (hr + 1.6) * (hr + 1.6) && (G[i] & 7) === DIRT && y > 0) G[i] = DIRT | 3 << 3;   // a shaded lower lip
       }

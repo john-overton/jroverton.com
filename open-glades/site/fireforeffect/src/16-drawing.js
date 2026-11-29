@@ -154,7 +154,8 @@
     cx.drawImage(sky, 0, 0);
     if (skyFlash > 0) { cx.fillStyle = 'rgba(220,230,255,' + (skyFlash * 0.55).toFixed(3) + ')'; cx.fillRect(0, 0, VW, VH); }
     for (let i = 0; i < clouds.length; i++) cx.drawImage(clouds[i].c, Math.round(clouds[i].x), clouds[i].y - Math.round((camY - (H - VH)) * 0.15));
-    for (let i = 0; i < hills.length; i++) { const h = hills[i]; if (i === 1 && ENV.sky === 'yard') drawAnt(); cx.drawImage(h.c, -Math.round(clamp(camX * h.par + 40, 0, 260)), -Math.round((camY - (H - VH)) * h.par)); }
+    for (let i = 0; i < hills.length; i++) { const h = hills[i]; if (i === 1 && ENV.sky === 'yard') drawAnt(); const ox = -Math.round(clamp(camX * h.par + 40, 0, 260)), oy = -Math.round((camY - (H - VH)) * h.par); cx.drawImage(h.c, ox, oy); if (ENV.sky === 'cheese') drawRoom(i, ox, oy); }
+    if (ENV.sky === 'cheese') drawMouse();
     for (let i = 0; i < ufos.length; i++) {                               // in the sky, behind the ground
       const u = ufos[i], x = Math.round(u.x), y = Math.round(u.y), w = u.big ? 9 : 6, bl = (tickN >> 3);
       cx.fillStyle = '#141226'; cx.fillRect(x - w - 1, y - 1, w * 2 + 3, 4); cx.fillRect(x - 3, y - 5, 7, 5);
@@ -268,7 +269,7 @@
       if (!t.cpu) {
         const m = muzzle(t), v = speedOf(t.p); let px = m.x, py = m.y, vx = m.c * v, vy = -m.s * v;
         const beam = WEAPONS[t.w].beam || WEAPONS[t.w].cone; if (WEAPONS[t.w].gun) { const v2 = speedOf(100); vx = m.c * v2; vy = -m.s * v2; }
-        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0) { cx.fillStyle = k % 10 ? 'rgba(255,243,196,.55)' : '#fff3c4'; cx.fillRect(Math.round(px) - camXi, Math.round(py) - camYi, 1, 1); } }
+        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = '#141226'; cx.fillRect(dx - 1, dy - 1, 3, 3); cx.fillStyle = k % 10 ? '#e0d4a8' : '#fff3c4'; cx.fillRect(dx, dy, 1, 1); } }   // each dot ringed dark, so it shows on pale ground and sky alike
       }
     }
     drawWeather();

@@ -118,7 +118,7 @@
     beach: { name: 'BEACH', dirt: '#e6cf8a', top: '#f6e8b0', mud: '#b8a070', rock: '#8a7f70', water: '#3fb8dc', foam: '#e8fbff', topD: 2, amp: 0.5, waterP: 1, sea: true, mudN: 0, soft: 1, times: ['day', 'day', 'dawn', 'dusk'], weather: ['clear', 'clear', 'rain'] },
     desert: { name: 'DESERT', dirt: '#d8a85a', top: '#ecc878', mud: '#a07a48', rock: '#a8643e', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.7, waterP: 0, mudN: 0, dust: true, mesa: true, times: ['day', 'dusk', 'night', 'dawn'], weather: ['clear', 'dust', 'dust'] },
     // firm: the ground holds its shape (overhangs, holes) and comes away in lumps that stick where they land
-    cheese: { name: 'SWISS CHEESE', dirt: '#f0c23c', top: '#f9e08a', mud: '#c89a30', rock: '#eef0f6', water: '#3f8fdc', foam: '#bfe6ff', topD: 2, amp: 0.8, waterP: 0, mudN: 0, firm: true, holes: true, smooth: true, plate: true, sky: 'cheese', times: ['day'], weather: ['clear'] },
+    cheese: { name: 'SWISS CHEESE', dirt: '#f0c23c', top: '#f9e08a', mud: '#c89a30', rock: '#eef0f6', water: '#3f8fdc', foam: '#bfe6ff', topD: 2, amp: 0.8, waterP: 0, mudN: 0, firm: true, holes: true, smooth: true, plate: true, pile: true, sky: 'cheese', times: ['day'], weather: ['clear'] },
     jello: { name: 'JELLO BOWL', dirt: '#e0364a', top: '#ff8a96', mud: '#8a2230', rock: '#eef0f6', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.4, waterP: 0, mudN: 0, firm: true, jello: true, bowl: true, smooth: true, alpha: 218, sky: 'jello', times: ['day'], weather: ['clear'],
       flavors: [['#e0364a', '#ff8a96'], ['#5ccc3a', '#b6f58a'], ['#f08a2a', '#ffc47a'], ['#8a4ad0', '#c8a0f8'], ['#2a9ae0', '#8ad4ff']] },
     // a back yard seen from tank height: ordinary dirt and turf, with lawn grass and an ant towering behind
@@ -141,8 +141,8 @@
     storm: { bands: ['#14161f', '#1e222e', '#2a303c', '#363e4a', '#444c58', '#525a66'], hills: [['#3a4250', '#444c5a'], ['#262c38', '#2e3442']], cloud: ['#4a5262', '#343a48', '#5a6272'], stars: 0, clouds: 11 },
     mars: { bands: ['#3a2030', '#5a3038', '#8a4a40', '#b06a4a', '#cc8656', '#e0a066', '#eeb87a', '#f4cc90'], hills: [['#a8603e', '#b87048'], ['#7a3e2c', '#8a4a34']], cloud: null, stars: 0.5, orb: { c: '#fff4e8', c2: '#ffe8d0', halo: '#f0c8a0', x: 0.66, y: 0.3, r: 0.032 } },
     marsnight: { bands: ['#07050c', '#0e0a14', '#170f1c', '#221524', '#2e1c2a', '#3a2430'], hills: [['#3a2028', '#462830'], ['#22121a', '#2c1820']], cloud: null, stars: 2.8, dots: [[0.3, 0.22, 2, '#d8c8b8'], [0.58, 0.13, 1, '#e8dcd0']] },   // no big moon: Phobos and Deimos are specks
-    cheese: { bands: ['#5aa0e0', '#78b4ea', '#98c8f0', '#b8dcf6', '#d8ecf8', '#f4f0d8', '#fbe8b8'], hills: [['#d8604e', '#f08a78'], ['#a83a34', '#c8504a']], fade: 0.5, cloud: ['#ffffff', '#d8e4f0', '#ffffff'], stars: 0, orb: { c: '#fffbe0', c2: '#fff3a8', halo: '#fff7c8', x: 0.2, y: 0.18, r: 0.05 } },
-    jello: { bands: ['#f8a8c8', '#f9b8d0', '#fac8d8', '#fbd8e0', '#fce8e8', '#fdf2ec', '#fef8f0'], hills: [['#a8e8c8', '#d0f8e4'], ['#f0b0d8', '#f8d0e8']], cloud: ['#ffffff', '#f4d8e4', '#ffffff'], stars: 0 },
+    cheese: { bands: ['#5d7f72', '#668a7b', '#709585', '#7a9f8e', '#84a896', '#8eb09e'], hills: [['#6b4a32', '#8a6444'], ['#a8484e', '#c8686a']], scene: 'room', cloud: null, stars: 0 },   // indoors: wallpaper, not sky
+    jello: { bands: ['#e6eff4', '#dde8ef', '#d3e1ea', '#c9dae5', '#bfd3df', '#b5ccd9'], hills: [['#a8e8c8', '#d0f8e4'], ['#f0b0d8', '#f8d0e8']], scene: 'fridge', cloud: null, stars: 0 },   // inside the fridge
     yard: { bands: ['#3f86dc', '#5a9ae6', '#78b0ee', '#98c6f4', '#b8daf8', '#d4eaf6', '#e4f2e0', '#eaf4c8'], hills: [['#8cc878', '#a8dc90'], ['#3f8a3a', '#5aae4c']], scene: 'yard', cloud: ['#ffffff', '#c8d8ec', '#ffffff'], stars: 0, orb: { c: '#fffbe0', c2: '#fff3a8', halo: '#fff7c8', x: 0.16, y: 0.14, r: 0.06 } },
     orbit: { bands: ['#000004', '#010108', '#03030c', '#05050f'], hills: [['#3c404a', '#5a606c'], ['#22252c', '#3c404a']], scene: 'orbit', limb: true, cloud: null, stars: 3.6 },
     space: { bands: ['#000004', '#010108', '#03030c', '#05050f'], hills: [['#5a5a66', '#6c6c78'], ['#3a3a44', '#4a4a54']], cloud: null, stars: 3.6, orb: { c: '#3f8fdc', c2: '#5cb850', halo: '#16284a', x: 0.72, y: 0.24, r: 0.08, earth: true } }
@@ -158,6 +158,7 @@
       PAL[MUD | s << 3] = abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));
       PAL[ROCK | s << 3] = abgr(s === 7 ? shadeHex(B.rock, 0.42) : shadeHex(B.rock, 1 - (s % 5) * 0.09 + (s === 5 ? 0.12 : 0)));
       if (B.city) PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(['#9aa0ac', '#4a4e58', '#a8584a', '#8a4638', '#2c3850', '#ffd97a', '#c8ccd4', '#2a2a30'][s]);   // concrete, asphalt, brick, mortar, glass, a lit window, roof, char
+      if (B.pile && s >= 2 && s <= 4) PAL[ROCK | s << 3] = abgr(['#8a5a34', '#6e4526', '#a8743f'][s - 2]);   // the table under the plate: wood, its grain, and the lit edge
       if (B.station && s === 6) PAL[ROCK | s << 3] = abgr('#ffe27a');   // a lit port
       PAL[WATER | s << 3] = abgr(s & 1 ? shadeHex(B.water, 0.94) : B.water, 190);
       PAL[FIRE | s << 3] = abgr(['#7a2430', '#a83232', '#d8483e', '#e8603a', '#ff9a3c', '#ffb04a', '#ffe27a', '#fff3c4'][s]);
@@ -237,18 +238,148 @@
     const span = VW + 560, walk = time * 7 + VW * 0.45 + 280, ax = span - (walk % span) - 280, bob = (walk * 0.5) % 1 < 0.5 ? 0 : 1;
     cx.drawImage(antFrames[((walk * 0.55) | 0) % 8], Math.round(ax - clamp(camX * 0.2 + 40, 0, 260)), Math.round(VH * 0.7 - 126 + bob - (camY - (H - VH)) * 0.2));
   }
+  // the cheese board's room: a papered wall with a grandfather clock, and granny asleep in her recliner. The clock and granny
+  // are sprite frames from art/cheese/ (see BRIEF.md there), loaded the first time the room is built; ROOM says where they go
+  let ROOM = null, roomWas = { tick: -1, snore: -1, squeak: -1 }, roomArt = null;
+  function roomLoad() {
+    if (roomArt) return;
+    roomArt = {};
+    [['granny', 4], ['clock', 8]].forEach(function (a) { roomArt[a[0]] = []; for (let n = 0; n < a[1]; n++) { const im = new Image(); im.src = 'art/cheese/' + a[0] + '-' + n + '.png'; roomArt[a[0]].push(im); } });
+  }
+  function roomFrame(name, n) { const im = roomArt && roomArt[name][n]; return im && im.complete && im.naturalWidth ? im : null; }
+  function drawRoom(li, ox, oy) {                                         // what moves, drawn over layer li at that layer's scroll offset
+    if (!ROOM) return;
+    const live = ambSet === 'cheese';                                     // sounds only while a round's ambience is running
+    if (li === 0) {                                                       // the clock: the pendulum crosses once a second, a tick at each end
+      const c = ROOM.clock, n = Math.floor(time), im = roomFrame('clock', Math.round((time % 2) * 4) % 8);
+      if (im) cx.drawImage(im, ox + c.x, oy + c.y);
+      if (n !== roomWas.tick) { if (live && roomWas.tick >= 0) snd('clock'); roomWas.tick = n; }
+    } else {                                                              // granny: a breath to each snore, and the Zs drift off
+      const g = ROOM.gran, P = 4.4, n = Math.floor(time / P), p = time / P - n, im = roomFrame('granny', p < 0.15 ? 1 : p < 0.42 ? 2 : p < 0.58 ? 3 : 0);
+      if (n !== roomWas.snore) { if (live && roomWas.snore >= 0) snd('snore'); roomWas.snore = n; }
+      const X = ox + g.x, Y = oy + g.y;
+      if (im) cx.drawImage(im, X, Y);
+      for (let i = 0; i < 3; i++) {
+        const q = (p + i * 0.3) % 1, zx = Math.round(X + 108 + q * 40 + Math.sin(q * 7 + i) * 3), zy = Math.round(Y + 52 - q * 50), z = 4 + Math.round(q * 5);
+        if (q > 0.9) continue;
+        cx.fillStyle = q > 0.7 ? '#b8c8c0' : '#f4f0e0'; cx.fillRect(zx, zy, z, 1); cx.fillRect(zx, zy + z - 1, z, 1); for (let d = 0; d < z; d++) cx.fillRect(zx + z - 1 - d, zy + d, 1, 1);
+      }
+    }
+  }
+  function drawMouse() {                                                  // on the table behind the plate: he edges out past the end of the cheese, has a look, squeaks and goes
+    const T = 17, t = time % T, out = t < 1 ? t : t < 6.5 ? 1 : t < 7.5 ? 7.5 - t : 0, n = Math.floor(time / T) * 2 + (t > 4.2 ? 1 : 0);
+    if (t > 2 && n !== roomWas.squeak) { if (ambSet === 'cheese' && roomWas.squeak >= 0) snd('squeak'); roomWas.squeak = n; roomWas.sqT = time; }
+    if (!out) return;
+    const tw = time - (roomWas.sqT || -9) < 0.5 ? Math.round(Math.sin(time * 40)) : 0;        // ears and whiskers quiver when he squeaks
+    const x = Math.round(-30 + out * out * (3 - 2 * out) * 52) - camXi, y = H - FLOOR - 76 - camYi, k = cx;
+    const dk = '#6e6e7c', md = '#9a9aa8', lt = '#b8b8c4', pk = '#f0a8b0';
+    pxEll(k, x - 30, y + 40, 30, 44, md); pxEll(k, x - 36, y + 22, 18, 16, lt); pxEll(k, x - 8, y + 44, 12, 22, lt);   // up on his hind legs, mostly out of sight
+    pxEll(k, x - 9, y - 13 + tw, 10, 11, dk); pxEll(k, x - 9, y - 13 + tw, 6, 7, pk);                       // far ear
+    pxEll(k, x, y, 16, 13, md); pxEll(k, x - 2, y - 5, 10, 5, lt);                                          // head
+    pxEll(k, x + 14, y + 4, 9, 7, md); pxEll(k, x + 13, y + 1, 5, 3, lt); pxEll(k, x + 23, y + 4, 2, 2, pk); // snout and nose
+    pxEll(k, x - 16, y - 9 - tw, 11, 12, md); pxEll(k, x - 16, y - 9 - tw, 7, 8, pk);                       // near ear
+    pxEll(k, x + 6, y - 3, 3, 3, '#141226'); k.fillStyle = '#ffffff'; k.fillRect(x + 6, y - 5, 1, 1);
+    pxLine(k, x + 18, y + 6, x + 32, y + 3 + tw, 1, '#e8e8f0'); pxLine(k, x + 18, y + 7, x + 31, y + 9 - tw, 1, '#e8e8f0'); pxLine(k, x + 17, y + 8, x + 27, y + 14, 1, '#e8e8f0');
+    pxLine(k, x - 4, y + 22, x + 8, y + 26, 4, md); pxEll(k, x + 10, y + 26, 4, 3, pk);                       // a paw, held up
+  }
   const SCENES = {
-    yard: function (k, hw, li, r) {
-      const base = VH + 4, far = ['#4c8a58', '#579662', '#437c50', '#62a068', '#4f9160'], near = ['#2c6632', '#357438', '#255a2e', '#3f7e3a', '#2f6c2a', '#3a7a44'];
-      const pick = function (a) { return a[(r() * a.length) | 0]; };
-      if (li === 0) {                                                     // the far lawn: a hazy wall of grass and one daisy
-        for (let x = -6; x < hw + 6; x += 5 + (r() * 7 | 0)) { const c = pick(far); blade(k, x, base, VH * (0.42 + r() * 0.3), 8 + (r() * 7 | 0), (r() - 0.5) * 0.5, c, shadeHex(c, 1.14)); }
-        const dx = Math.round(hw * 0.3), dy = Math.round(VH * 0.36); pxLine(k, dx, base, dx + 6, dy, 5, '#5a9a62');
-        for (let a = 0; a < 12; a++) pxEll(k, dx + 6 + Math.cos(a * 0.5236) * 20, dy + Math.sin(a * 0.5236) * 16, 9, 6, a & 1 ? '#e4e8e0' : '#f2f4ee');
-        pxEll(k, dx + 6, dy, 10, 8, '#e8be44'); pxEll(k, dx + 4, dy - 2, 5, 3, '#f4d87a');
-      } else {                                                            // nearer blades; the ant walks behind these (see drawAnt)
-        for (let x = -6; x < hw + 6; x += 8 + (r() * 10 | 0)) { const c = pick(near); blade(k, x, base, VH * (0.34 + r() * 0.3), 10 + (r() * 8 | 0), (r() - 0.5) * 0.6, shadeHex(c, 0.86), c); }
-        for (let x = -6; x < hw + 6; x += 10 + (r() * 12 | 0)) { const c = pick(near); blade(k, x, base, VH * (0.24 + r() * 0.3), 11 + (r() * 9 | 0), (r() - 0.5) * 0.7, c, shadeHex(c, 1.16)); }
+    room: function (k, hw, li, r) {
+      if (li === 0) {                                                     // the far wall: striped paper, a picture rail, panelling, a window, a picture and the clock
+        ROOM = { clock: null, gran: null }; roomLoad();
+        k.fillStyle = 'rgba(255,255,255,0.07)'; for (let x = 4; x < hw; x += 18) k.fillRect(x, 0, 7, VH);
+        k.fillStyle = 'rgba(40,60,50,0.25)'; for (let x = 13; x < hw; x += 18) for (let y = 6 + (x % 36 ? 0 : 9); y < VH; y += 18) k.fillRect(x, y, 2, 2);
+        const rail = Math.round(VH * 0.1), dado = Math.round(VH * 0.66);
+        k.fillStyle = '#e8dcc0'; k.fillRect(0, rail, hw, 3); k.fillStyle = '#b8a888'; k.fillRect(0, rail + 3, hw, 1);
+        k.fillStyle = '#6b4a32'; k.fillRect(0, dado, hw, VH - dado); k.fillStyle = '#8a6444'; k.fillRect(0, dado, hw, 3); k.fillStyle = '#4e3422'; k.fillRect(0, dado + 3, hw, 1);
+        for (let x = 10; x < hw; x += 46) { k.fillStyle = '#5a3c28'; k.fillRect(x, dado + 10, 34, VH); k.fillStyle = '#7a5638'; k.fillRect(x, dado + 10, 34, 1); k.fillRect(x, dado + 10, 1, VH); }
+        const wx = Math.round(40 + VW * 0.1), wy = Math.round(VH * 0.2), ww = 78, wh = Math.round(VH * 0.36);   // a window, afternoon outside
+        k.fillStyle = '#e8dcc0'; k.fillRect(wx - 4, wy - 4, ww + 8, wh + 8); k.fillStyle = '#a8d4f0'; k.fillRect(wx, wy, ww, wh); k.fillStyle = '#d0ecfa'; k.fillRect(wx, wy + (wh >> 1), ww, wh >> 1);
+        k.fillStyle = '#8ac070'; k.fillRect(wx, wy + wh - 14, ww, 14); pxEll(k, wx + 22, wy + wh - 16, 16, 12, '#6aa858'); pxEll(k, wx + 58, wy + wh - 13, 12, 8, '#7ab464');
+        k.fillStyle = '#e8dcc0'; k.fillRect(wx + (ww >> 1) - 1, wy, 3, wh); k.fillRect(wx, wy + (wh >> 1) - 1, ww, 3); k.fillRect(wx - 8, wy + wh + 4, ww + 16, 4);
+        for (let i = 0; i < 2; i++) { const cxn = i ? wx + ww + 2 : wx - 16; k.fillStyle = '#c85a5e'; k.fillRect(cxn, wy - 10, 14, wh + 22); k.fillStyle = '#a8484e'; for (let q = 3; q < 14; q += 5) k.fillRect(cxn + q, wy - 10, 1, wh + 22); }
+        k.fillStyle = '#5a3c28'; k.fillRect(wx - 22, wy - 14, ww + 44, 4);
+        const px0 = Math.round(40 + VW * 0.46), py0 = Math.round(VH * 0.24);                                // a framed cat, a little crooked
+        k.fillStyle = '#c8a040'; k.fillRect(px0, py0, 44, 52); k.fillStyle = '#f4ead0'; k.fillRect(px0 + 4, py0 + 4, 36, 44);
+        pxEll(k, px0 + 22, py0 + 34, 11, 11, '#e89a4a'); pxEll(k, px0 + 22, py0 + 19, 8, 7, '#e89a4a'); k.fillStyle = '#e89a4a'; k.fillRect(px0 + 14, py0 + 9, 4, 5); k.fillRect(px0 + 26, py0 + 9, 4, 5);
+        k.fillStyle = '#3a2a1e'; k.fillRect(px0 + 18, py0 + 18, 2, 2); k.fillRect(px0 + 24, py0 + 18, 2, 2);
+        ROOM.clock = { x: Math.round(40 + VW * 0.78) - 50, y: clamp(VH - 352, 16, 70) };                     // the grandfather clock stands here (drawRoom)
+      } else {                                                            // nearer: a standard lamp, and where granny's recliner goes (drawRoom)
+        const gx = Math.round(86 + VW * 0.07), gy = Math.max(24, VH - 264), lx = gx - 18, ly = gy + 70;
+        k.fillStyle = '#3a2a1e'; k.fillRect(lx, ly, 3, VH); k.fillStyle = '#c8a040'; k.fillRect(lx - 3, ly - 3, 9, 3);
+        for (let q = 0; q < 30; q++) { k.fillStyle = '#f4dc98'; k.fillRect(lx - 7 - (q >> 1), ly - 33 + q, 17 + (q & ~1), 1); }
+        for (let q = -18; q <= 20; q += 5) pxLine(k, lx + 1 + q * 0.4, ly - 33, lx + 1 + q, ly - 4, 1, '#e0c070');
+        k.fillStyle = '#c85a5e'; k.fillRect(lx - 22, ly - 3, 47, 2); for (let q = -21; q < 24; q += 3) k.fillRect(lx + q, ly - 1, 1, 3);
+        k.fillStyle = '#c8a040'; k.fillRect(lx + 10, ly - 1, 1, 14); k.fillRect(lx + 9, ly + 13, 3, 3);
+        ROOM.gran = { x: gx, y: gy };
+      }
+    },
+    fridge: function (k, hw, li) {                                        // the jello is setting in the fridge: a lit back wall and a glass shelf of odds and ends, with the tall things crowding round the bowl
+      const R = function (x, y, w, h, c) { k.fillStyle = c; k.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+      const word = function (t, x, y, z, c) {                             // a label, in 5 by 7 capitals
+        const F = { M: '1000111011101011010110001100011000', I: '11111001000010000100001000010011111', L: '10000100001000010000100001000011111', K: '10001100101010011000101001001010001', B: '11110100011000111110100011000111110', E: '11111100001000011110100001000011111', R: '11110100011000111110101001001010001' };
+        F.M = '10001110111010110101100011000110001';
+        for (let n = 0; n < t.length; n++) { const g = F[t[n]]; for (let q = 0; q < 35; q++) if (g[q] === '1') R(x + n * 6 * z + (q % 5) * z, y + ((q / 5) | 0) * z, z, z, c); }
+      };
+      const X = function (f) { return Math.round(40 + VW * f); };
+      if (li === 0) {
+        for (let x = 10; x < hw; x += 26) { R(x, 0, 1, VH, 'rgba(110,145,168,0.22)'); R(x + 1, 0, 1, VH, 'rgba(255,255,255,0.4)'); }   // the ribbed back wall
+        const lx = X(0.5), ly = Math.round(VH * 0.11);                                                      // the light
+        pxEll(k, lx, ly + 4, 170, 46, 'rgba(255,255,236,0.20)'); pxEll(k, lx, ly + 4, 110, 26, 'rgba(255,255,236,0.28)');
+        R(lx - 62, ly - 2, 124, 13, '#aebdc8'); R(lx - 60, ly, 120, 9, '#fffbe2'); R(lx - 60, ly, 120, 2, '#ffffff'); for (let q = -48; q < 60; q += 12) R(lx + q, ly, 1, 9, '#e8e0b8');
+        [0.1, 0.9].forEach(function (f) { const x = Math.round(hw * f); R(x, 0, 7, VH, '#b4c4ce'); R(x, 0, 1, VH, '#d8e2e8'); for (let y = 6; y < VH; y += 10) R(x + 2, y, 3, 5, '#7e909c'); });   // shelf rails
+        const ys = Math.round(VH * 0.42);
+        R(0, ys + 6, hw, 8, 'rgba(80,115,140,0.16)');
+        // --- on the glass shelf ---
+        let x = X(0.02);                                                                                    // eggs
+        R(x, ys - 15, 66, 15, '#c9b89a'); R(x, ys - 15, 66, 2, '#dccdb0'); R(x, ys - 6, 66, 1, '#a89878'); for (let n = 0; n < 6; n++) { pxEll(k, x + 7 + n * 10.4, ys - 17, 5, 5, '#f4ead8'); R(x + 5 + n * 10.4, ys - 20, 2, 2, '#ffffff'); } R(x + 20, ys - 11, 26, 4, '#e8e0d0');
+        x = X(0.15);                                                                                        // pickles
+        R(x, ys - 46, 32, 46, '#7aa860'); R(x + 3, ys - 42, 4, 38, '#b0d890'); [[9, 34, 4, 9], [18, 26, 4, 11], [24, 38, 3, 7], [13, 14, 4, 10], [23, 12, 3, 8]].forEach(function (g) { pxEll(k, x + g[0], ys - g[1], g[2], g[3], '#4e7a34'); R(x + g[0] - 1, ys - g[1] - 3, 1, 3, '#86b060'); });
+        R(x + 5, ys - 30, 22, 13, '#f4f0e0'); pxEll(k, x + 16, ys - 24, 6, 3, '#5a8a3a'); R(x - 1, ys - 53, 34, 8, '#d8b040'); R(x - 1, ys - 53, 34, 2, '#f0d070'); R(x - 1, ys - 47, 34, 2, '#a88020');
+        x = X(0.235);                                                                                       // ketchup, mustard
+        R(x, ys - 38, 18, 38, '#d83a2e'); pxEll(k, x + 9, ys - 38, 9, 6, '#d83a2e'); R(x + 5, ys - 54, 8, 14, '#d83a2e'); R(x + 4, ys - 60, 10, 7, '#f4f0e0'); R(x + 2, ys - 6, 2, 0, '#000'); R(x + 2, ys - 34, 3, 28, '#f06a5a'); R(x + 3, ys - 30, 12, 15, '#f4f0e0'); pxEll(k, x + 9, ys - 22, 4, 4, '#d83a2e'); R(x + 8, ys - 27, 2, 2, '#4e9a3a');
+        x += 24; R(x, ys - 32, 16, 32, '#f0c828'); R(x + 2, ys - 30, 3, 26, '#f8e070'); for (let q = 0; q < 8; q++) R(x + q * 0.8, ys - 33 - q, 16 - q * 1.6, 1, '#f0c828'); R(x + 6, ys - 46, 4, 6, '#d83a2e'); R(x + 3, ys - 24, 10, 10, '#f4f0e0'); R(x + 5, ys - 21, 6, 4, '#d8a020');
+        let c = X(0.385);                                                                                   // a bowl of fruit
+        pxLine(k, c - 24, ys - 34, c - 8, ys - 46, 6, '#f4d848'); pxLine(k, c - 8, ys - 46, c + 12, ys - 45, 6, '#f4d848'); pxLine(k, c - 22, ys - 30, c - 6, ys - 40, 5, '#e8c030'); pxLine(k, c - 6, ys - 40, c + 14, ys - 40, 5, '#e8c030'); R(c + 14, ys - 47, 4, 4, '#6a4a22'); R(c - 27, ys - 36, 3, 4, '#6a4a22');
+        pxEll(k, c - 17, ys - 26, 11, 11, '#d83a3a'); pxEll(k, c - 20, ys - 30, 4, 4, '#f07a6a'); R(c - 17, ys - 40, 2, 5, '#6a4a22');
+        pxEll(k, c + 5, ys - 28, 11, 11, '#f09a2a'); pxEll(k, c + 2, ys - 32, 4, 4, '#f8c060'); R(c + 5, ys - 38, 2, 2, '#4e9a3a');
+        pxEll(k, c + 24, ys - 25, 10, 10, '#8ac848'); pxEll(k, c + 21, ys - 29, 3, 3, '#c0e888'); R(c + 24, ys - 37, 2, 4, '#6a4a22');
+        [[34, 26], [39, 21], [30, 20], [35, 15], [41, 14], [38, 9]].forEach(function (g) { pxEll(k, c + g[0], ys - g[1], 4, 4, '#7a4aa8'); R(c + g[0] - 2, ys - g[1] - 2, 2, 2, '#b08ad8'); });
+        pxEll(k, c + 4, ys - 13, 38, 13, '#4a78b8'); R(c - 34, ys - 26, 76, 13, 'rgba(0,0,0,0)'); pxEll(k, c + 4, ys - 15, 38, 11, '#5a8ac8'); R(c - 30, ys - 22, 68, 2, '#8ab8f0'); R(c - 10, ys - 3, 28, 3, '#3a66a0');
+        x = X(0.5);                                                                                         // orange juice
+        R(x, ys - 60, 32, 60, '#f8f6ee'); for (let q = 0; q < 11; q++) R(x + q, ys - 61 - q, 32 - q * 2, 1, '#e8e6de'); R(x + 9, ys - 76, 14, 5, '#f8f6ee'); R(x + 9, ys - 72, 14, 1, '#c8c6be');
+        R(x, ys - 46, 32, 26, '#f09a2a'); pxEll(k, x + 16, ys - 33, 9, 9, '#f8c040'); pxEll(k, x + 13, ys - 36, 3, 3, '#fce088'); R(x + 16, ys - 44, 5, 3, '#4e9a3a'); R(x + 26, ys - 60, 6, 60, 'rgba(0,0,0,0.12)'); R(x + 4, ys - 14, 20, 2, '#f09a2a'); R(x + 4, ys - 9, 14, 2, '#c8c6be');
+        x = X(0.61);                                                                                        // yoghurts
+        [[0, 0, '#e06aa0'], [0, 22, '#6a8ae0'], [22, 0, '#8ac848']].forEach(function (g) { const yx = x + g[0], yy = ys - g[1]; for (let q = 0; q < 19; q++) R(yx + 1 + (q > 12 ? (q - 12) * 0.3 : 0), yy - 19 + q, 18 - (q > 12 ? (q - 12) * 0.6 : 0), 1, '#f6f4f8'); R(yx, yy - 22, 20, 3, g[2]); R(yx + 3, yy - 14, 14, 8, g[2]); pxEll(k, yx + 10, yy - 10, 3, 3, '#f6f4f8'); R(yx + 2, yy - 18, 2, 14, '#ffffff'); });
+        x = X(0.71);                                                                                        // butter
+        R(x, ys - 4, 48, 4, '#e8eef2'); R(x, ys - 4, 48, 1, '#ffffff'); R(x + 9, ys - 13, 30, 9, '#f4d860'); R(x + 9, ys - 13, 30, 2, '#fcec98'); R(x + 4, ys - 19, 40, 15, 'rgba(225,240,250,0.55)'); R(x + 4, ys - 19, 40, 1, '#ffffff'); R(x + 4, ys - 19, 1, 15, '#ffffff'); R(x + 20, ys - 23, 8, 4, '#d8e4ec');
+        x = X(0.81);                                                                                        // jam
+        [['#b8243a', '#e06a6a'], ['#5a2a7a', '#9a6ac0']].forEach(function (g, n) { const jx = x + n * 26; R(jx, ys - 28, 22, 28, g[0]); R(jx + 2, ys - 25, 3, 22, g[1]); R(jx + 5, ys - 19, 12, 10, '#f4f0e0'); pxEll(k, jx + 11, ys - 14, 3, 3, g[0]); R(jx - 1, ys - 34, 24, 7, '#f4f0e0'); for (let q = 0; q < 24; q += 4) { R(jx - 1 + q, ys - 34, 2, 3, '#d83a3a'); R(jx + 1 + q, ys - 31, 2, 4, '#d83a3a'); } });
+        x = X(0.93);                                                                                        // cans
+        ['#d83a2e', '#3a9a5a', '#3a6ad0', '#d83a2e'].forEach(function (cc, n) { const jx = x + n * 17; R(jx, ys - 27, 15, 27, cc); R(jx + 2, ys - 25, 2, 22, 'rgba(255,255,255,0.45)'); R(jx, ys - 29, 15, 3, '#c8d0d8'); R(jx, ys - 2, 15, 2, '#a8b0b8'); R(jx + 4, ys - 18, 8, 6, '#f4f0e0'); });
+        x = X(1.07); R(x, ys - 9, 84, 9, '#c8a070'); R(x, ys - 9, 84, 1, '#e0bc8c'); R(x + 4, ys - 19, 84, 9, '#c8a070'); R(x + 4, ys - 19, 84, 1, '#e0bc8c'); pxEll(k, x + 46, ys - 14, 8, 3, '#d83a2e');   // pizza boxes
+        R(0, ys, hw, 4, 'rgba(190,232,240,0.92)'); R(0, ys, hw, 1, '#ffffff'); R(0, ys + 4, hw, 2, '#86a8b6');                    // the shelf itself, its glass edge toward us
+      } else {
+        const B = VH;
+        let x = X(0.0);                                                                                     // a carton of milk
+        R(x, B - 178, 74, 178, '#f8f8f4'); R(x + 58, B - 178, 16, 178, '#d6dce2'); for (let q = 0; q < 26; q++) { R(x + q * 0.5, B - 179 - q, 58 - q * 0.5, 1, '#eeeeea'); R(x + 58 - q * 0.0, B - 179 - q, 16 - q * 0.5, 1, '#c6ccd4'); }
+        R(x + 12, B - 214, 50, 10, '#f8f8f4'); R(x + 12, B - 205, 50, 1, '#c6ccd4'); R(x, B - 178, 74, 1, '#c6ccd4');
+        word('MILK', x + 6, B - 172, 2, '#3a7ad0'); R(x, B - 152, 58, 12, '#3a7ad0'); R(x + 58, B - 152, 16, 12, '#2e62a8'); [[14, 96, 9, 7], [38, 104, 12, 8], [24, 78, 7, 5], [46, 84, 6, 6], [12, 62, 8, 6], [40, 60, 10, 6]].forEach(function (g) { pxEll(k, x + g[0], B - g[1], g[2], g[3], '#2a2a34'); });
+        x = X(0.17);                                                                                        // leftovers, stacked, and last night's takeaway on top
+        [['#e8862e', '#d83a3a', 0], ['#6aa84a', '#3a7ad0', 8], ['#8a5a34', '#3a9a5a', -4]].forEach(function (g, n) { const yy = B - 4 - n * 54, xx = x + g[2]; R(xx, yy - 46, 104, 46, 'rgba(226,238,244,0.9)'); R(xx + 4, yy - 30, 96, 28, g[0]); for (let q = 6; q < 98; q += 9) pxEll(k, xx + q + (n * 3) % 5, yy - 30, 5, 3, g[0]); R(xx + 4, yy - 44, 3, 40, 'rgba(255,255,255,0.7)'); R(xx, yy - 46, 104, 1, '#ffffff'); R(xx - 3, yy - 54, 110, 9, g[1]); R(xx - 3, yy - 54, 110, 2, 'rgba(255,255,255,0.4)'); R(xx - 3, yy - 47, 110, 2, 'rgba(0,0,0,0.2)'); });
+        { const tx = x + 26, ty = B - 170; for (let q = 0; q < 40; q++) R(tx + 6 - q * 0.15, ty - 40 + q, 44 + q * 0.3, 1, '#f8f6ee'); R(tx + 40, ty - 40, 10, 40, 'rgba(0,0,0,0.10)'); for (let q = 0; q < 3; q++) { R(tx + 14 + q * 3, ty - 30 + q * 7, 24 - q * 6, 3, '#d83a2e'); R(tx + 12 + q * 3, ty - 28 + q * 7, 3, 3, '#d83a2e'); R(tx + 37 - q * 3, ty - 28 + q * 7, 3, 3, '#d83a2e'); } R(tx + 24, ty - 12, 5, 6, '#d83a2e'); R(tx + 4, ty - 44, 48, 5, '#e8e6de'); pxLine(k, tx + 8, ty - 44, tx + 28, ty - 62, 1, '#8a909c'); pxLine(k, tx + 28, ty - 62, tx + 48, ty - 44, 1, '#8a909c'); }
+        x = X(0.4);                                                                                         // a pineapple
+        pxEll(k, x + 32, B - 70, 34, 70, '#d89a2a'); pxEll(k, x + 26, B - 80, 24, 56, '#e8b23a'); for (let q = -70; q < 80; q += 14) for (let i = 0; i <= 60; i++) { const yy = q - 30 + i, dx = i - 30; if (dx * dx / (33 * 33) + yy * yy / (69 * 69) < 1) { R(x + 2 + i, B - 70 + yy, 1, 1, '#9a6a1a'); R(x + 62 - i, B - 70 + yy, 1, 1, '#9a6a1a'); } }   // the criss-cross, kept inside the fruit
+        R(x - 6, B, 80, 4, 'rgba(0,0,0,0)'); [[-22, 46, '#3a8a3a'], [22, 46, '#3a8a3a'], [-12, 62, '#4ea04a'], [12, 62, '#4ea04a'], [-30, 26, '#2e7230'], [30, 26, '#2e7230'], [0, 74, '#5ab456'], [-6, 50, '#5ab456'], [7, 54, '#4ea04a']].forEach(function (g) { for (let q = 0; q < 40; q++) { const t = q / 40; R(x + 32 + g[0] * t - 5 * (1 - t), B - 138 - g[1] * t - (g[0] ? 0 : 0), 10 * (1 - t) + 1, 2, g[2]); } });
+        x = X(0.55);                                                                                        // a big bottle of cola
+        R(x, B - 160, 50, 160, '#3a1e14'); pxEll(k, x + 25, B - 160, 25, 26, '#3a1e14'); R(x + 16, B - 208, 18, 30, '#4a2a1c'); R(x + 14, B - 218, 22, 11, '#d83a2e'); R(x + 14, B - 218, 22, 2, '#f06a5a'); R(x + 14, B - 205, 22, 2, '#c8d0d8');
+        R(x + 5, B - 176, 5, 170, 'rgba(255,255,255,0.22)'); R(x + 13, B - 150, 2, 140, 'rgba(255,255,255,0.12)'); R(x, B - 132, 50, 44, '#d83a2e'); R(x, B - 132, 50, 2, '#f4f0e0'); R(x, B - 90, 50, 2, '#f4f0e0'); pxEll(k, x + 25, B - 110, 16, 12, '#f4f0e0'); pxEll(k, x + 25, B - 110, 11, 7, '#d83a2e');
+        x = X(0.69);                                                                                        // beer, by the six
+        for (let n = 0; n < 3; n++) { const bx = x + 6 + n * 38; R(bx, B - 150, 32, 150, '#6a3e18'); pxEll(k, bx + 16, B - 150, 16, 22, '#6a3e18'); R(bx + 10, B - 212, 12, 46, '#6a3e18'); R(bx + 9, B - 218, 14, 7, '#e8c060'); R(bx + 9, B - 218, 14, 2, '#fff0b0'); R(bx + 4, B - 168, 4, 150, '#a06a2e'); R(bx + 11, B - 206, 2, 36, '#a06a2e'); R(bx + 10, B - 200, 12, 16, '#f4f0e0'); R(bx + 10, B - 196, 12, 3, '#d8a020'); }
+        R(x, B - 118, 126, 118, '#c88a3a'); R(x, B - 118, 126, 3, '#e0a858'); R(x + 122, B - 118, 4, 118, '#a06a2a'); R(x + 40, B - 118, 1, 118, '#a8722e'); R(x + 80, B - 118, 1, 118, '#a8722e');
+        pxEll(k, x + 63, B - 76, 40, 26, '#f4f0e0'); pxEll(k, x + 63, B - 76, 36, 22, '#2e6a3a'); word('BEER', x + 41, B - 83, 2, '#f4e8b0');
+        x = X(0.95);                                                                                        // a jug of juice
+        R(x, B - 150, 64, 150, 'rgba(226,238,244,0.85)'); R(x + 3, B - 118, 58, 118, '#f09a2a'); R(x + 3, B - 118, 58, 3, '#f8c060'); R(x + 6, B - 146, 5, 140, 'rgba(255,255,255,0.6)'); R(x - 2, B - 160, 68, 11, '#3a7ad0'); R(x - 2, B - 160, 68, 2, '#6aa0e8'); R(x + 62, B - 124, 16, 6, 'rgba(226,238,244,0.9)'); R(x + 74, B - 124, 6, 70, 'rgba(226,238,244,0.9)'); R(x + 62, B - 58, 16, 6, 'rgba(226,238,244,0.9)');
+        x = X(1.12); R(x, B - 190, 60, 190, '#f8f8f4'); R(x, B - 170, 60, 22, '#d83a2e');                   // and whatever is past the end of the shelf
       }
     },
     city: function (k, hw, li, r, L) {                                    // a skyline: towers with setbacks, masts, water tanks and lit windows
@@ -361,6 +492,49 @@
     if (h < 0.2) return ly > 3 && ly < 13 && lx > 3 && lx < 25 ? (ly & 1 ? 3 : 1) : 1;
     return (h * 5 | 0) % 3;
   }
+  // swiss cheese: blocks and wedges stacked any old how into a mound, on a china plate, on a wooden table
+  function cheesePile(r, surf, n6) {
+    const TY = H - FLOOR - 2, PY = TY - 7;                                // table top; the flat of the plate
+    for (let x = 0; x < W; x++) {
+      const e = Math.abs(x - W / 2) / (W / 2), top = PY - Math.round(Math.pow(e, 6) * 12);   // the rim lifts toward both ends
+      for (let y = top; y < H; y++) G[y * W + x] = ROCK | (y >= TY ? (y === TY ? 4 : (y * 5 + (x >> 2) + ((x >> 5) & 1) * 2) % 7 === 0 ? 3 : 2) : y - top < 2 ? 5 : y === TY - 1 ? 1 : 0) << 3;
+      surf[x] = top;
+    }
+    // one block: w by h, turned by a, dropped at cx until it touches. wd: 0 a slab, 1 or -1 a wedge thinning to that side. ceil(x): how high the pile may reach there
+    const put = function (cx, w, h, a, sh, wd, ceil) {
+      const ca = Math.cos(a), sa = Math.sin(a), hw = w / 2, hh = h / 2, ex = Math.abs(ca) * hw + Math.abs(sa) * hh, ey = Math.abs(sa) * hw + Math.abs(ca) * hh;
+      const x0 = Math.max(0, Math.ceil(cx - ex)), x1 = Math.min(W - 1, Math.floor(cx + ex));
+      let cy = H;
+      for (let x = x0; x <= x1; x++) {                                    // lowest point of the block over each column, to find where it comes to rest
+        const dx = x - cx; let lo = -ey - 1;
+        for (let dy = Math.ceil(ey); dy >= -ey; dy--) { if (Math.abs(dx * ca + dy * sa) <= hw && Math.abs(dy * ca - dx * sa) <= hh) { lo = dy; break; } }
+        if (lo > -ey - 1) cy = Math.min(cy, surf[x] - lo);
+      }
+      cy = Math.round(cy + 3);                                            // bedded in a little, so it is not balanced on a point
+      if (cy - ey < ceil) return false;
+      for (let x = x0; x <= x1; x++) for (let dy = Math.ceil(ey), under = false; dy >= -ey; dy--) {
+        const dx = x - cx, u = dx * ca + dy * sa, v = dy * ca - dx * sa, y = cy + dy;
+        if (!under && Math.abs(u) <= hw && Math.abs(v) <= hh) { under = true; for (let yy = y + 1; yy < H && G[yy * W + x] === 0; yy++) G[yy * W + x] = DIRT | 5 << 3; }   // what it leans on, in its shadow
+        if (Math.abs(u) > hw || Math.abs(v) > hh || y < 0 || y >= H) continue;
+        const cut = wd ? -hh + (wd * u + hw) / w * h * 0.82 : -hh, dt = v - cut;   // a wedge's top slopes down to its thin end
+        if (dt < 0 || (G[y * W + x] & 7) === ROCK) continue;
+        const edge = Math.min(hw - Math.abs(u), hh - v);
+        G[y * W + x] = DIRT | (dt < 1.6 ? GRASS : edge < 1.2 ? 5 : sh + (n6(x * 0.7 + y * 0.9) > 0.66 ? 1 : 0) + (dt < 4 ? 0 : hh - v < 3 ? 1 : 0)) << 3;
+        if (y < surf[x]) surf[x] = y;
+      }
+      return true;
+    };
+    let x = Math.round(12 + r() * 12);
+    while (x < W - 34) {                                                  // the bottom course, end to end and nearly level
+      const w = Math.round(Math.min(34 + r() * 44, W - 14 - x)), e = Math.abs(x + w / 2 - W / 2) / (W / 2), wd = r() < 0.25 ? (x < W / 2 ? -1 : 1) : 0;
+      put(x + w / 2, w, (34 + r() * 30) * (1 - e * e * 0.5), 0, (r() * 3) | 0, e > 0.6 ? wd : 0, 0);
+      x += w + 1 + (r() < 0.3 ? 1 : 0);                                   // side by side: any overlap and each would climb onto the last
+    }
+    for (let k = 0, n = (W / 7) | 0; k < n; k++) {                       // then whatever was thrown on top, thickest in the middle
+      const cx = W / 2 + (r() + r() - 1) * (W / 2 - 40), e = Math.abs(cx - W / 2) / (W / 2), wd = r() < 0.3 ? (r() < 0.5 ? 1 : -1) : 0;
+      put(cx, 22 + r() * 46, 14 + r() * 30, (r() - 0.5) * (wd ? 0.3 : 0.6), (r() * 3) | 0, wd, 100 + e * 150 + (r() - 0.5) * 30);                       // a rough cone: nothing sheer for long
+    }
+  }
   function generate(seed) {
     const r = rngOf(seed), B = ENV.b;
     SOFT = B.soft || 0; FIRM = !!B.firm; JELLO = !!B.jello;
@@ -403,7 +577,8 @@
       if (k < s) s = k;
       surf[x] = s; rock[x] = k;
     }
-    for (let x = 0; x < W; x++) for (let y = surf[x]; y < H; y++) {
+    if (B.pile) cheesePile(r, surf, n6);
+    else for (let x = 0; x < W; x++) for (let y = surf[x]; y < H; y++) {
       const d = y - surf[x]; let c;
       if (B.station) c = ROCK | panelShade(x, y, d) << 3;
       else if (B.city && y < rock[x] && y < H - FLOOR) {
@@ -425,7 +600,7 @@
     if (B.holes) for (let k = 0, n = W / 7 | 0; k < n; k++) {               // the holes
       const hx = 6 + (r() * (W - 12) | 0), hy = surf[hx] + 2 + (r() * (H - FLOOR - surf[hx]) | 0), hr = 3 + r() * r() * 11, sq = 0.8 + r() * 0.4;
       for (let y = -hr | 0; y <= hr; y++) for (let x = -hr - 2 | 0; x <= hr + 2; x++) {
-        const px = hx + x, py = hy + y; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue;
+        const px = hx + x, py = hy + y; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR || (G[py * W + px] & 7) === ROCK) continue;
         const q = x * x * sq + y * y / sq, i = py * W + px;
         if (q < hr * hr) G[i] = 0; else if (q < (hr + 1.6) * (hr + 1.6) && (G[i] & 7) === DIRT && y > 0) G[i] = DIRT | 3 << 3;   // a shaded lower lip
       }
@@ -539,7 +714,7 @@
   let state = 'menu';              // menu | aim | flight | settle | over
   let tanks = [], cur = 0, wind = 0, shots = [], grains = [], sparks = [], booms = [], floats = [];
   let again = false, ambSet = null;
-  function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : ENV.key === 'grass' ? (ENV.time === 'night' || ENV.time === 'dusk' ? 'grass-night' : 'grass-day') : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
+  function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : ENV.key === 'grass' ? (ENV.time === 'night' || ENV.time === 'dusk' ? 'grass-night' : 'grass-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
   const DEF = { walls: 'out', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off' };
   let opts = {}; for (const k in DEF) opts[k] = DEF[k];
@@ -1573,7 +1748,8 @@
     cx.drawImage(sky, 0, 0);
     if (skyFlash > 0) { cx.fillStyle = 'rgba(220,230,255,' + (skyFlash * 0.55).toFixed(3) + ')'; cx.fillRect(0, 0, VW, VH); }
     for (let i = 0; i < clouds.length; i++) cx.drawImage(clouds[i].c, Math.round(clouds[i].x), clouds[i].y - Math.round((camY - (H - VH)) * 0.15));
-    for (let i = 0; i < hills.length; i++) { const h = hills[i]; if (i === 1 && ENV.sky === 'yard') drawAnt(); cx.drawImage(h.c, -Math.round(clamp(camX * h.par + 40, 0, 260)), -Math.round((camY - (H - VH)) * h.par)); }
+    for (let i = 0; i < hills.length; i++) { const h = hills[i]; if (i === 1 && ENV.sky === 'yard') drawAnt(); const ox = -Math.round(clamp(camX * h.par + 40, 0, 260)), oy = -Math.round((camY - (H - VH)) * h.par); cx.drawImage(h.c, ox, oy); if (ENV.sky === 'cheese') drawRoom(i, ox, oy); }
+    if (ENV.sky === 'cheese') drawMouse();
     for (let i = 0; i < ufos.length; i++) {                               // in the sky, behind the ground
       const u = ufos[i], x = Math.round(u.x), y = Math.round(u.y), w = u.big ? 9 : 6, bl = (tickN >> 3);
       cx.fillStyle = '#141226'; cx.fillRect(x - w - 1, y - 1, w * 2 + 3, 4); cx.fillRect(x - 3, y - 5, 7, 5);
@@ -1687,7 +1863,7 @@
       if (!t.cpu) {
         const m = muzzle(t), v = speedOf(t.p); let px = m.x, py = m.y, vx = m.c * v, vy = -m.s * v;
         const beam = WEAPONS[t.w].beam || WEAPONS[t.w].cone; if (WEAPONS[t.w].gun) { const v2 = speedOf(100); vx = m.c * v2; vy = -m.s * v2; }
-        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0) { cx.fillStyle = k % 10 ? 'rgba(255,243,196,.55)' : '#fff3c4'; cx.fillRect(Math.round(px) - camXi, Math.round(py) - camYi, 1, 1); } }
+        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = '#141226'; cx.fillRect(dx - 1, dy - 1, 3, 3); cx.fillStyle = k % 10 ? '#e0d4a8' : '#fff3c4'; cx.fillRect(dx, dy, 1, 1); } }   // each dot ringed dark, so it shows on pale ground and sky alike
       }
     }
     drawWeather();
@@ -2183,15 +2359,18 @@
     else if (e.key === 'e' || e.key === 'E' || e.key === 'Tab') { e.preventDefault(); cycleWeapon(1); }
   });
   document.addEventListener('keyup', function (e) { const k = KEYS[e.key]; if (k) delete held[k]; });
-  // drag anywhere on the field: sideways swings the barrel, up and down sets the power
+  // press or drag on the field: the barrel points at the finger, and the further the finger is from the tank the harder the shot
+  const AIM_REACH = 150;                                                  // game pixels from the tank for full power
   let drag = null;
-  cv.addEventListener('pointerdown', function (e) { closePicker(); if (state !== 'aim' || paused || locked(tanks[cur])) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
-  cv.addEventListener('pointermove', function (e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    drag.ax += (e.clientX - drag.x) * 0.45; drag.ay += (e.clientY - drag.y) * 0.4; drag.x = e.clientX; drag.y = e.clientY;
-    const da = drag.ax | 0, dp = drag.ay | 0; drag.ax -= da; drag.ay -= dp;
-    if (da) nudge(da > 0 ? 'ar' : 'al', Math.abs(da)); if (dp) nudge(dp > 0 ? 'pd' : 'pu', Math.abs(dp));
-  });
+  function aimAt(e) {
+    const t = tanks[cur]; if (!t) return;
+    const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left) / r.width * VW + camXi, wy = (e.clientY - r.top) / r.height * VH + camYi, dx = wx - t.x, dy = (t.y - 5) - wy;
+    const a = dy <= 0 ? (dx < 0 ? 180 : 0) : Math.round(Math.atan2(dy, dx) * 180 / Math.PI), p = clamp(Math.round(Math.sqrt(dx * dx + dy * dy) / AIM_REACH * 100), 5, 100);
+    if (a !== t.a) nudge(a > t.a ? 'al' : 'ar', Math.abs(a - t.a));
+    if (p !== t.p) nudge(p > t.p ? 'pu' : 'pd', Math.abs(p - t.p));
+  }
+  cv.addEventListener('pointerdown', function (e) { const was = picking; closePicker(); if (was || state !== 'aim' || paused || locked(tanks[cur])) return; drag = { id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } aimAt(e); });
+  cv.addEventListener('pointermove', function (e) { if (drag && e.pointerId === drag.id && state === 'aim' && !paused) aimAt(e); });
   ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { drag = null; }); });
   // no zooming or scrolling the page out from under the game
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });

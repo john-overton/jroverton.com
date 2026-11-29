@@ -6,3 +6,7 @@ thunder-1.mp3      from "Closeup Thunder Strike 01" by loganzsound              
 thunder-2.mp3      from "Thunder Clap And Rumble #7" by Kinoton                 https://freesound.org/s/760214/
 thunder-far-1.mp3  from "26.08.03- Spectacular thunder clap" by Valerie-Vivegnis https://freesound.org/s/865693/
 thunder-far-2.mp3  from "thunder sharp crack approaching.wav" by cognito perceptu https://freesound.org/s/536902/
+tick-1, tick-2     from "Ominous Grandfather Clock Pendulum Ticking" by brktkrgll  https://freesound.org/s/856170/
+snore-1 to snore-4 from "snoring" by Daxter31                                     https://freesound.org/s/114609/
+squeak-1 to -3     from "Mouse squeak.m4a" by Alexepoch_YT                        https://freesound.org/s/435708/
+fridge.mp3         from "Vending Machine Hum.wav" by doom.blu                    https://freesound.org/s/636034/

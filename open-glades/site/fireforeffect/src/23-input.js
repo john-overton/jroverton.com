@@ -101,15 +101,18 @@
     else if (e.key === 'e' || e.key === 'E' || e.key === 'Tab') { e.preventDefault(); cycleWeapon(1); }
   });
   document.addEventListener('keyup', function (e) { const k = KEYS[e.key]; if (k) delete held[k]; });
-  // drag anywhere on the field: sideways swings the barrel, up and down sets the power
+  // press or drag on the field: the barrel points at the finger, and the further the finger is from the tank the harder the shot
+  const AIM_REACH = 150;                                                  // game pixels from the tank for full power
   let drag = null;
-  cv.addEventListener('pointerdown', function (e) { closePicker(); if (state !== 'aim' || paused || locked(tanks[cur])) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
-  cv.addEventListener('pointermove', function (e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    drag.ax += (e.clientX - drag.x) * 0.45; drag.ay += (e.clientY - drag.y) * 0.4; drag.x = e.clientX; drag.y = e.clientY;
-    const da = drag.ax | 0, dp = drag.ay | 0; drag.ax -= da; drag.ay -= dp;
-    if (da) nudge(da > 0 ? 'ar' : 'al', Math.abs(da)); if (dp) nudge(dp > 0 ? 'pd' : 'pu', Math.abs(dp));
-  });
+  function aimAt(e) {
+    const t = tanks[cur]; if (!t) return;
+    const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left) / r.width * VW + camXi, wy = (e.clientY - r.top) / r.height * VH + camYi, dx = wx - t.x, dy = (t.y - 5) - wy;
+    const a = dy <= 0 ? (dx < 0 ? 180 : 0) : Math.round(Math.atan2(dy, dx) * 180 / Math.PI), p = clamp(Math.round(Math.sqrt(dx * dx + dy * dy) / AIM_REACH * 100), 5, 100);
+    if (a !== t.a) nudge(a > t.a ? 'al' : 'ar', Math.abs(a - t.a));
+    if (p !== t.p) nudge(p > t.p ? 'pu' : 'pd', Math.abs(p - t.p));
+  }
+  cv.addEventListener('pointerdown', function (e) { const was = picking; closePicker(); if (was || state !== 'aim' || paused || locked(tanks[cur])) return; drag = { id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } aimAt(e); });
+  cv.addEventListener('pointermove', function (e) { if (drag && e.pointerId === drag.id && state === 'aim' && !paused) aimAt(e); });
   ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { drag = null; }); });
   // no zooming or scrolling the page out from under the game
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });

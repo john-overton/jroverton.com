@@ -2,7 +2,7 @@
   let state = 'menu';              // menu | aim | flight | settle | over
   let tanks = [], cur = 0, wind = 0, shots = [], grains = [], sparks = [], booms = [], floats = [];
   let again = false, ambSet = null;
-  function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : ENV.key === 'grass' ? (ENV.time === 'night' || ENV.time === 'dusk' ? 'grass-night' : 'grass-day') : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
+  function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : ENV.key === 'grass' ? (ENV.time === 'night' || ENV.time === 'dusk' ? 'grass-night' : 'grass-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
   const DEF = { walls: 'out', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off' };
   let opts = {}; for (const k in DEF) opts[k] = DEF[k];

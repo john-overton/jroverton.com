@@ -1,0 +1,332 @@
+{
+  "bounds_convention": "[left, top, right exclusive, bottom exclusive]",
+  "sprites": {
+    "granny": {
+      "frames": 4,
+      "size": [
+        240,
+        220
+      ],
+      "opaque_colours": 26,
+      "palette": [
+        "#302735",
+        "#344a49",
+        "#51343f",
+        "#53736b",
+        "#555363",
+        "#625575",
+        "#713e50",
+        "#797987",
+        "#83988a",
+        "#88729b",
+        "#915d5c",
+        "#954c62",
+        "#a5a5ad",
+        "#b49ac0",
+        "#b7697b",
+        "#b98170",
+        "#bc5261",
+        "#c49a48",
+        "#ccc9c3",
+        "#d4bfd5",
+        "#d58b96",
+        "#d9b490",
+        "#e993a0",
+        "#f2d9b0",
+        "#f3e9cf",
+        "#f8bdc0"
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "union_difference_bbox": [
+        49,
+        26,
+        135,
+        145
+      ],
+      "unchanged_outside_semantic_mask": true,
+      "per_frame": [
+        {
+          "frame": 0,
+          "pixels_differing_from_0": 0,
+          "bbox": null
+        },
+        {
+          "frame": 1,
+          "pixels_differing_from_0": 1258,
+          "bbox": [
+            61,
+            67,
+            135,
+            145
+          ]
+        },
+        {
+          "frame": 2,
+          "pixels_differing_from_0": 2719,
+          "bbox": [
+            49,
+            26,
+            135,
+            145
+          ]
+        },
+        {
+          "frame": 3,
+          "pixels_differing_from_0": 1258,
+          "bbox": [
+            61,
+            67,
+            135,
+            145
+          ]
+        }
+      ]
+    },
+    "clock": {
+      "frames": 8,
+      "size": [
+        100,
+        340
+      ],
+      "opaque_colours": 12,
+      "palette": [
+        "#302735",
+        "#344a49",
+        "#483027",
+        "#53736b",
+        "#6b4430",
+        "#94613d",
+        "#ba8450",
+        "#c49a48",
+        "#dca36a",
+        "#f0cc70",
+        "#f2d9b0",
+        "#f3e9cf"
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "union_difference_bbox": [
+        23,
+        177,
+        78,
+        270
+      ],
+      "unchanged_outside_semantic_mask": true,
+      "per_frame": [
+        {
+          "frame": 0,
+          "pixels_differing_from_0": 0,
+          "bbox": null
+        },
+        {
+          "frame": 1,
+          "pixels_differing_from_0": 679,
+          "bbox": [
+            23,
+            177,
+            52,
+            269
+          ]
+        },
+        {
+          "frame": 2,
+          "pixels_differing_from_0": 1041,
+          "bbox": [
+            23,
+            177,
+            61,
+            270
+          ]
+        },
+        {
+          "frame": 3,
+          "pixels_differing_from_0": 1098,
+          "bbox": [
+            23,
+            177,
+            73,
+            269
+          ]
+        },
+        {
+          "frame": 4,
+          "pixels_differing_from_0": 1051,
+          "bbox": [
+            23,
+            177,
+            78,
+            268
+          ]
+        },
+        {
+          "frame": 5,
+          "pixels_differing_from_0": 1098,
+          "bbox": [
+            23,
+            177,
+            73,
+            269
+          ]
+        },
+        {
+          "frame": 6,
+          "pixels_differing_from_0": 1041,
+          "bbox": [
+            23,
+            177,
+            61,
+            270
+          ]
+        },
+        {
+          "frame": 7,
+          "pixels_differing_from_0": 679,
+          "bbox": [
+            23,
+            177,
+            52,
+            269
+          ]
+        }
+      ]
+    },
+    "mouse": {
+      "frames": 6,
+      "size": [
+        110,
+        110
+      ],
+      "opaque_colours": 10,
+      "palette": [
+        "#302735",
+        "#555363",
+        "#797987",
+        "#915d5c",
+        "#a5a5ad",
+        "#bc5261",
+        "#ccc9c3",
+        "#e993a0",
+        "#f3e9cf",
+        "#f8bdc0"
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "union_difference_bbox": [
+        0,
+        7,
+        94,
+        75
+      ],
+      "unchanged_outside_semantic_mask": true,
+      "per_frame": [
+        {
+          "frame": 0,
+          "pixels_differing_from_0": 0,
+          "bbox": null
+        },
+        {
+          "frame": 1,
+          "pixels_differing_from_0": 317,
+          "bbox": [
+            1,
+            7,
+            86,
+            60
+          ]
+        },
+        {
+          "frame": 2,
+          "pixels_differing_from_0": 92,
+          "bbox": [
+            43,
+            43,
+            54,
+            56
+          ]
+        },
+        {
+          "frame": 3,
+          "pixels_differing_from_0": 541,
+          "bbox": [
+            0,
+            7,
+            74,
+            71
+          ]
+        },
+        {
+          "frame": 4,
+          "pixels_differing_from_0": 683,
+          "bbox": [
+            0,
+            7,
+            94,
+            75
+          ]
+        },
+        {
+          "frame": 5,
+          "pixels_differing_from_0": 197,
+          "bbox": [
+            42,
+            37,
+            94,
+            72
+          ]
+        }
+      ]
+    }
+  },
+  "preview": {
+    "size": [
+      3360,
+      2262
+    ],
+    "scale": 3,
+    "nearest_neighbour": true,
+    "background": "#7a9f8e",
+    "all_18_frames": true
+  },
+  "approved_clock_mouse_sha256_unchanged": {
+    "clock-0.png": "38c8fe19928b48cde811ba0bdec70d35b057c4fd117a572c9bfe91ee68a3debc",
+    "clock-1.png": "a84c0b51baa63342ecd3a151203a3ace3dd39dc7b7ececae6fae6ec6cbf99525",
+    "clock-2.png": "7726ed089e0d9037daaccc890b58a9fe007fca13576b235b013de27a917b7a62",
+    "clock-3.png": "ca8f9cf43b56832095fd7088e21aa4fa7b402f01319761ca7f24535c303ff8ad",
+    "clock-4.png": "8eaacecdf9ea998c2204eae1c8d32f09f6e5119a91caebc5058dc62519d83b80",
+    "clock-5.png": "ca8f9cf43b56832095fd7088e21aa4fa7b402f01319761ca7f24535c303ff8ad",
+    "clock-6.png": "7726ed089e0d9037daaccc890b58a9fe007fca13576b235b013de27a917b7a62",
+    "clock-7.png": "a84c0b51baa63342ecd3a151203a3ace3dd39dc7b7ececae6fae6ec6cbf99525",
+    "mouse-0.png": "ce3aa45bea47ea5ac31b4567298062026b25ca99d4dfd70199c4d9fb6debcd8a",
+    "mouse-1.png": "4be6ea523cf9777cb19a3df98f377bc78b27d905fe2926b3568c310e4ba221c4",
+    "mouse-2.png": "875b5b394f8180b626bb387f0b5eb2caba52a36e0b1e5c5af7c3fe2aab35e7b3",
+    "mouse-3.png": "abf80185c631ebdedeba771ceb08dadcc3fc377addba3c7c16260b429f99b04f",
+    "mouse-4.png": "88a1c3c5edb785c47b8d761380572d6505bce55d4b90deef82543999edfcff7b",
+    "mouse-5.png": "0c8e274ea184554d32e86587f5582f263b5622a9411e347215e913476f2de41a"
+  },
+  "granny_mouth": [
+    100,
+    69
+  ],
+  "granny_motion": {
+    "torso_y_offsets": [
+      0,
+      -2,
+      -4,
+      -2
+    ],
+    "head_y_offsets": [
+      0,
+      0,
+      -1,
+      0
+    ]
+  },
+  "result": "PASS"
+}

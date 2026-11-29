@@ -59,7 +59,8 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (keep && !keep.paused) keep.pause(); if (mus && mus.playing) mus.a.pause(); } else { if (ctx && ctx.state !== 'running') ctx.resume().catch(function () { /* next tap */ }); if (mus && mus.playing) { const p = mus.a.play(); if (p && p.catch) p.catch(function () { /* next tap */ }); } } });
 
   // recorded sounds: effect name -> files in sfx/ (one is picked at random each time)
-  const SAMPLES = { fire: ['fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5'], thunder: ['thunder-1', 'thunder-2'], far: ['thunder-far-1', 'thunder-far-2', 'thunder-2'], over: ['round-end'] };
+  const SAMPLES = { fire: ['fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5'], thunder: ['thunder-1', 'thunder-2'], far: ['thunder-far-1', 'thunder-far-2', 'thunder-2'], over: ['round-end'],
+    clock: ['tick-1', 'tick-2'], snore: ['snore-1', 'snore-2', 'snore-3', 'snore-4'], squeak: ['squeak-1', 'squeak-2', 'squeak-3'] };   // the cheese board's room
   const bufs = {}, lastPick = {}; let loading = false;
   function loadSamples() {
     if (loading || !ctx || !window.fetch) return;
@@ -89,7 +90,7 @@
   }
   // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
   // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
-  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]] };
+  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]] };
   const SYNTH_BED = { rain: 1, storm: 1, wind: 1 };                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
   const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
   // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
@@ -239,6 +240,10 @@
     ui: function () { tone('square', 440, 660, 0.06, 0.14); },
     start: function () { [262, 330, 392, 523].forEach(function (f, i) { tone('square', f, f, 0.1, 0.16, i * 0.08); }); },
     win: function () { [392, 523, 659, 784, 659, 784, 1047].forEach(function (f, i) { tone('square', f, f, i === 6 ? 0.5 : 0.12, 0.17, i * 0.12); tone('triangle', f / 2, f / 2, 0.14, 0.2, i * 0.12); }); },
+    // the room around the cheese: the clock (two ticks, taken in turn), granny, and the mouse
+    clock: function () { sample('clock', 0.4, 1, 0, 0, true); },
+    snore: function () { sample('snore', 1, 1, 0, 0); },
+    squeak: function () { sample('squeak', 0.45, 1, 0, 0); },
     over: function (won) { if (sample('over', 0.8, 1, 0, 0, true)) return; FX[won ? 'win' : 'lose'](); },      // the end-of-round sting
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.97, 0.28, 0.25, i * 0.2); }); },
     tick: function () { const n = ctx.currentTime; if (n - lastTick < 0.04) return; lastTick = n; tone('square', 1200, 1100, 0.012, 0.05); }
