@@ -1,7 +1,7 @@
 /*
  * Fire for Effect — sound effects. Most are synthesised with Web Audio; the ones listed in SAMPLES
  * are recordings in sfx/, with the synthesised version as the fallback until they have loaded.
- * window.FFEAudio = { unlock, sfx(name, arg), whistle(vy | null), burn(n), ambient(kind), music(name | null), set(on), get() }
+ * window.FFEAudio = { preload(onStep), unlock, sfx(name, arg), whistle(vy | null), burn(n), ambient(kind), music(name | null), set(on), get() }
  */
 (function () {
   'use strict';
@@ -119,7 +119,7 @@
     if (!want) return;
     let m = tracks[want];
     if (!m) {
-      const a = new Audio('sfx/' + MUSIC[want] + '.mp3'), g = ctx.createGain();
+      const a = new Audio(musicUrl[MUSIC[want]] || 'sfx/' + MUSIC[want] + '.mp3'), g = ctx.createGain();
       a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
       ctx.createMediaElementSource(a).connect(g); g.connect(master);
       m = tracks[want] = { name: want, a: a, g: g, playing: false, blocked: false, stop: 0 };
@@ -130,6 +130,36 @@
     mus = m; m.playing = true; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(0, t); m.g.gain.setTargetAtTime(MUSIC_VOL, t + 0.02, 0.4);
     const p = m.a.play();
     if (p && p.catch) p.catch(function () { m.playing = false; m.blocked = true; });      // needs a tap: unlock() tries again
+  }
+
+  // ---- preloading: fetch and decode every recording before the menu appears, so the first tap already has sound ----
+  // Decoding does not need the live context (which has to wait for a tap): an offline one decodes, and its buffers
+  // play on any context. Music is kept as a blob so its <audio> element starts without a download.
+  // Returns how many files it will load; onStep(done) is called as each one finishes. Anything that fails is
+  // simply left for the load-on-demand paths above.
+  const OffCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext, musicUrl = {};
+  let preloading = false;
+  function preload(onStep) {
+    const jobs = []; let done = 0, missed = false;
+    const step = function () { done++; if (done === jobs.length && missed) loading = false; if (onStep) onStep(done); };
+    if (preloading || !window.fetch) return 0;
+    preloading = true; loading = true;                              // boot() need not fetch the samples again
+    let dc = null; try { dc = OffCtx ? new OffCtx(2, 1, 44100) : null; } catch (e) { /* decode later instead */ }
+    const get = function (file, blob, keep, fail) {
+      jobs.push(function () {
+        fetch('sfx/' + file + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return blob ? r.blob() : r.arrayBuffer(); })
+          .then(function (d) {
+            if (blob) { keep(URL.createObjectURL(d)); step(); return; }
+            if (!dc) throw new Error('no decoder');
+            dc.decodeAudioData(d, function (b) { keep(b); step(); }, function () { fail(); step(); });
+          }).catch(function () { fail(); step(); });
+      });
+    };
+    Object.keys(SAMPLES).forEach(function (name) { bufs[name] = bufs[name] || []; SAMPLES[name].forEach(function (file, i) { get(file, false, function (b) { bufs[name][i] = b; }, function () { missed = true; }); }); });
+    Object.keys(LOOPS).forEach(function (kind) { LOOPS[kind].forEach(function (l) { const file = l[0]; if (loopBufs[file]) return; loopBufs[file] = 1; get(file, false, function (b) { loopBufs[file] = b; if (amKind === kind && loopsReady(kind)) window.FFEAudio.ambient(kind); }, function () { loopBufs[file] = 0; }); }); });
+    Object.keys(MUSIC).forEach(function (name) { get(MUSIC[name], true, function (u) { musicUrl[MUSIC[name]] = u; }, function () { /* streams from the network instead */ }); });
+    jobs.forEach(function (j) { j(); });
+    return jobs.length;
   }
 
   // a pitched voice: type, start/end frequency, length, level
@@ -214,7 +244,7 @@
   };
 
   window.FFEAudio = {
-    unlock: unlock, state: function () { return ctx ? ctx.state : 'none'; }, level: function () { return meter ? meter() : -1; },
+    preload: preload, unlock: unlock, state: function () { return ctx ? ctx.state : 'none'; }, level: function () { return meter ? meter() : -1; },
     sfx: function (name, arg) { if (!on || !ctx || ctx.state !== 'running' || !FX[name]) return; try { FX[name](arg); } catch (e) { /* never break the game for a sound */ } },
     // the falling-shell whistle: pass the shell's vertical speed each frame, or null to stop
     whistle: function (vy) {

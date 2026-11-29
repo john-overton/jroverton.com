@@ -48,7 +48,7 @@
   document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
   window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
   el('card-menu').addEventListener('scroll', function () { ddClose(); });
-  function hostStart() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats }); } startGame(); }
+  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats }); } startGame(); }
   el('btn-start').addEventListener('click', hostStart);
   el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
   el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });

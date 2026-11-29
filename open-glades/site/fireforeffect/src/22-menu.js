@@ -58,7 +58,7 @@
     const on = d.querySelector('[aria-selected="true"]') || d.querySelector('.dd-o');
     if (on) { on.focus({ preventScroll: true }); if (on.offsetTop + on.offsetHeight > d.clientHeight) d.scrollTop = on.offsetTop - d.clientHeight / 2; }
   }
-  function show(id) { ddClose(); ['menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
+  function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
   function toMenu() { says = []; NET.queue = []; NET.kits = {}; shopPl = null; shopQ = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; shots = []; hudDirty = true; drawSetup(); show('menu'); snapCam(); }
   function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
   function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }

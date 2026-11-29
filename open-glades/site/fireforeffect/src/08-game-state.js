@@ -42,6 +42,13 @@
     if (b.flavors) { const f = b.flavors[(rnd() * b.flavors.length) | 0]; b.dirt = f[0]; b.top = f[1]; b.mud = shadeHex(f[0], 0.6); }
     buildPal(b); buildBackdrop(); wxT = 4 + rnd() * 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = 20 + rnd() * 80; metT = 8 + rnd() * 12;
   }
+  // the scene behind the loading screen and the first menu: a random biome every visit, with its noisy weather held off
+  function menuScene() {
+    const keep = opts.biome; opts.biome = 'random'; rollEnv(); opts.biome = keep;
+    if (ENV.weather === 'storm') ENV.weather = 'rain'; else if (ENV.weather === 'meteor') ENV.weather = 'clear';
+    wxT = ufoT = metT = Infinity;                                   // no lightning, meteors or visitors until a match rolls its own
+    generate((Math.random() * 1e9) | 0);
+  }
   function envLabel() { return ENV.b.name + (ENV.sky === 'night' || ENV.sky === 'marsnight' ? ' \u00B7 NIGHT' : ENV.time === 'dawn' && ENV.sky === 'dawn' ? ' \u00B7 DAWN' : '') + (WEATHER[ENV.weather] && !ENV.b.like ? ' \u00B7 ' + WEATHER[ENV.weather] : '') + (ENV.g !== 1 ? ' \u00B7 ' + Math.round(ENV.g * 100) + '% G' : '') + (WALL !== 'out' ? ' \u00B7 ' + WALL.toUpperCase() + ' WALLS' : ''); }
   function newMatch() {
     rollEnv();

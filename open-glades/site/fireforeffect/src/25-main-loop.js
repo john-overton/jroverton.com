@@ -10,7 +10,18 @@
     draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'over' ? 0 : dt * sp);
   }
 
-  layout(); generate(20261128); drawSetup(); show('menu'); snapCam();
+  // start-up: the loading card shows over a freshly rolled scene while the sounds and fonts come in, then the menu takes over
+  let booting = true;
+  function booted() { if (!booting) return; booting = false; if (!el('card-load').hidden) show('menu'); }
+  function bootBar(done, total) { const pc = Math.round(100 * done / total); el('load-fill').style.width = pc + '%'; el('load-text').textContent = 'LOADING ' + pc + '%'; el('load-bar').setAttribute('aria-valuenow', pc); }
+  layout(); menuScene(); drawSetup(); show('load'); snapCam();
+  {
+    let done = 0, total = 1;                                        // one step for the fonts, then one per sound file
+    const step = function () { done++; bootBar(done, total); if (done >= total) booted(); };
+    if (AU && AU.preload) total += AU.preload(step);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(step, step); else step();
+    setTimeout(booted, 12000);                                      // a slow connection gets the menu anyway; the rest keeps loading behind it
+  }
   { const jm = /[?&]join=([0-9a-fA-F]{6})/.exec(location.search); if (jm) { el('join-code').value = jm[1].toUpperCase(); netOpen({ t: 'join', code: jm[1].toUpperCase() }); } }
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { /* offline play is optional */ });
