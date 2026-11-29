@@ -62,7 +62,7 @@
 
   // recorded sounds: effect name -> files in sfx/ (one is picked at random each time)
   const SAMPLES = { fire: ['fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5'], thunder: ['thunder-1', 'thunder-2'], far: ['thunder-far-1', 'thunder-far-2', 'thunder-2'], over: ['round-end'],
-    clock: ['tick-1', 'tick-2'], snore: ['snore-1', 'snore-2', 'snore-3', 'snore-4'], squeak: ['squeak-1', 'squeak-2', 'squeak-3'], eagle: ['eagle-1', 'eagle-2', 'eagle-3'] };   // the cheese board's room
+    clock: ['tick-1', 'tick-2'], snore: ['snore-1', 'snore-2', 'snore-3', 'snore-4'], squeak: ['squeak-1', 'squeak-2', 'squeak-3'], eagle: ['eagle-1', 'eagle-2', 'eagle-3'], gull: ['gull-1', 'gull-2', 'gull-3', 'gull-4', 'gull-5'] };   // the cheese board's room
   const bufs = {}, lastPick = {}; let loading = false;
   function loadSamples() {
     if (loading || !ctx || !window.fetch) return;
@@ -92,7 +92,7 @@
   }
   // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
   // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
-  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15], ['station-bridge', 0.75]] };   // a third entry is the loop's length, where it is not LOOP_LEN
+  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15], ['station-bridge', 0.75]], beach: [['beach', 0.8]] };   // a third entry is the loop's length, where it is not LOOP_LEN
   const SYNTH_BED = { rain: 1, storm: 1, wind: 1, drone: 1 }, THIN_HZ = 380, THIN_VOL = 0.3;                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
   const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
   // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
@@ -247,6 +247,7 @@
     snore: function () { sample('snore', 1, 1, 0, 0); },
     squeak: function () { sample('squeak', 0.45, 1, 0, 0); },
     eagle: function () { sample('eagle', 0.2 + Math.random() * 0.15, 1, 0, 2600); },                          // somewhere up the valley
+    gull: function () { sample('gull', 0.12 + Math.random() * 0.2, 1, 0, 0); },                                  // gulls wheeling somewhere down the beach
     over: function (won) { if (sample('over', 0.8, 1, 0, 0, true, true)) return; FX[won ? 'win' : 'lose'](); },      // the end-of-round sting
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.97, 0.28, 0.25, i * 0.2); }); },
     tick: function () { const n = ctx.currentTime; if (n - lastTick < 0.04) return; lastTick = n; tone('square', 1200, 1100, 0.012, 0.05); }

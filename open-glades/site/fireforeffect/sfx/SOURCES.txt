@@ -17,3 +17,5 @@ eagle-1.mp3        from "Eagle Cry.wav" by kaydinhamby                          
 eagle-2, eagle-3   from "Bald Eagle.wav" by CCCanary                              https://freesound.org/s/350753/
 station.mp3        from "ambient spacecraft hum" by AlaskaRobotics                https://freesound.org/s/221570/
 station-bridge.mp3 from "cinestory9shipbridge2.wav" by phantastonia              https://freesound.org/s/472533/
+beach.mp3          from "3. waves, close recording, beach, portugal.WAV" by VMan533 https://freesound.org/s/575894/
+gull-1 to gull-5   from "Seagulls_Circling.wav" by ahill86                        https://freesound.org/s/207131/
