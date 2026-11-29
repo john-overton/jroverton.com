@@ -95,7 +95,7 @@
     .card.guest #slots button, .card.guest #opts button { pointer-events: none; }
     .card, .card button { touch-action: pan-y; }
     #slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
-    .slotw { display: flex; gap: 3px; min-width: 0; } .slotw .slot { flex: 1; min-width: 0; font-size: 7px; padding: 9px 6px; gap: 5px; } .slotw .side { flex: none; width: 26px; justify-content: center; color: var(--gold); } .slotw .kind { flex: none; width: 46px; padding: 0; justify-content: center; color: var(--mute); font-size: 9px; } .slotw .kind img { width: 40px; margin: -4px 0; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; } .slotw.m0 { opacity: .5; } .slotw.m0 b { color: var(--mute); }
+    .slotw { display: flex; gap: 3px; min-width: 0; } .slotw .slot { flex: 1; min-width: 0; font-size: 7px; padding: 9px 6px; gap: 5px; flex-wrap: wrap; } .slotw .slot[data-slot] span { flex: 1 0 auto; }   /* the driver name drops to its own line when the card is too narrow for both */ .slotw .side { flex: none; width: 26px; justify-content: center; color: var(--gold); } .slotw .kind { flex: none; width: 46px; padding: 0; justify-content: center; color: var(--mute); font-size: 9px; } .slotw .kind img { width: 40px; margin: -4px 0; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; } .slotw.m0 { opacity: .5; } .slotw.m0 b { color: var(--mute); }
     .tbl { width: 100%; border-collapse: collapse; margin: 6px 0; font: 400 7px/1.4 'Press Start 2P', monospace; } .tbl th { color: var(--mute); font-weight: 400; } .tbl td, .tbl th { padding: 6px 5px; text-align: right; border-bottom: 1px solid rgba(247,238,221,.14); white-space: nowrap; }
     .tbl td:first-child, .tbl th:first-child { text-align: left; } .tbl td i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; } .tbl em { font-style: normal; color: var(--mute); }
     #shop-head { display: flex; align-items: center; gap: 12px; font: 400 8px 'Press Start 2P', monospace; } #shop-head h2 { margin: 0; flex: 1; text-align: left; font-size: 12px; } #shop-head h2 i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; } #shop-round { color: var(--mute); } #shop-cash { color: var(--gold); font-weight: 400; font-size: 12px; }
@@ -211,7 +211,7 @@
   <div id="dd" role="listbox" hidden></div>
 
   <div id="rotate">TURN YOUR PHONE<br />SIDEWAYS TO PLAY</div>
-  <script src="audio.js?v=52"></script>
-  <script src="game.js?v=52"></script>
+  <script src="audio.js?v=55"></script>
+  <script src="game.js?v=55"></script>
 </body>
 </html>

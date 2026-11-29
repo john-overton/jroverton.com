@@ -1,6 +1,6 @@
   // ---------- weather ----------
   const BOLT = { id: 'bolt', r: 7, dmg: 18 }, METEOR = { id: 'meteor', r: 11, dmg: 28 };
-  let wxT = 6, bolts = [], meteors = [], skyFlash = 0, ufos = [], ufoT = 5, metT = 10;
+  let wxT = 6, farT = 4, bolts = [], meteors = [], skyFlash = 0, ufos = [], ufoT = 5, metT = 10;
   function spawnMeteor() {                                                 // starts far above the top of the view and comes down steeply
     const tx = 20 + rnd() * (W - 40), vy = 260 + rnd() * 90, y0 = Math.min(camY, 0) - 620, t = (groundAt(tx) - y0) / vy; let vx = (rnd() < 0.5 ? 1 : -1) * (20 + rnd() * 40), x0 = tx - vx * t;
     if (x0 < 5 || x0 > W - 5) { vx = -vx; x0 = tx - vx * t; } if (x0 < 5 || x0 > W - 5) { vx *= 0.2; x0 = tx - vx * t; }
@@ -35,6 +35,7 @@
       }
     }
     if (wx !== 'storm' && wx !== 'meteor') return;
+    if (wx === 'storm') { farT -= DT; if (farT <= 0) { farT = 5 + Math.random() * 7; skyFlash = Math.max(skyFlash, 0.35); snd('thunder', 1); } }   // sheet lightning far off: looks and sound only, so it stays off the shared dice
     wxT -= DT; if (wxT > 0) return;
     if (wx === 'storm') { wxT = 9 + rnd() * 13; if (rnd() < 0.35) { skyFlash = 0.7; snd('thunder', 1); } else if (!NET.on || netAuth(cur)) lightning(20 + ((rnd() * (W - 40)) | 0)); }
     else { wxT = 7 + rnd() * 10; if (!NET.on || netAuth(cur)) spawnMeteor(); }

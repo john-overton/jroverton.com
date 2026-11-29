@@ -59,7 +59,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (keep && !keep.paused) keep.pause(); if (mus && mus.playing) mus.a.pause(); } else { if (ctx && ctx.state !== 'running') ctx.resume().catch(function () { /* next tap */ }); if (mus && mus.playing) { const p = mus.a.play(); if (p && p.catch) p.catch(function () { /* next tap */ }); } } });
 
   // recorded sounds: effect name -> files in sfx/ (one is picked at random each time)
-  const SAMPLES = { fire: ['fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5'], thunder: ['thunder'], over: ['round-end'] };
+  const SAMPLES = { fire: ['fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5'], thunder: ['thunder-1', 'thunder-2'], far: ['thunder-far-1', 'thunder-far-2', 'thunder-2'], over: ['round-end'] };
   const bufs = {}, lastPick = {}; let loading = false;
   function loadSamples() {
     if (loading || !ctx || !window.fetch) return;
@@ -89,7 +89,8 @@
   }
   // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
   // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
-  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8], ['storm-thunder', 0.9]] };
+  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]] };
+  const SYNTH_BED = { rain: 1, storm: 1, wind: 1 };                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
   const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
   // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
   function loopsReady(kind) {
@@ -229,7 +230,7 @@
       [131, 262, 131, 262].forEach(function (f, i) { tone('sawtooth', f, f, 0.12, 0.16, i * 0.17); }); noise('highpass', 6000, 9000, 0.05, 0.12, 0.17); noise('highpass', 6000, 9000, 0.05, 0.12, 0.51);
     },
     pew: function (n) { const f = [784, 988, 1175, 1319, 1568][(n || 0) % 5]; tone('square', f * 2, f, 0.09, 0.14); noise('highpass', 4000, 2000, 0.04, 0.12); },
-    thunder: function (far) { if (sample('thunder', far ? 0.4 : 1, far ? 0.85 : 1, far ? 0.3 : 0, far ? 700 : 0)) return; const v = far ? 0.45 : 1; if (!far) { noise('highpass', 1500, 5000, 0.12, 0.8); noise('bandpass', 2500, 400, 0.3, 0.6, 0.02, 0.6); } noise('lowpass', 260, 40, 3.2, 0.9 * v, far ? 0.3 : 0.05, 0.7, 0.05); tone('sine', 58, 24, 2.6, 0.8 * v, far ? 0.3 : 0.05); for (let i = 0; i < 7; i++) noise('lowpass', 180 + Math.random() * 200, 60, 0.3, 0.4 * v, 0.4 + i * 0.3 + Math.random() * 0.2); },
+    thunder: function (far) { if (far ? sample('far', 0.4, 0.9, 0.3, 900) : sample('thunder', 1, 1, 0, 0)) return; const v = far ? 0.45 : 1; if (!far) { noise('highpass', 1500, 5000, 0.12, 0.8); noise('bandpass', 2500, 400, 0.3, 0.6, 0.02, 0.6); } noise('lowpass', 260, 40, 3.2, 0.9 * v, far ? 0.3 : 0.05, 0.7, 0.05); tone('sine', 58, 24, 2.6, 0.8 * v, far ? 0.3 : 0.05); for (let i = 0; i < 7; i++) noise('lowpass', 180 + Math.random() * 200, 60, 0.3, 0.4 * v, 0.4 + i * 0.3 + Math.random() * 0.2); },
     bounce: function () { tone('sine', 300, 140, 0.16, 0.5); tone('triangle', 600, 240, 0.1, 0.2); },
     spring: function () { tone('sine', 180, 720, 0.22, 0.4); tone('square', 360, 1440, 0.2, 0.1); tone('sine', 900, 500, 0.3, 0.12, 0.05); },
     ufo: function () { for (let i = 0; i < 6; i++) tone('sine', 620 + (i & 1) * 240, 760 - (i & 1) * 200, 0.16, 0.05, i * 0.15); tone('triangle', 1240, 1500, 0.9, 0.025); },
@@ -264,7 +265,7 @@
       fr.g.gain.setTargetAtTime(Math.min(0.22, 0.04 + n / 900), t, 0.15);
       if (Math.random() < 0.1 * Math.min(1, n / 80)) FX.crackle();
     },
-    // the weather bed: 'rain', 'storm', 'wind' or null
+    // the ambient bed: 'rain', 'storm', 'wind', a biome bed from LOOPS ('grass-day', 'grass-night') or null
     ambient: function (kind) {
       amKind = kind || null;
       if (!ctx || ctx.state !== 'running') return;
@@ -279,6 +280,7 @@
         });
         am = { g: bus, srcs: srcs }; return;
       }
+      if (!SYNTH_BED[kind]) return;
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true;
       if (kind === 'wind') { f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.5; } else { f.type = 'highpass'; f.frequency.value = kind === 'storm' ? 1400 : 2200; }
       g.gain.value = 0; g.gain.setTargetAtTime(kind === 'storm' ? 0.13 : kind === 'rain' ? 0.09 : 0.07, t, 0.6);
