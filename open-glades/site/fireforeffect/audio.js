@@ -7,7 +7,7 @@
   'use strict';
   const AC = window.AudioContext || window.webkitAudioContext;
   const KEY = 'ffe-sfx';
-  let meter = null, ctx = null, out = null, master = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0;
+  let meter = null, ctx = null, out = null, master = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0, fxIn = null, fxLp = null, thin = false;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* private mode */ }
 
   function boot() {
@@ -15,6 +15,8 @@
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
     out = ctx.createGain(); out.gain.value = on ? 0.9 : 0; out.connect(comp); comp.connect(ctx.destination); master = comp;
+    // every sound effect goes in at fxIn, so that where there is next to no air (see thin) the whole battle can be muffled at once; beds and music go straight to out
+    fxIn = ctx.createGain(); fxLp = ctx.createBiquadFilter(); fxLp.type = 'lowpass'; fxLp.frequency.value = thin ? THIN_HZ : 20000; fxIn.gain.value = thin ? THIN_VOL : 1; fxIn.connect(fxLp); fxLp.connect(out);
     const an = ctx.createAnalyser(); an.fftSize = 2048; comp.connect(an); const md = new Float32Array(2048);
     meter = function () { an.getFloatTimeDomainData(md); let m = 0; for (let i = 0; i < md.length; i++) m = Math.max(m, Math.abs(md[i])); return m; };
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -76,7 +78,7 @@
   }
   // play one recording of `name`, never the same one twice in a row; false if none has loaded yet.
   // The pitch wanders a little each time unless `steady` is set (for anything musical).
-  function sample(name, vol, rate, at, lowpass, steady) {
+  function sample(name, vol, rate, at, lowpass, steady, raw) {
     const have = []; (bufs[name] || []).forEach(function (b, i) { if (b) have.push(i); });
     if (!have.length) return false;
     let pick = have[(Math.random() * have.length) | 0];
@@ -85,13 +87,13 @@
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = bufs[name][pick]; s.playbackRate.value = (rate || 1) * (steady ? 1 : 0.95 + Math.random() * 0.1); g.gain.value = vol;
     if (lowpass) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; s.connect(f); f.connect(g); } else s.connect(g);
-    g.connect(out); s.start(ctx.currentTime + (at || 0));
+    g.connect(raw ? out : fxIn); s.start(ctx.currentTime + (at || 0));
     return true;
   }
   // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
   // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
-  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]] };
-  const SYNTH_BED = { rain: 1, storm: 1, wind: 1 };                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
+  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15], ['station-bridge', 0.75]] };   // a third entry is the loop's length, where it is not LOOP_LEN
+  const SYNTH_BED = { rain: 1, storm: 1, wind: 1, drone: 1 }, THIN_HZ = 380, THIN_VOL = 0.3;                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
   const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
   // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
   function loopsReady(kind) {
@@ -169,7 +171,7 @@
     const t = ctx.currentTime + (at || 0), o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.004)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(fxIn); o.start(t); o.stop(t + dur + 0.02);
   }
   // filtered noise: filter type, start/end cutoff, length, level
   function noise(ftype, f0, f1, dur, vol, at, q, attack) {
@@ -177,7 +179,7 @@
     s.buffer = noiseBuf; s.loop = true; f.type = ftype; f.Q.value = q || 0.7;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.004)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+    s.connect(f); f.connect(g); g.connect(fxIn); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
 
   const FX = {
@@ -245,7 +247,7 @@
     snore: function () { sample('snore', 1, 1, 0, 0); },
     squeak: function () { sample('squeak', 0.45, 1, 0, 0); },
     eagle: function () { sample('eagle', 0.2 + Math.random() * 0.15, 1, 0, 2600); },                          // somewhere up the valley
-    over: function (won) { if (sample('over', 0.8, 1, 0, 0, true)) return; FX[won ? 'win' : 'lose'](); },      // the end-of-round sting
+    over: function (won) { if (sample('over', 0.8, 1, 0, 0, true, true)) return; FX[won ? 'win' : 'lose'](); },      // the end-of-round sting
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.97, 0.28, 0.25, i * 0.2); }); },
     tick: function () { const n = ctx.currentTime; if (n - lastTick < 0.04) return; lastTick = n; tone('square', 1200, 1100, 0.012, 0.05); }
   };
@@ -258,7 +260,7 @@
       if (!ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
       if (vy === null || !on) { if (wh) { wh.g.gain.setTargetAtTime(0, t, 0.02); const w = wh; wh = null; setTimeout(function () { try { w.o.stop(); } catch (e) { /* already stopped */ } }, 200); } return; }
-      if (!wh) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; g.gain.value = 0; o.connect(g); g.connect(out); o.start(); wh = { o: o, g: g }; }
+      if (!wh) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; g.gain.value = 0; o.connect(g); g.connect(fxIn); o.start(); wh = { o: o, g: g }; }
       wh.o.frequency.setTargetAtTime(Math.max(300, 1500 - vy * 3.2), t, 0.05);
       wh.g.gain.setTargetAtTime(vy > 0 ? Math.min(0.07, vy / 2500) : 0, t, 0.08);
     },
@@ -267,7 +269,7 @@
       if (!ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
       if (!n || !on) { if (fr) { fr.g.gain.setTargetAtTime(0, t, 0.1); const f = fr; fr = null; setTimeout(function () { try { f.s.stop(); } catch (e) { /* already stopped */ } }, 600); } return; }
-      if (!fr) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(out); s.start(); fr = { s: s, g: g }; }
+      if (!fr) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(fxIn); s.start(); fr = { s: s, g: g }; }
       fr.g.gain.setTargetAtTime(Math.min(0.22, 0.04 + n / 900), t, 0.15);
       if (Math.random() < 0.1 * Math.min(1, n / 80)) FX.crackle();
     },
@@ -281,17 +283,20 @@
       if (LOOPS[kind] && loopsReady(kind)) {
         const bus = ctx.createGain(), srcs = []; bus.gain.value = 0; bus.gain.setTargetAtTime(1, t, 0.6); bus.connect(out);
         LOOPS[kind].forEach(function (l) {
-          const b = ctx.createBufferSource(), lg = ctx.createGain(); b.buffer = loopBufs[l[0]]; b.loop = true; b.loopStart = LOOP_PAD; b.loopEnd = LOOP_PAD + LOOP_LEN;
-          lg.gain.value = l[1]; b.connect(lg); lg.connect(bus); b.start(0, LOOP_PAD + Math.random() * LOOP_LEN); srcs.push(b);
+          const b = ctx.createBufferSource(), lg = ctx.createGain(); b.buffer = loopBufs[l[0]]; b.loop = true; b.loopStart = LOOP_PAD; b.loopEnd = LOOP_PAD + (l[2] || LOOP_LEN);
+          lg.gain.value = l[1]; b.connect(lg); lg.connect(bus); b.start(0, LOOP_PAD + Math.random() * (l[2] || LOOP_LEN)); srcs.push(b);
         });
         am = { g: bus, srcs: srcs }; return;
       }
       if (!SYNTH_BED[kind]) return;
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true;
-      if (kind === 'wind') { f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.5; } else { f.type = 'highpass'; f.frequency.value = kind === 'storm' ? 1400 : 2200; }
-      g.gain.value = 0; g.gain.setTargetAtTime(kind === 'storm' ? 0.13 : kind === 'rain' ? 0.09 : 0.07, t, 0.6);
+      if (kind === 'drone') { f.type = 'bandpass'; f.frequency.value = 140; f.Q.value = 0.8; }            // Mars: what little wind there is, heard through the hull
+      else if (kind === 'wind') { f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.5; } else { f.type = 'highpass'; f.frequency.value = kind === 'storm' ? 1400 : 2200; }
+      g.gain.value = 0; g.gain.setTargetAtTime(kind === 'storm' ? 0.13 : kind === 'rain' ? 0.09 : kind === 'drone' ? 0.3 : 0.07, t, 0.6);
       s.connect(f); f.connect(g); g.connect(out); s.start(); am = { g: g, srcs: [s] };
     },
+    // thin air (the Moon, Mars, the station's hull): the fight comes through faint and muffled. Beds and music are not touched
+    thin: function (v) { thin = !!v; if (!ctx) return; const t = ctx.currentTime; fxLp.frequency.setTargetAtTime(thin ? THIN_HZ : 20000, t, 0.15); fxIn.gain.setTargetAtTime(thin ? THIN_VOL : 1, t, 0.15); },
     // music: pass a name from MUSIC ('menu', 'shop'), or null to fade out. Safe to call every frame.
     music: music,
     set: function (v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* private mode */ } if (out) out.gain.value = on ? 0.9 : 0; if (!on) { this.whistle(null); this.burn(0); const k = amKind; this.ambient(null); amKind = k; playback(false); } else if (ctx) { playback(true); this.ambient(amKind); } music(musWant); },

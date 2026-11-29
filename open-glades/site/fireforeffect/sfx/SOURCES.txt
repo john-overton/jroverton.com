@@ -15,3 +15,5 @@ jungle-night.mp3   from "Frogs croaking & crickets at night in jungle swamp Afri
 mountain.mp3       from "Gusty Wind on Ridge" by craigsmith                       https://freesound.org/s/817188/
 eagle-1.mp3        from "Eagle Cry.wav" by kaydinhamby                            https://freesound.org/s/381200/
 eagle-2, eagle-3   from "Bald Eagle.wav" by CCCanary                              https://freesound.org/s/350753/
+station.mp3        from "ambient spacecraft hum" by AlaskaRobotics                https://freesound.org/s/221570/
+station-bridge.mp3 from "cinestory9shipbridge2.wav" by phantastonia              https://freesound.org/s/472533/
