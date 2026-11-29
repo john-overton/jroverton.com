@@ -48,6 +48,8 @@
 
     /* controls */
     #ctl { position: fixed; left: var(--sl); right: var(--sr); bottom: var(--sb); display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; transition: opacity .2s; }
+    #btn-fast { display: none; position: fixed; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%); padding: 10px 14px; min-height: 40px; font-size: 10px; white-space: nowrap; background: rgba(20,18,38,.86); border: 2px solid var(--gold); color: var(--gold); }
+    body.mode-play.watch:not(.paused) #btn-fast { display: block; } body.watch #ctl { display: none; }
     #ctl.off { opacity: .32; } #ctl.off * { pointer-events: none !important; }
     #ctl > div { display: flex; gap: 8px; align-items: flex-end; pointer-events: auto; }
     .dial { display: grid; grid-template-columns: 34px 46px 34px; grid-template-rows: auto 34px; background: rgba(20,18,38,.8); border: 2px solid rgba(247,238,221,.4); }
@@ -94,7 +96,7 @@
     #itm { height: 48px; padding: 0 8px; background: rgba(20,18,38,.8); border: 2px solid rgba(247,238,221,.4); font-size: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; } #itm:active { border-color: var(--gold); }
     @media (max-width: 760px) { #env { display: none; } }
     @media (max-height: 420px) { .card .tag { display: none; } }
-    #opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 4px; } #opts .slot { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 7px; } #opts .slot span { color: var(--mute); }
+    #opts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 4px; } #opts .slot { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 7px; } #opts .slot span { color: var(--mute); }
     #env { padding: 6px 8px; background: rgba(20,18,38,.78); border: 2px solid rgba(247,238,221,.35); color: var(--gold); white-space: nowrap; font-size: 7px; max-width: 20vw; overflow: hidden; text-overflow: ellipsis; }
     .slot { display: flex; align-items: center; gap: 8px; padding: 9px 8px; background: rgba(247,238,221,.06); border: 2px solid rgba(247,238,221,.4); font-size: 8px; letter-spacing: .06em; }
     .slot i { width: 10px; height: 10px; flex: none; } .slot span { flex: 1; text-align: left; } .slot b { font-weight: 400; color: var(--gold); }
@@ -115,6 +117,7 @@
   <div id="top"><div id="tanks"></div><div id="info"></div><div id="env"></div><div id="wind"></div><button id="btn-score">SCORE</button><button id="btn-menu" aria-label="Pause">II</button></div>
   <div id="banner"></div>
   <div id="says"></div>
+  <button id="btn-fast"></button>
   <div id="ctl">
     <div>
       <div class="dial"><span class="lab">ANGLE</span><button data-k="al" aria-label="Swing left">&#9668;</button><b id="v-ang">60</b><button data-k="ar" aria-label="Swing right">&#9658;</button></div>
@@ -165,11 +168,12 @@
   </div>
   <div class="card" id="card-pause" hidden>
     <h2>PAUSED</h2>
-    <button class="btn" id="btn-resume">RESUME</button><button class="btn alt" id="btn-quit">QUIT MATCH</button><br /><button class="btn alt" data-snd>SOUND ON</button>
+    <button class="btn" id="btn-resume">RESUME</button><button class="btn alt" id="btn-quit">QUIT MATCH</button><br /><button class="btn alt" data-snd>SOUND ON</button><button class="btn alt" id="btn-fast2"></button>
+    <p class="sub" id="fast-note">Watch speed applies once no human tank is left alive.</p>
   </div>
 
   <div id="rotate">TURN YOUR PHONE<br />SIDEWAYS TO PLAY</div>
-  <script src="audio.js?v=30"></script>
-  <script src="game.js?v=30"></script>
+  <script src="audio.js?v=33"></script>
+  <script src="game.js?v=33"></script>
 </body>
 </html>

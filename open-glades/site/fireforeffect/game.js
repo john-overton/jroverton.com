@@ -119,11 +119,15 @@
     cheese: { name: 'SWISS CHEESE', dirt: '#f0c23c', top: '#f9e08a', mud: '#c89a30', rock: '#eef0f6', water: '#3f8fdc', foam: '#bfe6ff', topD: 2, amp: 0.8, waterP: 0, mudN: 0, firm: true, holes: true, smooth: true, plate: true, sky: 'cheese', times: ['day'], weather: ['clear'] },
     jello: { name: 'JELLO BOWL', dirt: '#e0364a', top: '#ff8a96', mud: '#8a2230', rock: '#eef0f6', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.4, waterP: 0, mudN: 0, firm: true, jello: true, bowl: true, smooth: true, alpha: 218, sky: 'jello', times: ['day'], weather: ['clear'],
       flavors: [['#e0364a', '#ff8a96'], ['#5ccc3a', '#b6f58a'], ['#f08a2a', '#ffc47a'], ['#8a4ad0', '#c8a0f8'], ['#2a9ae0', '#8ad4ff']] },
+    // a back yard seen from tank height: ordinary dirt and turf, with lawn grass and an ant towering behind
+    yard: { name: 'BACK YARD', dirt: '#8a5a34', top: '#7ad04e', mud: '#5e4a3a', rock: '#8a8478', water: '#3f8fdc', foam: '#bfe6ff', topD: 3, amp: 0.8, waterP: 0.5, mudN: 3, sky: 'yard', times: ['day'], weather: ['clear'] },
+    // a station in low orbit: every panel is bedrock, laid in terraces and ramps
+    station: { name: 'STATION', dirt: '#7a7f8a', top: '#b4bac6', mud: '#5a5e68', rock: '#8a909c', water: '#3f8fdc', foam: '#bfe6ff', topD: 0, amp: 0.8, waterP: 0, mudN: 0, station: true, grav: 0.6, sky: 'orbit', weather: ['clear', 'clear', 'meteor'] },
     rainy: { name: 'RAINY', like: 'grass', weather: ['rain'] },
     thunder: { name: 'THUNDERSTORM', like: 'grass', weather: ['storm'] }
   };
   ['rainy', 'thunder'].forEach(function (k) { const b = BIOMES[k], g = BIOMES[b.like]; for (const f in g) if (!(f in b)) b[f] = g[f]; });
-  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello'];
+  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station'];
   const WEATHER = { clear: '', rain: 'RAIN', storm: 'THUNDERSTORM', snow: 'SNOWFALL', dust: 'DUST STORM', meteor: 'METEOR STORM' };
   const SKY = {
     dusk: { bands: ['#171c40', '#232552', '#3a2c66', '#5b3674', '#86417a', '#b55372', '#de7062', '#f39a5c', '#fbc670', '#fde3a0'], hills: [['#6a3f78', '#7d4a80'], ['#3d2a5c', '#4a3168']], cloud: ['#f7c9b0', '#c98a9a', '#ffe9d0'], stars: 1, orb: { c: '#fff3c4', c2: '#ffd27a', halo: '#ffd9a0', x: 0.7, y: 0.5, r: 0.085 } },
@@ -135,6 +139,8 @@
     marsnight: { bands: ['#07050c', '#0e0a14', '#170f1c', '#221524', '#2e1c2a', '#3a2430'], hills: [['#3a2028', '#462830'], ['#22121a', '#2c1820']], cloud: null, stars: 2.8, dots: [[0.3, 0.22, 2, '#d8c8b8'], [0.58, 0.13, 1, '#e8dcd0']] },   // no big moon: Phobos and Deimos are specks
     cheese: { bands: ['#5aa0e0', '#78b4ea', '#98c8f0', '#b8dcf6', '#d8ecf8', '#f4f0d8', '#fbe8b8'], hills: [['#d8604e', '#f08a78'], ['#a83a34', '#c8504a']], fade: 0.5, cloud: ['#ffffff', '#d8e4f0', '#ffffff'], stars: 0, orb: { c: '#fffbe0', c2: '#fff3a8', halo: '#fff7c8', x: 0.2, y: 0.18, r: 0.05 } },
     jello: { bands: ['#f8a8c8', '#f9b8d0', '#fac8d8', '#fbd8e0', '#fce8e8', '#fdf2ec', '#fef8f0'], hills: [['#a8e8c8', '#d0f8e4'], ['#f0b0d8', '#f8d0e8']], cloud: ['#ffffff', '#f4d8e4', '#ffffff'], stars: 0 },
+    yard: { bands: ['#3f86dc', '#5a9ae6', '#78b0ee', '#98c6f4', '#b8daf8', '#d4eaf6', '#e4f2e0', '#eaf4c8'], hills: [['#8cc878', '#a8dc90'], ['#3f8a3a', '#5aae4c']], scene: 'yard', cloud: ['#ffffff', '#c8d8ec', '#ffffff'], stars: 0, orb: { c: '#fffbe0', c2: '#fff3a8', halo: '#fff7c8', x: 0.16, y: 0.14, r: 0.06 } },
+    orbit: { bands: ['#000004', '#010108', '#03030c', '#05050f'], hills: [['#3c404a', '#5a606c'], ['#22252c', '#3c404a']], scene: 'orbit', limb: true, cloud: null, stars: 3.6 },
     space: { bands: ['#000004', '#010108', '#03030c', '#05050f'], hills: [['#5a5a66', '#6c6c78'], ['#3a3a44', '#4a4a54']], cloud: null, stars: 3.6, orb: { c: '#3f8fdc', c2: '#5cb850', halo: '#16284a', x: 0.72, y: 0.24, r: 0.08, earth: true } }
   };
   let ENV = { key: 'grass', b: BIOMES.grass, time: 'dusk', weather: 'clear', sky: 'dusk' };
@@ -147,6 +153,7 @@
       PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(s === 6 ? B.top : s === 7 ? shadeHex(B.dirt, B.firm ? 0.45 : 0.3) : shadeHex(B.dirt, 1 - s * (B.holes ? 0.05 : 0.085)), B.alpha);
       PAL[MUD | s << 3] = abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));
       PAL[ROCK | s << 3] = abgr(s === 7 ? shadeHex(B.rock, 0.42) : shadeHex(B.rock, 1 - (s % 5) * 0.09 + (s === 5 ? 0.12 : 0)));
+      if (B.station && s === 6) PAL[ROCK | s << 3] = abgr('#ffe27a');   // a lit port
       PAL[WATER | s << 3] = abgr(s & 1 ? shadeHex(B.water, 0.94) : B.water, 190);
       PAL[FIRE | s << 3] = abgr(['#7a2430', '#a83232', '#d8483e', '#e8603a', '#ff9a3c', '#ffb04a', '#ffe27a', '#fff3c4'][s]);
     }
@@ -180,9 +187,9 @@
     return (h(xi, yi) * (1 - sx) + h(xi + 1, yi) * sx) * (1 - sy) + (h(xi, yi + 1) * (1 - sx) + h(xi + 1, yi + 1) * sx) * sy;
   }
   function fbm(x, y) { return vnoise(x, y) * 0.55 + vnoise(x * 2.1 + 7, y * 2.1 + 3) * 0.3 + vnoise(x * 4.3 + 13, y * 4.3 + 9) * 0.15; }
-  function earthPixel(nx, ny, px, py) {
+  function earthPixel(nx, ny, px, py, zoom) {
     const z = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), lit = -nx * 0.55 - ny * 0.45 + z * 0.7;   // sun from the upper left
-    const lon = Math.atan2(nx, z) * 1.25 + 0.9, lat = Math.asin(clamp(ny, -1, 1)), dith = (px + py) & 1;
+    const lon = (Math.atan2(nx, z) * 1.25 + 0.9) * (zoom || 1), lat = Math.asin(clamp(ny, -1, 1)) * (zoom || 1), dith = (px + py) & 1;
     const land = fbm(lon * 1.9 + 2.3, lat * 1.9 + 5.1), cloud = fbm(lon * 2.6 + 11, lat * 4.4 + 2), ice = Math.abs(ny) > 0.84 - vnoise(lon * 3, 1) * 0.1;
     if (lit < -0.04 || (lit < 0.06 && dith)) return land > 0.56 && !ice && vnoise(px * 0.9, py * 0.9) > 0.82 ? '#ffd27a' : '#070d20';   // night side, with a few city lights
     let col;
@@ -193,6 +200,56 @@
     if (lit < 0.24 && !dith) col = shadeHex(col, 0.55);                   // dusk band toward the terminator
     return col;
   }
+  // hand-drawn backdrop layers for biomes where rolling hills would be wrong
+  function pxEll(k, x0, y0, rx, ry, col) { k.fillStyle = col; for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - y * y / (ry * ry)))); k.fillRect(Math.round(x0 - w), Math.round(y0 + y), w * 2 + 1, 1); } }
+  function pxLine(k, x0, y0, x1, y1, w, col) { k.fillStyle = col; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; for (let i = 0; i <= n; i++) { const t = n ? i / n : 0; k.fillRect(Math.round(x0 + (x1 - x0) * t - w / 2), Math.round(y0 + (y1 - y0) * t - w / 2), w, w); } }
+  function blade(k, x, base, h, w, lean, col, rim) {                     // one blade of lawn grass, tapering and bending at the tip
+    for (let i = 0; i < h; i++) { const t = i / h, bw = Math.max(1, Math.round(w * (1 - t * t))), bx = Math.round(x + lean * t * t * h * 0.5 - bw / 2); k.fillStyle = col; k.fillRect(bx, base - i, bw, 1); k.fillStyle = rim; k.fillRect(lean > 0 ? bx : bx + bw - 1, base - i, bw > 3 ? 2 : 1, 1); }
+  }
+  function ant(k, ax, gy, dk, md, lt) {                                   // a worker ant, facing left, about 190 px long: a monster next to a 14 px tank
+    const by = gy - 46;
+    [[-28, 0], [6, 1], [34, 2]].forEach(function (L) {                    // far-side legs first, darker
+      const hx = ax + L[0] * 0.5 + 8, kx = ax + L[0] * 1.5 - 8 + L[1] * 14, fx = kx + (L[1] - 1) * 20 - 6;
+      pxLine(k, hx, by + 6, kx, by - 26, 3, dk); pxLine(k, kx, by - 26, fx, gy, 3, dk);
+    });
+    pxEll(k, ax + 78, by - 10, 44, 27, md); pxEll(k, ax + 72, by - 20, 30, 12, lt); for (let i = 0; i < 3; i++) pxLine(k, ax + 58 + i * 18, by - 35 + i * 2, ax + 54 + i * 18, by + 14 - i * 2, 1, dk);   // abdomen, banded
+    pxEll(k, ax + 30, by + 2, 8, 6, md);                                  // waist
+    pxEll(k, ax, by, 26, 14, md); pxEll(k, ax - 4, by - 6, 16, 5, lt);    // thorax
+    pxEll(k, ax - 44, by - 6, 19, 16, md); pxEll(k, ax - 48, by - 13, 10, 5, lt);   // head
+    pxEll(k, ax - 52, by - 6, 4, 5, dk); k.fillStyle = '#f4e8d8'; k.fillRect(Math.round(ax - 54), Math.round(by - 9), 2, 2);   // eye
+    pxLine(k, ax - 58, by + 6, ax - 72, by + 14, 3, dk); pxLine(k, ax - 72, by + 14, ax - 64, by + 20, 3, dk); pxLine(k, ax - 52, by + 8, ax - 62, by + 20, 2, dk);   // jaws
+    pxLine(k, ax - 50, by - 20, ax - 66, by - 50, 2, dk); pxLine(k, ax - 66, by - 50, ax - 96, by - 40, 2, dk); pxLine(k, ax - 42, by - 21, ax - 52, by - 56, 2, dk); pxLine(k, ax - 52, by - 56, ax - 82, by - 58, 2, dk);   // feelers
+    [[-28, 0], [6, 1], [34, 2]].forEach(function (L) {                    // near-side legs
+      const hx = ax + L[0] * 0.5, kx = ax + L[0] * 1.5 - 22 + L[1] * 14, fx = kx + (L[1] - 1) * 22 - 4;
+      pxLine(k, hx, by + 8, kx, by - 20, 4, md); pxLine(k, kx, by - 20, fx, gy, 3, md); pxLine(k, fx, gy, fx - 7, gy + 1, 3, md);
+    });
+  }
+  const SCENES = {
+    yard: function (k, hw, li, r, L) {
+      const base = VH + 4;
+      if (li === 0) {                                                     // the far lawn: a hazy wall of grass and one daisy
+        for (let x = -6; x < hw + 6; x += 5 + (r() * 7 | 0)) blade(k, x, base, VH * (0.42 + r() * 0.3), 8 + (r() * 7 | 0), (r() - 0.5) * 0.5, L[0], L[1]);
+        const dx = Math.round(hw * 0.3), dy = Math.round(VH * 0.36); pxLine(k, dx, base, dx + 6, dy, 5, '#7ab868');
+        for (let a = 0; a < 12; a++) pxEll(k, dx + 6 + Math.cos(a * 0.5236) * 20, dy + Math.sin(a * 0.5236) * 16, 9, 6, a & 1 ? '#f4f6f0' : '#ffffff');
+        pxEll(k, dx + 6, dy, 10, 8, '#ffd24a'); pxEll(k, dx + 4, dy - 2, 5, 3, '#ffe88a');
+      } else {                                                            // nearer blades, with the ant walking between them
+        for (let x = -6; x < hw + 6; x += 9 + (r() * 12 | 0)) blade(k, x, base, VH * (0.3 + r() * 0.28), 10 + (r() * 8 | 0), (r() - 0.5) * 0.6, shadeHex(L[0], 0.86), L[0]);
+        ant(k, Math.round(hw * 0.56), Math.round(VH * 0.66), '#241410', '#4a2a1c', '#7a4a30');
+        for (let x = -6; x < hw + 6; x += 13 + (r() * 16 | 0)) blade(k, x, base, VH * (0.16 + r() * 0.3), 11 + (r() * 9 | 0), (r() - 0.5) * 0.7, L[0], L[1]);
+      }
+    },
+    orbit: function (k, hw, li, r, L) {                                   // the rest of the station: towers, masts and lit ports against the Earth
+      let x = 0, top = Math.round(VH * (li ? 0.84 : 0.72));
+      while (x < hw) {
+        const w = 12 + (r() * (li ? 46 : 30) | 0), t = Math.round(top + (r() - 0.5) * VH * (li ? 0.12 : 0.16));
+        k.fillStyle = L[0]; k.fillRect(x, t, w, VH - t); k.fillStyle = L[1]; k.fillRect(x, t, w, 1); k.fillRect(x, t, 1, VH - t);
+        k.fillStyle = shadeHex(L[0], 0.78); for (let y = t + 7; y < VH; y += 9) k.fillRect(x + 1, y, w - 1, 1);
+        if (r() < 0.3) { const mx = x + 3 + (r() * (w - 6) | 0), mh = 8 + (r() * 22 | 0); k.fillStyle = L[1]; k.fillRect(mx, t - mh, 1, mh); if (r() < 0.5) { k.fillStyle = '#e0524a'; k.fillRect(mx, t - mh, 1, 1); } }
+        for (let n = (r() * 4) | 0; n > 0; n--) { k.fillStyle = r() < 0.8 ? '#ffe27a' : '#7cc4ff'; k.fillRect(x + 2 + (r() * (w - 4) | 0), t + 3 + (r() * 30 | 0), 2, 1); }
+        x += w;
+      }
+    }
+  };
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   function buildBackdrop() {
     const r = rngOf(7 + ENV.key.length * 13 + ENV.sky.length), K = SKY[ENV.sky], B = ENV.b;
@@ -208,6 +265,14 @@
     for (let k = 0; k < VW / 5 * K.stars; k++) { const x = (r() * VW) | 0, y = (r() * (K.stars > 2 ? r() * 0.5 + 0.5 : r()) * VH * (K.stars > 2 ? 0.8 : 0.4)) | 0; b[y * VW + x] = k % 3 ? star : dim; }
     c.putImageData(im, 0, 0);
     if (K.dots) K.dots.forEach(function (d) { c.fillStyle = d[3]; c.fillRect(Math.round(VW * d[0]), Math.round(VH * d[1]), d[2], d[2]); });
+    if (K.limb) {                                                         // low orbit: the Earth fills the lower sky
+      const R = VW * 0.95, ex = VW * 0.5, ey = VH * 0.4 + R;
+      for (let y = Math.floor(VH * 0.4) - 3; y < VH; y++) for (let x = 0; x < VW; x++) {
+        const dx = x - ex, dy = y - ey, d = Math.sqrt(dx * dx + dy * dy);
+        if (d <= R) { c.fillStyle = earthPixel(dx / R * 0.9 - 0.15, (dy / R + 1) * 0.9 - 0.2, x, y, 3.2); c.fillRect(x, y, 1, 1); }
+        else if (d <= R + 2.5 && (d <= R + 1.2 || ((x + y) & 1))) { c.fillStyle = '#7cc4ff'; c.fillRect(x, y, 1, 1); }
+      }
+    }
     if (K.orb) {                                                          // sun, moon or the Earth
       const O = K.orb, sx = Math.round(VW * O.x), sy = Math.round(VH * O.y), sr = Math.round(Math.min(VW, VH) * O.r);
       for (let y = -sr - 6; y <= sr + 6; y++) for (let x = -sr - 6; x <= sr + 6; x++) {
@@ -224,6 +289,7 @@
     hills = [];
     [[K.hills[0][0], K.hills[0][1], 0.44, 0.012, 0.12], [K.hills[1][0], K.hills[1][1], 0.6, 0.02, 0.25]].concat(K.more || []).forEach(function (L, li) {
       const hc = document.createElement('canvas'), hw = VW + 260; hc.width = hw; hc.height = VH;
+      if (K.scene) { SCENES[K.scene](hc.getContext('2d'), hw, li, r, L); hills.push({ c: hc, par: L[4] }); return; }
       const k = hc.getContext('2d'), ph = [r() * 9, r() * 9, r() * 9], amp = B.peaks ? 1.7 : B.soft === 2 ? 0.35 : B.sea ? 0.3 : 1;
       if (B.sea && li === 1) { k.fillStyle = shadeHex(B.water, 0.8); k.fillRect(0, Math.round(VH * 0.6), hw, VH); k.fillStyle = B.foam; for (let x = 0; x < hw; x += 9) k.fillRect(x + (x * 7) % 5, Math.round(VH * 0.6) + (x * 3) % 14, 4, 1); }
       for (let x = 0; x < hw; x++) {
@@ -256,6 +322,17 @@
 
   // ---------- world generation ----------
   function noise1(r, n) { const a = []; for (let i = 0; i < n + 2; i++) a.push(r()); return function (x) { const i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f); return a[i % n] * (1 - s) + a[(i + 1) % n] * s; }; }
+  function hash2(a, b) { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); }
+  function panelShade(x, y, d) {                                          // hull plating: staggered panels, seams, vents, greebles and the odd lit port
+    if (d === 0) return 5; if (d === 1) return 4;
+    const by = y >> 4, ox = (hash2(by, 7) * 28) | 0, bx = ((x + ox) / 28) | 0, lx = (x + ox) % 28, ly = y & 15, h = hash2(bx, by);
+    if (lx === 0 || ly === 0) return 4;
+    if (lx === 1 || ly === 1) return 5 - 5 * (h > 0.5);
+    if (hash2(bx + 50, by) > 0.84 && ly === 8 && lx > 4 && lx < 24 && lx % 4 < 2) return 6;
+    if (h > 0.66) return lx % 7 === 0 || ly % 5 === 0 ? 3 : 1 + (((lx / 7) | 0) + ((ly / 5) | 0)) % 2;
+    if (h < 0.2) return ly > 3 && ly < 13 && lx > 3 && lx < 25 ? (ly & 1 ? 3 : 1) : 1;
+    return (h * 5 | 0) % 3;
+  }
   function generate(seed) {
     const r = rngOf(seed), B = ENV.b;
     SOFT = B.soft || 0; FIRM = !!B.firm; JELLO = !!B.jello;
@@ -272,12 +349,19 @@
       const cxr = 30 + r() * (W - 60), cr = 10 + r() * r() * 30;
       for (let x = Math.max(0, cxr - cr - 6 | 0); x < Math.min(W, cxr + cr + 6); x++) { const d = Math.abs(x - cxr); surf[x] += d < cr ? Math.sqrt(cr * cr - d * d) * 0.45 - 2 : -2 * (1 - (d - cr) / 6); }
     }
+    if (B.station) {                                                      // decks at set heights, joined by ramps or the odd sheer wall
+      const wall = new Uint8Array(W + 1); let x = 0;
+      while (x < W) { const w = 24 + (r() * 70 | 0), hh = clamp(Math.round(surf[Math.min(W - 1, x + (w >> 1))] / 12) * 12 + ((r() * 3 | 0) - 1) * 12, 96, H - 80); if (r() < 0.25) wall[x] = 1; for (let i = x; i < Math.min(W, x + w); i++) surf[i] = hh; x += w; }
+      for (x = 1; x < W; x++) if (!wall[x] && surf[x] < surf[x - 1] - 2) surf[x] = surf[x - 1] - 2;
+      for (x = W - 2; x >= 0; x--) if (!wall[x + 1] && surf[x] < surf[x + 1] - 2) surf[x] = surf[x + 1] - 2;
+    }
     if (SOFT) for (let pass = 0; pass < 2; pass++) { for (let x = 1; x < W; x++) if (surf[x] < surf[x - 1] - 1) surf[x] = surf[x - 1] - 1; for (let x = W - 2; x >= 0; x--) if (surf[x] < surf[x + 1] - 1) surf[x] = surf[x + 1] - 1; }
     for (let x = 0; x < W; x++) {
       let s = clamp(Math.round(surf[x]), 84, H - 66);
       let k = H - 20 - n4(x / 80) * 30 - Math.max(0, n5(x / 60) - 0.74) * 240;   // bedrock, with the odd outcrop
       if (B.rocky) k = Math.min(k, s + 7 + n4(x / 26) * 24 - Math.max(0, n5(x / 40) - 0.6) * 60);
       if (B.noRock || B.plate) k = H;
+      if (B.station) k = s;
       if (B.bowl) { const e = Math.abs(x - W / 2) / (W / 2); k = H - 12 - e * e * 14 - Math.pow(e, 9) * H * 0.6; }   // a china bowl: thin floor, sides that rise past the jello
       k = Math.max(Math.round(k), B.bowl ? 0 : s - 12);
       if (k < s) s = k;
@@ -285,7 +369,8 @@
     }
     for (let x = 0; x < W; x++) for (let y = surf[x]; y < H; y++) {
       const d = y - surf[x]; let c;
-      if ((B.bowl || B.plate) && (y >= rock[x] || y >= H - FLOOR)) c = ROCK | (y - Math.min(rock[x], H - FLOOR) < 2 ? 5 : (y + (x >> 1)) % 9 === 0 ? 1 : 0) << 3;   // glazed china
+      if (B.station) c = ROCK | panelShade(x, y, d) << 3;
+      else if ((B.bowl || B.plate) && (y >= rock[x] || y >= H - FLOOR)) c = ROCK | (y - Math.min(rock[x], H - FLOOR) < 2 ? 5 : (y + (x >> 1)) % 9 === 0 ? 1 : 0) << 3;   // glazed china
       else if (y >= rock[x] || y >= H - FLOOR) c = ROCK | (((n6(x * 0.31 + y * 0.17) * 6) | 0) + ((x * 3 + y * 5) % 17 === 0 ? 1 : 0)) % 6 << 3;
       else if (d < B.topD + (n6(x * 0.9) > 0.6 ? 1 : 0)) c = DIRT | GRASS << 3;
       else if (B.holes) c = DIRT | ((n6(x * 0.7 + y * 0.9) > 0.66 ? 1 : 0) + (n6(x * 0.05 + y * 0.04) > 0.55 ? 1 : 0)) << 3;
@@ -412,7 +497,7 @@
   let again = false, ambSet = null;
   function amb(off) { const want = off ? null : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || ENV.weather === 'dust' ? 'wind' : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
-  const DEF = { walls: 'out', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', arms: 'buy', teams: 'off' };
+  const DEF = { walls: 'out', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', arms: 'buy', teams: 'off' };
   let opts = {}; for (const k in DEF) opts[k] = DEF[k];
   try { const so = JSON.parse(store('ffe-opts') || 'null'); if (so) for (const k in DEF) if (typeof so[k] === 'string') opts[k] = so[k]; } catch (e) { /* keep the defaults */ }
   let setup = [1, 6, 0, 0, 0, 0, 0, 0];   // per colour: an index into MODES
@@ -443,7 +528,7 @@
   function rollEnv() {
     const key = opts.biome === 'random' ? BIOME_ROLL[(rnd() * BIOME_ROLL.length) | 0] : opts.biome, b = BIOMES[key];
     const weather = b.weather[(rnd() * b.weather.length) | 0], times = b.times || ['dawn', 'day', 'dusk', 'night'], time = times[(rnd() * times.length) | 0];
-    const sky = b.sky === 'space' ? 'space' : (weather === 'rain' || weather === 'storm') ? 'storm' : weather === 'meteor' && !b.sky ? 'night' : b.sky && time !== 'night' ? b.sky : time === 'night' && b.nightSky ? b.nightSky : time;
+    const sky = b.sky === 'space' || b.sky === 'orbit' ? b.sky : (weather === 'rain' || weather === 'storm') ? 'storm' : weather === 'meteor' && !b.sky ? 'night' : b.sky && time !== 'night' ? b.sky : time === 'night' && b.nightSky ? b.nightSky : time;
     ENV = { key: key, b: b, time: sky === 'night' || sky === 'marsnight' ? 'night' : time, weather: weather, sky: sky };
     const walls = ['out', 'rubber', 'spring', 'wrap']; WALL = opts.walls === 'random' ? walls[(rnd() * 4) | 0] : opts.walls;
     ENV.g = opts.grav === 'auto' ? (b.grav || 1) : +opts.grav; GRAV = 120 * ENV.g;
@@ -495,7 +580,8 @@
   }
   function endRound() {
     const alive = tanks.filter(function (t) { return t.alive; }), side = alive.length ? alive[0].side : null, tm = opts.teams === 'on';
-    alive.forEach(function (t) { earn(t.pl, t.hp * 40); });               // armour brought home is paid for
+    alive.forEach(function (t) { earn(t.pl, t.hp * 20); });               // armour brought home is paid for
+    { const st = +opts.stipend || 0; if (st) players.forEach(function (p) { p.money += st; p.got += st; }); }   // flat pay for everyone; not counted in the score
     if (side !== null) players.forEach(function (p) { if (p.side === side) p.wins++; });
     if (NET.on) netSync(true);
     showOver();
@@ -715,7 +801,7 @@
         const tt = hitsTank(b.x, b.y, { own: b.own, t: b.age });
         if (tt) { damage(tt, 2, b.vy > 150 ? tt.y - 20 : tt.y); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
         const c = G[iy * W + ix], m = c & 7;
-        if (solid(c)) { if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (rnd() - 0.5) * 30, vy: -25 - rnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
+        if (solid(c)) { if (m === ROCK && ENV.b.station) snd('clink'); if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (rnd() - 0.5) * 30, vy: -25 - rnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
         else if (m === WATER) { b.life -= 0.05; if (rnd() < 0.1) sparks.push({ x: b.x, y: b.y, vx: 0, vy: -20, life: 0.2, col: '#bfe6ff', g: 1 }); }
       }
       if (dead) bullets.splice(i, 1);
@@ -940,6 +1026,7 @@
   }
   function burst(x, y, w, s) {
     x = Math.round(x); y = Math.round(y);
+    if (ENV.b.station && (solid(cell(x, y)) || solid(cell(x, y + 3)) || solid(cell(x - 3, y)) || solid(cell(x + 3, y)))) snd('clink');
     if (w.tracer) { for (let k = 0; k < 6; k++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 30, vy: -10 - rnd() * 30, life: 0.4, col: '#fff3c4', g: 0.6 }); snd('ping'); if (s && s.own) { s.own.beacon = { x: x, y: y, spent: false }; light(x, y, 30, 0.4); } return; }
     if (w.call) {                                                         // a marker: something much worse is on its way
       const col = w.call === 'broken' ? '#b06bff' : w.call === 'air' ? '#e0524a' : w.call === 'rod' ? '#ffe14f' : '#4ff0ff';
@@ -1053,7 +1140,7 @@
       if (n <= 0) return;
     }
     const took = Math.min(n, t.hp);
-    if (blame) { t.lastHit = blame; if (blame !== t && blame.side !== t.side) { if (pot && pot.by === blame) { pot.sum += took * 40; if (pot.hit.indexOf(t) < 0) pot.hit.push(t); } blame.threat += took / 10; } }
+    if (blame) { t.lastHit = blame; if (blame !== t && blame.side !== t.side) { if (pot && pot.by === blame) { pot.sum += took * 20; if (pot.hit.indexOf(t) < 0) pot.hit.push(t); } blame.threat += took / 10; } }
     t.hp = Math.max(0, t.hp - n); t.flash = 0.35; hudDirty = true; snd('hit', n);
     for (let i = 0; i < floats.length; i++) if (floats[i].tank === t && floats[i].t < 0.5) { floats[i].n += n; floats[i].t = Math.min(floats[i].t, 0.15); return; }
     floats.push({ x: t.x, y: t.y - 14, n: n, t: 0, col: t.team.lite, tank: t });
@@ -1110,7 +1197,7 @@
   }
   function killDead() {
     let any = false;
-    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && t.hp <= 0) { t.alive = false; t.sh = null; any = true; hudDirty = true; const k = t.lastHit; let note = ''; if (k && k !== t && k.side !== t.side) { k.pl.kills++; if (pot && pot.by === k) pot.sum += 5000; else earn(k.pl, 5000); note = ' \u00B7 ' + k.team.name + ' KILL'; } say(t, pick(SAY_DIE), 'die'); burst(t.x, t.y - 3, { r: 13, dmg: 30 }); banner(t.team.name + ' IS OUT' + note, t.team.lite); } }
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && t.hp <= 0) { t.alive = false; t.sh = null; any = true; hudDirty = true; const k = t.lastHit; let note = ''; if (k && k !== t && k.side !== t.side) { k.pl.kills++; if (pot && pot.by === k) pot.sum += 2500; else earn(k.pl, 2500); note = ' \u00B7 ' + k.team.name + ' KILL'; } say(t, pick(SAY_DIE), 'die'); burst(t.x, t.y - 3, { r: 13, dmg: 30 }); banner(t.team.name + ' IS OUT' + note, t.team.lite); } }
     return any;
   }
 
@@ -1550,7 +1637,7 @@
   }
   function drawHud() {
     if (!hudDirty) return; hudDirty = false;
-    document.body.className = 'mode-' + (state === 'shop' ? 'menu' : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '');
+    document.body.className = 'mode-' + (state === 'shop' ? 'menu' : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '') + (watch ? ' watch' : '');
     if (state === 'menu') return;
     tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + (i === cur && state !== 'over' ? ' cur' : ''); e.querySelector('.hp b').style.width = t.hp + '%'; const sp = e.querySelector('.sp b'); sp.style.width = (t.sh ? Math.max(0, t.sh.hp / t.sh.max * 100) : 0) + '%'; if (t.sh) sp.style.background = t.sh.col; });
     const t = tanks[cur]; if (!t) return;
@@ -1850,14 +1937,15 @@
   const OPTS = {
     walls: { label: 'WALLS', vals: ['out', 'rubber', 'spring', 'wrap', 'random'], names: { out: 'OPEN', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' } },
     grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' } },
-    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'rainy', 'thunder'], names: { random: 'RANDOM' } },
+    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'rainy', 'thunder'], names: { random: 'RANDOM' } },
     rounds: { label: 'ROUNDS', vals: ['1', '3', '5', '10', '15', '20'], names: {} },
     bounty: { label: 'BOUNTY RATE', vals: ['0.5', '1', '1.5', '2', '3'], names: { '0.5': '50%', '1': '100%', '1.5': '150%', '2': '200%', '3': '300%' } },
     cash: { label: 'START CASH', vals: ['0', '5000', '10000', '25000', '50000', '100000'], names: {} },
+    stipend: { label: 'ROUND STIPEND', vals: ['1000', '2000', '5000', '10000', '50000', '100000'], names: {} },
     arms: { label: 'ARSENAL', vals: ['buy', 'all'], names: { buy: 'BUY IN SHOP', all: 'FULL EVERY ROUND' } },
     teams: { label: 'TEAMS', vals: ['off', 'on'], names: { off: 'FREE FOR ALL', on: 'TEAM GAME' } }
   };
-  function optName(k) { const o = OPTS[k], v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' ? '$' + fmt(+v) : v); }
+  function optName(k) { const o = OPTS[k], v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
   function drawSetup() {
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
     const tm = opts.teams === 'on';
@@ -1954,13 +2042,25 @@
   window.addEventListener('resize', layout);
   window.addEventListener('pagehide', function (e) { if (!e.persisted && NET.ws) try { NET.ws.close(); } catch (err) { /* going anyway */ } });
 
+  // ---------- fast forward: only while no human tank is left alive ----------
+  const FAST = [1, 2, 5, 10];
+  let fast = FAST.indexOf(+store('ffe-fast')) > 0 ? +store('ffe-fast') : 1, watch = false;
+  function watching() { return !NET.on && (state === 'aim' || state === 'flight' || state === 'settle') && tanks.length > 0 && !tanks.some(function (t) { return t.alive && !t.cpu; }); }
+  function setFast(v) { fast = v; store('ffe-fast', String(v)); hudDirty = true; drawFast(); snd('ui'); }
+  function drawFast() { el('btn-fast').textContent = fast > 1 ? '\u25BA\u25BA ' + fast + '\u00D7' : '\u25BA\u25BA SPEED UP 10\u00D7'; el('btn-fast2').textContent = 'WATCH SPEED ' + fast + '\u00D7'; }
+  el('btn-fast').addEventListener('click', function () { setFast(FAST[(FAST.indexOf(fast) + 3) % FAST.length]); });
+  el('btn-fast2').addEventListener('click', function () { setFast(FAST[(FAST.indexOf(fast) + 1) % FAST.length]); });
+  drawFast();
+
   // ---------- main loop ----------
   let last = 0, acc = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-    if (!paused) { acc += dt; let n = 0; while (acc >= DT && n < 3) { step(); acc -= DT; n++; } if (acc > DT) acc = 0; }
-    draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'over' ? 0 : dt);
+    const w = watching(); if (w !== watch) { watch = w; hudDirty = true; }
+    const sp = watch ? fast : 1;
+    if (!paused) { acc += dt * sp; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 3 * sp && (n < 3 || performance.now() - t0 < 14)) { step(); acc -= DT; n++; } if (acc > DT) acc = 0; }
+    draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'over' ? 0 : dt * sp);
   }
 
   layout(); generate(20261128); drawSetup(); show('menu'); snapCam();

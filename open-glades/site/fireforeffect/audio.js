@@ -6,7 +6,7 @@
   'use strict';
   const AC = window.AudioContext || window.webkitAudioContext;
   const KEY = 'ffe-sfx';
-  let meter = null, ctx = null, out = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0;
+  let meter = null, ctx = null, out = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* private mode */ }
 
   function boot() {
@@ -96,6 +96,7 @@
     crackle: function () { noise('highpass', 2000 + Math.random() * 3000, 6000, 0.02 + Math.random() * 0.03, 0.12 + Math.random() * 0.14); },
     steam: function () { const n = ctx.currentTime; if (n - lastSteam < 0.12) return; lastSteam = n; noise('highpass', 3500, 7000, 0.3, 0.14, 0, 0.7, 0.03); },
     dust: function () { noise('lowpass', 600, 60, 0.9, 0.9, 0, 0.7, 0.03); tone('sine', 60, 30, 0.7, 0.7); for (let i = 0; i < 12; i++) noise('bandpass', 400 + Math.random() * 800, 300, 0.05, 0.2, 0.1 + i * 0.06 + Math.random() * 0.03, 2); },
+    clink: function () { const n = ctx.currentTime; if (n - lastClink < 0.06) return; lastClink = n; const f = 1700 + Math.random() * 700; tone('triangle', f, f * 0.96, 0.16, 0.26); tone('sine', f * 2.76, f * 2.7, 0.22, 0.12, 0.005); tone('square', f * 0.5, f * 0.42, 0.04, 0.1); noise('highpass', 5000, 3000, 0.03, 0.2); },
     ping: function () { tone('sine', 1400, 1800, 0.09, 0.2); tone('sine', 2100, 2100, 0.14, 0.08, 0.03); },
     nuke: function (size) {
       const k = size >= 2 ? 1.4 : size >= 1 ? 1 : 0.7;
