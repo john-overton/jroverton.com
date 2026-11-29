@@ -92,7 +92,7 @@
   }
   // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
   // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
-  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15], ['station-bridge', 0.75]], beach: [['beach', 0.8]] };   // a third entry is the loop's length, where it is not LOOP_LEN
+  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15]], beach: [['beach', 0.8]] };   // a third entry is the loop's length, where it is not LOOP_LEN
   const SYNTH_BED = { rain: 1, storm: 1, wind: 1, drone: 1 }, THIN_HZ = 380, THIN_VOL = 0.3;                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
   const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
   // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
