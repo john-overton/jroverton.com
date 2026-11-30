@@ -400,3 +400,4 @@ w-gnull-thwomp-boom.mp3  gnull-thwomp-2 (generated, above) with boom-l-1 laid ov
 w-geyser-soda-1..3.mp3   generated with ElevenLabs sound effects: a bar soda gun / shaken soda bottle erupting; trimmed, faded, normalised
 (review only) geyser-soda-4: Freesound 207562 "open 24oz soda bottle outdoors long fizz explode" by jwsoundfoley, CC0; geyser-soda-5: Freesound 581096 "Fizzy Fill" by magnuswaker, CC0
 w-boil-1..2.mp3          generated with ElevenLabs sound effects: water flash-boiling violently with a burst of steam (Evaporator); trimmed, faded, normalised
+w-disco-riff-1..2.mp3    generated with ElevenLabs music: three-second instrumental disco/funk riffs for the DISCO BOMB; trimmed, faded, normalised

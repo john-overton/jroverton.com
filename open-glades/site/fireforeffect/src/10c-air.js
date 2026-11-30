@@ -34,6 +34,11 @@
     const climb = (P.py - P.y) / (P.spd * DT), out = P.x * P.dir - P.a1;
     P.fr = out > 130 ? 4 : climb < -0.3 ? 0 : climb < -0.08 ? 1 : climb < 0.12 ? 2 : 3;
     if (tickN % 3 === 0) sparks.push({ x: P.x - P.dir * 24, y: P.y + (P.fr === 0 ? -6 : P.fr === 3 ? 5 : 0), vx: -P.dir * 20, vy: 0, life: 0.5, col: '#d8d2e8', g: 0 });
+    if (!P.drops.length && out > 10 && (P.fn || 0) < 7 && tickN % 7 === 0) {   // bombs gone: flares popped off either side as it pulls away, for show
+      P.fn = (P.fn || 0) + 1; const R = Math.random;
+      for (let q = -1; q <= 1; q += 2) { for (let k = 0; k < 3; k++) ember(P.x - P.dir * 10 + k, P.y + 4 + (k & 1), -P.dir * (30 + R() * 30) + q * 8, 26 + q * 22 + R() * 14, 2.2 + R() * 0.8, 0.2); puff(P.x - P.dir * 10, P.y + 6, 1.5 + R(), 0.7 + R() * 0.5, -P.dir * 20, 10 + q * 8, 0, '#f4f0e4'); }   // three sparks close together read as one bright flare, with a wisp of white smoke
+      light(P.x - P.dir * 10, P.y + 6, 26, 0.12); if (P.fn % 2) snd('pop');
+    }
     return P.x < -70 || P.x > W + 70;
   }
   // the helicopter: noses down on the way in, slows to a crawl over the gun run, and banks away climbing

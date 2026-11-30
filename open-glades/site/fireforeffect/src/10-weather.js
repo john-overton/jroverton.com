@@ -142,7 +142,7 @@
       const B = balls[i]; B.t += DT;
       if (B.t < 0.8) {
         const e = 1 - Math.pow(1 - B.t / 0.8, 2.2), ny = B.y0 - B.top * e;
-        if (ny < 6 || solid(cell(Math.round(B.x), Math.round(ny) - 4))) { B.top = B.y0 - B.y; } else B.y = ny;
+        if (ny < 6 || solid(cell(Math.round(B.x), Math.round(ny) - 15))) { B.top = B.y0 - B.y; } else B.y = ny;
         if (tickN % 2 === 0) sparks.push({ x: B.x + (rnd() - 0.5) * 4, y: B.y + 4, vx: (rnd() - 0.5) * 20, vy: 20 + rnd() * 30, life: 0.4, col: NEON[(tickN >> 1) % NEON.length], g: 0.3 });
         continue;
       }

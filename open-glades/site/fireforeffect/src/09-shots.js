@@ -37,7 +37,8 @@
     s.t += DT;
     const ix0 = s.x | 0, iy0 = s.y | 0, inW = iy0 >= 0 && iy0 < H && ix0 >= 0 && ix0 < W && (G[iy0 * W + ix0] & 7) === WATER;
     if (!s.jet) s.vy += GRAV * DT;
-    if (inW) { s.vx *= 0.9; s.vy *= 0.9; if (real && !s.wet) { s.wet = true; splash(s.x, s.y, 10); snd('splash'); } } else { if (!s.jet && !s.calm) s.vx += wind * WIND_K * DT; if (real) s.wet = false; }
+    const hot = s.w && (s.w.pball || s.w.bolt) ? (s.w.pball ? 4 : 1) : 0;   // plasma and blaster bolts boil their way through water and melt through jello (09b-direct-fire.js); the number is how wide
+    if (inW && !hot) { s.vx *= 0.9; s.vy *= 0.9; if (real && !s.wet) { s.wet = true; splash(s.x, s.y, 10); snd('splash'); } } else { if (!s.jet && !s.calm) s.vx += wind * WIND_K * DT; if (real) s.wet = false; }
     if (real) shSteer(s);                                                 // a forcefield bends it away (12c-shields.js)
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(s.vx), Math.abs(s.vy)) * DT)), dy = s.vy * DT / n; let dx = s.vx * DT / n;
     for (let k = 0; k < n; k++) {
@@ -55,6 +56,7 @@
       }
       const ix = Math.floor(nx), iy = Math.floor(ny);
       if (ix < -80 || ix >= W + 80 || iy >= H) return 2;
+      if (hot && ix >= 0 && ix < W && iy >= 0 && iy < H) { const hm = G[iy * W + ix] & 7; if (hm === WATER) { if (real) dfBoil(ix, iy, hot); } else if (JELLO && (hm === DIRT || hm === LOOSE) && (s.melt = (s.melt || 0) + 1) <= (s.w.pball ? 130 : 26)) { if (real) dfMelt(ix, iy, hot); s.x = nx; s.y = ny; if (hitsTank(nx, ny, s)) return 1; continue; } }   // jello: straight through for a way, a tunnel of melt behind it
       if (ix >= 0 && ix < W && iy >= 0 && solid(G[iy * W + ix])) {
         if (JELLO && !s.jet && (G[iy * W + ix] & 7) !== ROCK) { const j = jelly(s, ix, iy, real); if (j === 1) return 0; if (j === 2) { s.x = nx; s.y = ny; if (hitsTank(nx, ny, s)) return 1; continue; } }
         return 1;

@@ -63,10 +63,20 @@
     if (dfRays.length) dfStepRays();
   }
   // a direct-fire shell that struck something: called by updateShots instead of burst for pellets, bolts and plasma balls
+  // water flashed to steam around x, y (r: how wide); and jello melted: the middle gone, the rim left runny
+  function dfBoil(x, y, r) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r + 1) continue; const px = x + dx, py = y + dy; if (px < 0 || px >= W || py < 0 || py >= H) continue; const i = py * W + px; if ((G[i] & 7) === WATER) { G[i] = 0; if (DF_R() < 0.12 && sparks.length < 900) steam(px, py); } }
+  }
+  function dfMelt(x, y, r) {
+    for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) { const d2 = dx * dx + dy * dy; if (d2 > (r + 1) * (r + 1) + 1) continue; const px = x + dx, py = y + dy; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; const i = py * W + px, m = G[i] & 7; if (m !== DIRT && m !== LOOSE && m !== GOO) continue; G[i] = d2 <= r * r ? 0 : GOO | (G[i] & 0x38); }
+  }
+  function dfWet(x, y, r) { for (let dy = -r; dy <= r; dy += 3) for (let dx = -r; dx <= r; dx += 3) if ((cell(Math.round(x) + dx, Math.round(y) + dy) & 7) === WATER) return true; return false; }
   function dfHit(s) {
     const w = s.w, x = Math.round(s.x), y = Math.round(s.y);
     if (w.pball) {                                                        // a real blast, with a plasma flare on top
-      burst(s.x, s.y, w, s);
+      const wet = dfWet(s.x, s.y, w.r + 4), sm0 = smokes.length;
+      burst(s.x, s.y, w, s); smokes.length = Math.min(smokes.length, sm0);   // plasma burns clean: no smoke off it
+      if (wet) { dfBoil(x, y, Math.round(w.r * 0.6)); for (let k = 0; k < 26; k++) steam(x + (DF_R() - 0.5) * w.r * 1.6, y - DF_R() * w.r * 0.6); }   // but water it touches goes up as steam
       for (let k = 0; k < 24; k++) { const a = DF_R() * 6.283, v = 40 + DF_R() * 110; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.3 + DF_R() * 0.4, col: k % 3 ? '#4ff0ff' : '#ffffff', g: 0.4 }); }
       light(x, y, 60, 0.3, 1); snd('pboom');                              // the bang has a crackle of electric shock on top
       for (let k = 0; k < 7; k++) { const a = DF_R() * 6.283, v = 10 + DF_R() * 22; epFx.push({ kind: 'pz', x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 8, r: 4 + DF_R() * 4, s: DF_R() * 9, t0: time, dur: 0.8 + DF_R() * 0.7 }); }   // little charged clouds drift out of it, arcing (drawn in 11c-emp-portal.js)
@@ -105,7 +115,7 @@
       if (d > 4 && (R.dome = shDomeAt(x, y, R.own))) break;               // an energy shield stops the beam at its dome (12c-shields.js)
       if (iy < 0) continue;
       const c = G[iy * W + ix];
-      if (!solid(c)) { if (eat && (c & 7) === WATER && DF_R() < 0.05) steam(ix, iy); continue; }
+      if (!solid(c)) { if ((c & 7) === WATER) { for (let q = -2; q <= 2; q++) { const px = Math.round(x + R.s * q), py = Math.round(y + R.c * q); if (px >= 0 && px < W && py >= 0 && py < H && (G[py * W + px] & 7) === WATER) G[py * W + px] = 0; } if (DF_R() < 0.08) steam(ix, iy); } continue; }   // water in the beam is gone: steam
       if (eat <= 0) break;
       eat--;
       for (let q = -2; q <= 2; q++) {                                     // a slice across the beam

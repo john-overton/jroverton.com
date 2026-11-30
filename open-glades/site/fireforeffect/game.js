@@ -91,6 +91,9 @@
   const COST = { heavy: 1500, bnuke: 5000, nuke: 12000, cluster: 1500, mirv: 9000, area: 3000, layer: 2000, barrage: 6000, scatter: 2000, disco: 3500, skipper: 1200, roller: 1500, digger: 1500, buster: 4000, drone: 3500, guided: 3000, air: 5000, rod: 9000, ion: 8000, broken: 14000, plasma: 2000, minigun: 4000, lance: 2500, inferno: 2500, excav: 800, dirt: 500, mover: 1200, mother: 2500, mud: 600, rain: 600, tracer: 100,
     rsalvo: 4500, rbarr: 6000, pcannon: 5500, buck: 1800, flech: 1500, blaster: 2000, hog: 2500, quake: 8000, tomahawk: 4500, lgb: 3500, ac130: 9000, mion: 6000, emp: 3500, excav2: 600, excav3: 1500, tunnel: 800, gnull: 2500, tcloud: 6000, evap: 800, portal: 7000 };
   WEAPONS.forEach(function (w) { w.cost = COST[w.id] || 0; w.mass = ['bnuke', 'nuke', 'mirv', 'barrage', 'cluster', 'scatter', 'disco', 'area', 'air'].indexOf(w.id) >= 0; });
+  // in the Jello Bowl the earth weapons are dessert: same weapons, other names (the shop only knows if the biome is set to Jello, not when it is random)
+  const JELLO_NAMES = { dirt: 'JELLO SHOT', mover: 'BOWL O JELLO', mother: 'JELLO EVERYWHERE', mud: 'OREO CRUMBLES' };
+  function wName(w) { return ((state === 'shop' ? opts.biome === 'jello' : JELLO) && JELLO_NAMES[w.id]) || w.name; }
   // things a tank carries besides shells. shield: soaks damage until it is spent (a canopy: one hit from above, then gone). passive: works by itself.
   // Each shield has its own job (12c-shields.js): a forcefield soaks blast and bends shells away, but a shell that strikes the tank gets through;
   // reactive armour stops only what strikes the tank itself; an energy shield stops energy weapons cold and anything else at half strength.
@@ -101,7 +104,7 @@
     { id: 'sh_spring', name: 'SPRINGY SHIELD', cost: 4000, shield: 'spring', hp: 60, col: '#7dff5a' },
     { id: 'sh_heavy', name: 'ENERGY SHIELD', cost: 6000, shield: 'energy', hp: 160, col: '#ffce5c' },
     { id: 'canopy', name: 'CANOPY PLATFORM', cost: 600, shield: 'canopy', hp: 1, col: '#c8ccd8' },
-    { id: 'pdef', name: 'POINT DEFENSE', cost: 3000, pd: 8, col: '#ff9a3c' },
+    { id: 'pdef', name: 'POINT DEFENSE', cost: 3000, pd: 5, col: '#ff9a3c' },
     { id: 'chute', name: 'PARACHUTE', cost: 800, passive: true },
     { id: 'health', name: 'HEALTH PACK', cost: 2500, heal: 50 },
     { id: 'fuel', name: 'FUEL +50', cost: 500, fuel: 50 }
@@ -182,7 +185,7 @@
   function buildPal(B) {
     for (let s = 0; s < 8; s++) {
       PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(s === 6 ? B.top : s === 7 ? shadeHex(B.dirt, B.firm ? 0.45 : 0.3) : shadeHex(B.dirt, 1 - s * (B.holes ? 0.05 : 0.085)), B.alpha);
-      PAL[MUD | s << 3] = abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));
+      PAL[MUD | s << 3] = B.jello ? abgr(s === 7 ? '#120c0a' : ['#2b1c18', '#1d1311', '#3a2822', '#f2ead8'][s % 4]) : abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));   // in the Jello Bowl mud is OREO CRUMBLES: dark biscuit crumb, one grain in four a fleck of cream
       PAL[ROCK | s << 3] = abgr(s === 7 ? shadeHex(B.rock, 0.42) : shadeHex(B.rock, 1 - (s % 5) * 0.09 + (s === 5 ? 0.12 : 0)));
       if (B.city) PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(['#9aa0ac', '#4a4e58', '#a8584a', '#8a4638', '#2c3850', '#ffd97a', '#c8ccd4', '#2a2a30'][s]);   // concrete, asphalt, brick, mortar, glass, a lit window, roof, char
       if (B.pile && s >= 2 && s <= 4) PAL[ROCK | s << 3] = abgr(['#8a5a34', '#6e4526', '#a8743f'][s - 2]);   // the table under the plate: wood, its grain, and the lit edge
@@ -1273,10 +1276,20 @@
     if (dfRays.length) dfStepRays();
   }
   // a direct-fire shell that struck something: called by updateShots instead of burst for pellets, bolts and plasma balls
+  // water flashed to steam around x, y (r: how wide); and jello melted: the middle gone, the rim left runny
+  function dfBoil(x, y, r) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r + 1) continue; const px = x + dx, py = y + dy; if (px < 0 || px >= W || py < 0 || py >= H) continue; const i = py * W + px; if ((G[i] & 7) === WATER) { G[i] = 0; if (DF_R() < 0.12 && sparks.length < 900) steam(px, py); } }
+  }
+  function dfMelt(x, y, r) {
+    for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) { const d2 = dx * dx + dy * dy; if (d2 > (r + 1) * (r + 1) + 1) continue; const px = x + dx, py = y + dy; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; const i = py * W + px, m = G[i] & 7; if (m !== DIRT && m !== LOOSE && m !== GOO) continue; G[i] = d2 <= r * r ? 0 : GOO | (G[i] & 0x38); }
+  }
+  function dfWet(x, y, r) { for (let dy = -r; dy <= r; dy += 3) for (let dx = -r; dx <= r; dx += 3) if ((cell(Math.round(x) + dx, Math.round(y) + dy) & 7) === WATER) return true; return false; }
   function dfHit(s) {
     const w = s.w, x = Math.round(s.x), y = Math.round(s.y);
     if (w.pball) {                                                        // a real blast, with a plasma flare on top
-      burst(s.x, s.y, w, s);
+      const wet = dfWet(s.x, s.y, w.r + 4), sm0 = smokes.length;
+      burst(s.x, s.y, w, s); smokes.length = Math.min(smokes.length, sm0);   // plasma burns clean: no smoke off it
+      if (wet) { dfBoil(x, y, Math.round(w.r * 0.6)); for (let k = 0; k < 26; k++) steam(x + (DF_R() - 0.5) * w.r * 1.6, y - DF_R() * w.r * 0.6); }   // but water it touches goes up as steam
       for (let k = 0; k < 24; k++) { const a = DF_R() * 6.283, v = 40 + DF_R() * 110; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.3 + DF_R() * 0.4, col: k % 3 ? '#4ff0ff' : '#ffffff', g: 0.4 }); }
       light(x, y, 60, 0.3, 1); snd('pboom');                              // the bang has a crackle of electric shock on top
       for (let k = 0; k < 7; k++) { const a = DF_R() * 6.283, v = 10 + DF_R() * 22; epFx.push({ kind: 'pz', x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 8, r: 4 + DF_R() * 4, s: DF_R() * 9, t0: time, dur: 0.8 + DF_R() * 0.7 }); }   // little charged clouds drift out of it, arcing (drawn in 11c-emp-portal.js)
@@ -1315,7 +1328,7 @@
       if (d > 4 && (R.dome = shDomeAt(x, y, R.own))) break;               // an energy shield stops the beam at its dome (12c-shields.js)
       if (iy < 0) continue;
       const c = G[iy * W + ix];
-      if (!solid(c)) { if (eat && (c & 7) === WATER && DF_R() < 0.05) steam(ix, iy); continue; }
+      if (!solid(c)) { if ((c & 7) === WATER) { for (let q = -2; q <= 2; q++) { const px = Math.round(x + R.s * q), py = Math.round(y + R.c * q); if (px >= 0 && px < W && py >= 0 && py < H && (G[py * W + px] & 7) === WATER) G[py * W + px] = 0; } if (DF_R() < 0.08) steam(ix, iy); } continue; }   // water in the beam is gone: steam
       if (eat <= 0) break;
       eat--;
       for (let q = -2; q <= 2; q++) {                                     // a slice across the beam
@@ -1560,7 +1573,8 @@
     s.t += DT;
     const ix0 = s.x | 0, iy0 = s.y | 0, inW = iy0 >= 0 && iy0 < H && ix0 >= 0 && ix0 < W && (G[iy0 * W + ix0] & 7) === WATER;
     if (!s.jet) s.vy += GRAV * DT;
-    if (inW) { s.vx *= 0.9; s.vy *= 0.9; if (real && !s.wet) { s.wet = true; splash(s.x, s.y, 10); snd('splash'); } } else { if (!s.jet && !s.calm) s.vx += wind * WIND_K * DT; if (real) s.wet = false; }
+    const hot = s.w && (s.w.pball || s.w.bolt) ? (s.w.pball ? 4 : 1) : 0;   // plasma and blaster bolts boil their way through water and melt through jello (09b-direct-fire.js); the number is how wide
+    if (inW && !hot) { s.vx *= 0.9; s.vy *= 0.9; if (real && !s.wet) { s.wet = true; splash(s.x, s.y, 10); snd('splash'); } } else { if (!s.jet && !s.calm) s.vx += wind * WIND_K * DT; if (real) s.wet = false; }
     if (real) shSteer(s);                                                 // a forcefield bends it away (12c-shields.js)
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(s.vx), Math.abs(s.vy)) * DT)), dy = s.vy * DT / n; let dx = s.vx * DT / n;
     for (let k = 0; k < n; k++) {
@@ -1578,6 +1592,7 @@
       }
       const ix = Math.floor(nx), iy = Math.floor(ny);
       if (ix < -80 || ix >= W + 80 || iy >= H) return 2;
+      if (hot && ix >= 0 && ix < W && iy >= 0 && iy < H) { const hm = G[iy * W + ix] & 7; if (hm === WATER) { if (real) dfBoil(ix, iy, hot); } else if (JELLO && (hm === DIRT || hm === LOOSE) && (s.melt = (s.melt || 0) + 1) <= (s.w.pball ? 130 : 26)) { if (real) dfMelt(ix, iy, hot); s.x = nx; s.y = ny; if (hitsTank(nx, ny, s)) return 1; continue; } }   // jello: straight through for a way, a tunnel of melt behind it
       if (ix >= 0 && ix < W && iy >= 0 && solid(G[iy * W + ix])) {
         if (JELLO && !s.jet && (G[iy * W + ix] & 7) !== ROCK) { const j = jelly(s, ix, iy, real); if (j === 1) return 0; if (j === 2) { s.x = nx; s.y = ny; if (hitsTank(nx, ny, s)) return 1; continue; } }
         return 1;
@@ -1963,6 +1978,11 @@
     const climb = (P.py - P.y) / (P.spd * DT), out = P.x * P.dir - P.a1;
     P.fr = out > 130 ? 4 : climb < -0.3 ? 0 : climb < -0.08 ? 1 : climb < 0.12 ? 2 : 3;
     if (tickN % 3 === 0) sparks.push({ x: P.x - P.dir * 24, y: P.y + (P.fr === 0 ? -6 : P.fr === 3 ? 5 : 0), vx: -P.dir * 20, vy: 0, life: 0.5, col: '#d8d2e8', g: 0 });
+    if (!P.drops.length && out > 10 && (P.fn || 0) < 7 && tickN % 7 === 0) {   // bombs gone: flares popped off either side as it pulls away, for show
+      P.fn = (P.fn || 0) + 1; const R = Math.random;
+      for (let q = -1; q <= 1; q += 2) { for (let k = 0; k < 3; k++) ember(P.x - P.dir * 10 + k, P.y + 4 + (k & 1), -P.dir * (30 + R() * 30) + q * 8, 26 + q * 22 + R() * 14, 2.2 + R() * 0.8, 0.2); puff(P.x - P.dir * 10, P.y + 6, 1.5 + R(), 0.7 + R() * 0.5, -P.dir * 20, 10 + q * 8, 0, '#f4f0e4'); }   // three sparks close together read as one bright flare, with a wisp of white smoke
+      light(P.x - P.dir * 10, P.y + 6, 26, 0.12); if (P.fn % 2) snd('pop');
+    }
     return P.x < -70 || P.x > W + 70;
   }
   // the helicopter: noses down on the way in, slows to a crawl over the gun run, and banks away climbing
@@ -2288,7 +2308,7 @@
       const B = balls[i]; B.t += DT;
       if (B.t < 0.8) {
         const e = 1 - Math.pow(1 - B.t / 0.8, 2.2), ny = B.y0 - B.top * e;
-        if (ny < 6 || solid(cell(Math.round(B.x), Math.round(ny) - 4))) { B.top = B.y0 - B.y; } else B.y = ny;
+        if (ny < 6 || solid(cell(Math.round(B.x), Math.round(ny) - 15))) { B.top = B.y0 - B.y; } else B.y = ny;
         if (tickN % 2 === 0) sparks.push({ x: B.x + (rnd() - 0.5) * 4, y: B.y + 4, vx: (rnd() - 0.5) * 20, vy: 20 + rnd() * 30, life: 0.4, col: NEON[(tickN >> 1) % NEON.length], g: 0.3 });
         continue;
       }
@@ -2761,7 +2781,7 @@
     blast(x, y, w);
     const own = s ? s.own : null, dir = s && s.dir ? s.dir : 1;
     if (w.scatter) { const sp = w.disco ? 1.5 : 1; for (let k = 0; k < w.scatter; k++) shots.push({ x: x, y: y - w.r - 2, vx: (rnd() - 0.5) * 170 * sp, vy: (-70 - rnd() * 95) * (w.disco ? 1.25 : 1), w: w.disco ? DISCO : BOMBLET, own: own, t: 1, kid: true, wet: false, hue: k }); if (!w.disco) snd('split'); }
-    if (w.ball) { balls.push({ x: x, y: y - w.r, y0: y - w.r, t: 0, left: w.ball, next: 0, top: 200, own: own }); snd('chime'); }
+    if (w.ball) { balls.push({ x: x, y: y - w.r, y0: y - w.r, t: 0, left: w.ball, next: 0, top: 200, own: own }); snd('discoriff'); }
     if (w.hops && s && (s.hop || 0) < w.hops) { shots.push({ x: x, y: y - w.r - 3, vx: dir * 54, vy: -102, w: w, own: own, t: 1, kid: true, wet: false, hop: (s.hop || 0) + 1 }); snd('skip'); }
     if (w.napalm) {
       const r = w.napalm;
@@ -2980,7 +3000,7 @@
   // A blast learns it from the burst that made it: burst()/blast() call shAt, hurt() asks shHowAt for each tank it reaches.
   // t.pd = { left } : point defence (POINT DEFENSE item), armed until the tank's own next turn; shoots at shells coming in (pdStep).
   const SH_DOME = 24, SH_FR = 44, SH_FCAP = 0.2618, SH_FK = 4.5, SH_FCOST = 3;   // dome radius; forcefield reach, most it turns a round (15 degrees), turn rate rad/s, hp per round it turns
-  const PD_R = 150, PD_MIN = 20, PD_P = 0.75;                            // point defence: reach, too close to stop, chance per try
+  const PD_R = 75, PD_MIN = 20, PD_P = 0.75;                            // point defence: reach, too close to stop, chance per try
   const SH_RND = Math.random;                                            // looks only (sparks, tracer scatter), so off the shared dice
   const SHC = { k: -1, x: 0, y: 0, hit: null, e: false };               // the burst being dealt out right now: where, which tank it struck, energy or not
   const RA_PLATES = [[-12, -6], [12, -6], [0, -6], [-6, -10], [6, -10], [-6, -6], [6, -6], [0, -10]];   // reactive bricks: x, y of each (5x3) off the tank's foot, in the order they come off last to first
@@ -3587,6 +3607,7 @@
     }
   }
   // the gun of vehicle K (or its rocket pod, or gatling tip) raised to `deg`, from the vehicle's ground point x, y, on context g
+  const discoArt = [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/disco-' + n + '.png'; return im; });
   function drawBarrel(g, x, y, K, deg, team, flash, sc) {              // sc: 2 on the field, where everything is drawn double; 1 for the menu icon
     sc = sc || 1; const len = K.len * sc, py = K.py * sc;
     if (K.px) x += (deg > 90 ? -K.px : K.px) * sc;                       // the vehicle turns round to aim left, and the pivot goes with it
@@ -3782,8 +3803,21 @@
       const B = balls[i], x = Math.round(B.x) - camXi, y = Math.round(B.y) - camYi, sp = tickN >> 2;
       if (B.t >= 0.8) for (let k = 0; k < 6; k++) {                        // spinning rays
         const a = k * 1.047 + time * 2.4; cx.fillStyle = NEON[(k + sp) % NEON.length];
-        for (let d = 8; d < 46; d += 3) if ((d + sp) & 1) cx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1);
+        for (let d = 18; d < 78; d += 3) if ((d + sp) & 1) cx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 2, 2);
       }
+      const dim = discoArt[(tickN >> 3) & 3]; if (dim.naturalWidth) {
+        cx.drawImage(dim, x - 16, y - 16);
+        for (let k = 0; k < 5; k++) {                                       // glints: four-point stars that flare up on a tile and die away, each on its own beat
+          const ph = (tickN + k * 13) % 34, step = ((tickN + k * 13) / 34 | 0) * 7 + k * 3, h = Math.sin(step * 12.9898 + k * 78.233) * 43758.5453, r1 = h - Math.floor(h), r2 = (h * 13.7) - Math.floor(h * 13.7);
+          if (ph > 16) continue; const gr = r1 * 12, ga = r2 * 6.283, gx = Math.round(x + Math.cos(ga) * gr), gy = Math.round(y + 1 + Math.sin(ga) * gr), L = ph < 8 ? 1 + (ph >> 1) : 1 + ((16 - ph) >> 1);
+          cx.fillStyle = k & 1 ? NEON[(k + sp) % NEON.length] : '#ffffff'; cx.fillRect(gx - L, gy, L * 2 + 1, 1); cx.fillRect(gx, gy - L, 1, L * 2 + 1); cx.fillStyle = '#ffffff'; cx.fillRect(gx, gy, 1, 1);
+        }
+        for (let k = 0; k < 14; k++) {                                      // shimmer: flecks of coloured light drifting round it, winking
+          const a2 = k * 0.449 + time * (0.5 + (k % 3) * 0.25) * (k & 1 ? 1 : -1), d2 = 20 + ((k * 7) % 5) * 5 + Math.sin(time * 2 + k) * 3;
+          if (((tickN >> 2) + k * 5) % 7 < 3) continue; cx.fillStyle = k % 4 === 0 ? '#ffffff' : NEON[k % NEON.length]; cx.fillRect(Math.round(x + Math.cos(a2) * d2), Math.round(y + Math.sin(a2) * d2 * 0.8), 1, 1);
+        }
+        continue;
+      }   // the painted mirror ball, four frames of spin; the old drawn one below until it has loaded
       disc(x, y, 5, '#141226'); disc(x, y, 4, '#8a94a6');
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { if (dx * dx + dy * dy > 10) continue; const q = (dx + dy * 2 + sp) % 5; if (((dx + sp) & 1) === (dy & 1)) { cx.fillStyle = q === 0 ? '#ffffff' : q === 2 ? NEON[(dx + dy + sp + 12) % NEON.length] : '#c8d0e0'; cx.fillRect(x + dx, y + dy, 1, 1); } }
       cx.fillStyle = '#ffffff'; cx.fillRect(x - 2, y - 2, 1, 1);
@@ -3860,7 +3894,7 @@
     el('ctl').classList.toggle('off', !mine);
     el('v-ang').textContent = (t.a > 90 ? '◄' : '') + String(t.a > 90 ? 180 - t.a : t.a) + (t.a < 90 ? '►' : '');
     el('v-pow').textContent = String(t.p);
-    el('w-name').textContent = WEAPONS[t.w].name; el('w-icon').style.backgroundImage = 'url(' + ICON[WEAPONS[t.w].id] + ')'; el('w-ammo').innerHTML = t.ammo[t.w] === Infinity ? '<i class="inf">\u221E</i>' : 'x' + t.ammo[t.w];
+    el('w-name').textContent = wName(WEAPONS[t.w]); el('w-icon').style.backgroundImage = 'url(' + ICON[WEAPONS[t.w].id] + ')'; el('w-ammo').innerHTML = t.ammo[t.w] === Infinity ? '<i class="inf">\u221E</i>' : 'x' + t.ammo[t.w];
     el('v-fuel').textContent = el('mv-fuel').textContent = String(t.pl.fuel); { let me = t.pl; if (NET.on) for (let i = 0; i < players.length; i++) if (players[i].seat === NET.me) me = players[i]; el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(me.money) + '</b>'; }
     el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
   }
@@ -3955,7 +3989,7 @@
   function closePicker() { if (picking) { picking = false; el('picker').hidden = true; } }
   function openPicker(mode) {
     if (state !== 'aim' || paused || locked(tanks[cur])) return; const t = tanks[cur]; pickMode = mode || 'w';
-    if (pickMode === 'w') el('picker').innerHTML = grouped(WEAPONS, function (w, i) { return t.ammo[i] > 0 || i === t.w ? '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '>' + iconTag(w) + '<span>' + w.name + '</span><b>' + (t.ammo[i] === Infinity ? '<i class="inf">\u221E</i>' : t.ammo[i]) + '</b></button>' : ''; });
+    if (pickMode === 'w') el('picker').innerHTML = grouped(WEAPONS, function (w, i) { return t.ammo[i] > 0 || i === t.w ? '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '>' + iconTag(w) + '<span>' + wName(w) + '</span><b>' + (t.ammo[i] === Infinity ? '<i class="inf">\u221E</i>' : t.ammo[i]) + '</b></button>' : ''; });
     else el('picker').innerHTML = grouped(ITEMS, function (it) { if (it.fuel) return ''; const n = t.pl.items[it.id] || 0, can = n > 0 && !it.passive && (it.shield ? !t.sh : it.pd ? !t.pd : t.hp < 100); return '<button class="wp" data-it="' + it.id + '"' + (can ? '' : ' disabled') + '>' + iconTag(it) + '<span>' + it.name + (it.passive ? ' (AUTO)' : '') + '</span><b>' + n + '</b></button>'; });
     picking = true; el('picker').hidden = false; snd('ui');
   }
@@ -3989,7 +4023,7 @@
     el('shop-title').innerHTML = '<i style="background:' + p.col.main + '"></i>' + p.col.name + ' \u2014 SHOP'; el('shop-title').style.color = p.col.lite;
     el('shop-cash').textContent = '$' + fmt(p.money); el('shop-round').textContent = 'ROUND ' + round + ' OF ' + opts.rounds;
     el('tab-w').hidden = all; el('tab-w').setAttribute('aria-pressed', shopTab === 'w' ? 'true' : 'false'); el('tab-i').setAttribute('aria-pressed', shopTab === 'i' ? 'true' : 'false');
-    const row = function (key, o, have) { return '<button class="wp buy" data-buy="' + key + '"' + (o.cost <= p.money ? '' : ' disabled') + '>' + iconTag(o) + '<span>' + o.name + '</span><em>' + have + '</em><b>$' + fmt(o.cost) + '</b></button>'; };
+    const row = function (key, o, have) { return '<button class="wp buy" data-buy="' + key + '"' + (o.cost <= p.money ? '' : ' disabled') + '>' + iconTag(o) + '<span>' + wName(o) + '</span><em>' + have + '</em><b>$' + fmt(o.cost) + '</b></button>'; };
     list.innerHTML = shopTab === 'w' ? grouped(WEAPONS, function (w, i) { return w.cost > 0 ? row('w' + i, w, 'x' + p.ammo[i]) : ''; }) : grouped(ITEMS, function (it) { return row('i' + it.id, it, it.fuel ? String(p.fuel) : 'x' + (p.items[it.id] || 0)); });
     list.scrollTop = top; el('btn-shop-done').textContent = shopQ.length ? 'NEXT: ' + shopQ[0].col.name : 'START ROUND';
   }

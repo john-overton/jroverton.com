@@ -8,7 +8,7 @@
   // A blast learns it from the burst that made it: burst()/blast() call shAt, hurt() asks shHowAt for each tank it reaches.
   // t.pd = { left } : point defence (POINT DEFENSE item), armed until the tank's own next turn; shoots at shells coming in (pdStep).
   const SH_DOME = 24, SH_FR = 44, SH_FCAP = 0.2618, SH_FK = 4.5, SH_FCOST = 3;   // dome radius; forcefield reach, most it turns a round (15 degrees), turn rate rad/s, hp per round it turns
-  const PD_R = 150, PD_MIN = 20, PD_P = 0.75;                            // point defence: reach, too close to stop, chance per try
+  const PD_R = 75, PD_MIN = 20, PD_P = 0.75;                            // point defence: reach, too close to stop, chance per try
   const SH_RND = Math.random;                                            // looks only (sparks, tracer scatter), so off the shared dice
   const SHC = { k: -1, x: 0, y: 0, hit: null, e: false };               // the burst being dealt out right now: where, which tank it struck, energy or not
   const RA_PLATES = [[-12, -6], [12, -6], [0, -6], [-6, -10], [6, -10], [-6, -6], [6, -6], [0, -10]];   // reactive bricks: x, y of each (5x3) off the tank's foot, in the order they come off last to first

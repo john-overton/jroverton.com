@@ -71,6 +71,7 @@
     }
   }
   // the gun of vehicle K (or its rocket pod, or gatling tip) raised to `deg`, from the vehicle's ground point x, y, on context g
+  const discoArt = [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/disco-' + n + '.png'; return im; });
   function drawBarrel(g, x, y, K, deg, team, flash, sc) {              // sc: 2 on the field, where everything is drawn double; 1 for the menu icon
     sc = sc || 1; const len = K.len * sc, py = K.py * sc;
     if (K.px) x += (deg > 90 ? -K.px : K.px) * sc;                       // the vehicle turns round to aim left, and the pivot goes with it
@@ -266,8 +267,21 @@
       const B = balls[i], x = Math.round(B.x) - camXi, y = Math.round(B.y) - camYi, sp = tickN >> 2;
       if (B.t >= 0.8) for (let k = 0; k < 6; k++) {                        // spinning rays
         const a = k * 1.047 + time * 2.4; cx.fillStyle = NEON[(k + sp) % NEON.length];
-        for (let d = 8; d < 46; d += 3) if ((d + sp) & 1) cx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1);
+        for (let d = 18; d < 78; d += 3) if ((d + sp) & 1) cx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 2, 2);
       }
+      const dim = discoArt[(tickN >> 3) & 3]; if (dim.naturalWidth) {
+        cx.drawImage(dim, x - 16, y - 16);
+        for (let k = 0; k < 5; k++) {                                       // glints: four-point stars that flare up on a tile and die away, each on its own beat
+          const ph = (tickN + k * 13) % 34, step = ((tickN + k * 13) / 34 | 0) * 7 + k * 3, h = Math.sin(step * 12.9898 + k * 78.233) * 43758.5453, r1 = h - Math.floor(h), r2 = (h * 13.7) - Math.floor(h * 13.7);
+          if (ph > 16) continue; const gr = r1 * 12, ga = r2 * 6.283, gx = Math.round(x + Math.cos(ga) * gr), gy = Math.round(y + 1 + Math.sin(ga) * gr), L = ph < 8 ? 1 + (ph >> 1) : 1 + ((16 - ph) >> 1);
+          cx.fillStyle = k & 1 ? NEON[(k + sp) % NEON.length] : '#ffffff'; cx.fillRect(gx - L, gy, L * 2 + 1, 1); cx.fillRect(gx, gy - L, 1, L * 2 + 1); cx.fillStyle = '#ffffff'; cx.fillRect(gx, gy, 1, 1);
+        }
+        for (let k = 0; k < 14; k++) {                                      // shimmer: flecks of coloured light drifting round it, winking
+          const a2 = k * 0.449 + time * (0.5 + (k % 3) * 0.25) * (k & 1 ? 1 : -1), d2 = 20 + ((k * 7) % 5) * 5 + Math.sin(time * 2 + k) * 3;
+          if (((tickN >> 2) + k * 5) % 7 < 3) continue; cx.fillStyle = k % 4 === 0 ? '#ffffff' : NEON[k % NEON.length]; cx.fillRect(Math.round(x + Math.cos(a2) * d2), Math.round(y + Math.sin(a2) * d2 * 0.8), 1, 1);
+        }
+        continue;
+      }   // the painted mirror ball, four frames of spin; the old drawn one below until it has loaded
       disc(x, y, 5, '#141226'); disc(x, y, 4, '#8a94a6');
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { if (dx * dx + dy * dy > 10) continue; const q = (dx + dy * 2 + sp) % 5; if (((dx + sp) & 1) === (dy & 1)) { cx.fillStyle = q === 0 ? '#ffffff' : q === 2 ? NEON[(dx + dy + sp + 12) % NEON.length] : '#c8d0e0'; cx.fillRect(x + dx, y + dy, 1, 1); } }
       cx.fillStyle = '#ffffff'; cx.fillRect(x - 2, y - 2, 1, 1);
