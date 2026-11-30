@@ -154,8 +154,8 @@
     cx.drawImage(sky, 0, 0);
     if (skyFlash > 0) { cx.fillStyle = 'rgba(220,230,255,' + (skyFlash * 0.55).toFixed(3) + ')'; cx.fillRect(0, 0, VW, VH); }
     for (let i = 0; i < clouds.length; i++) cx.drawImage(clouds[i].c, Math.round(clouds[i].x), clouds[i].y - Math.round((camY - (H - VH)) * 0.15));
-    if (ENV.sky === 'jello') fridgeBuild();
-    for (let i = 0; i < hills.length; i++) { const h = hills[i]; if (i === 1 && ENV.sky === 'yard') drawAnt(); const ox = -Math.round(clamp(camX * h.par + 40, 0, 260)), oy = -Math.round((camY - (H - VH)) * h.par); cx.drawImage(h.c, ox, oy); if (ENV.sky === 'cheese') drawRoom(i, ox, oy); }
+    if (ENV.sky === 'jello') fridgeBuild(); else if (ENV.sky === 'yard') yardBuild();
+    for (let i = 0; i < hills.length; i++) { const h = hills[i]; const ox = -Math.round(clamp(camX * h.par + 40, 0, 260)), oy = -Math.round((camY - (H - VH)) * h.par); cx.drawImage(h.c, ox, oy); if (ENV.sky === 'cheese') drawRoom(i, ox, oy); else if (ENV.sky === 'yard') drawYard(i, ox, oy); }
     if (ENV.sky === 'cheese') drawMouse();
     for (let i = 0; i < ufos.length; i++) {                               // in the sky, behind the ground
       const u = ufos[i], x = Math.round(u.x), y = Math.round(u.y), w = u.big ? 9 : 6, bl = (tickN >> 3);
