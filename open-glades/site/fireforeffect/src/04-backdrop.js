@@ -73,7 +73,7 @@
       const X = ox + g.x, Y = oy + g.y;
       if (im) cx.drawImage(im, X, Y);
       for (let i = 0; i < 3; i++) {
-        const q = (p + i * 0.3) % 1, zx = Math.round(X + 108 + q * 40 + Math.sin(q * 7 + i) * 3), zy = Math.round(Y + 52 - q * 50), z = 4 + Math.round(q * 5);
+        const q = (p + i * 0.3) % 1, zx = Math.round(X + 92 + q * 40 + Math.sin(q * 7 + i) * 3), zy = Math.round(Y + 36 - q * 50), z = 4 + Math.round(q * 5);
         if (q > 0.9) continue;
         cx.fillStyle = q > 0.7 ? '#b8c8c0' : '#f4f0e0'; cx.fillRect(zx, zy, z, 1); cx.fillRect(zx, zy + z - 1, z, 1); for (let d = 0; d < z; d++) cx.fillRect(zx + z - 1 - d, zy + d, 1, 1);
       }
@@ -94,6 +94,46 @@
     pxEll(k, x + 6, y - 3, 3, 3, '#141226'); k.fillStyle = '#ffffff'; k.fillRect(x + 6, y - 5, 1, 1);
     pxLine(k, x + 18, y + 6, x + 32, y + 3 + tw, 1, '#e8e8f0'); pxLine(k, x + 18, y + 7, x + 31, y + 9 - tw, 1, '#e8e8f0'); pxLine(k, x + 17, y + 8, x + 27, y + 14, 1, '#e8e8f0');
     pxLine(k, x - 4, y + 22, x + 8, y + 26, 4, md); pxEll(k, x + 10, y + 26, 4, 3, pk);                       // a paw, held up
+  }
+  // inside the fridge (the jello's backdrop), put together from parts in art/jello/parts/ to fit whatever shape the screen is: the wall tiles, rails and
+  // shelves run to any size, and the groceries are dealt out along as many shelves as there is room for. The big things round the bowl go on the nearer layer
+  const FRIDGE_SMALL = ['eggs', 'pickles', 'ketchup', 'mustard', 'fruit-bowl', 'oj-carton', 'yoghurts', 'butter-dish', 'jam-red', 'jam-purple', 'can-red', 'can-blue', 'can-green', 'cheese-wedge', 'lettuce', 'soda-bottle-small', 'mayo-jar', 'cake-slice'];
+  const FRIDGE_LEFT = ['milk', 'leftovers', 'juice-jug', 'wine-bottle'], FRIDGE_RIGHT = ['pineapple', 'beer', 'cola', 'watermelon'];   // from the wall inward
+  let fridgeArt = null, fridgeDone = true;
+  function fridgeLoad() {
+    fridgeDone = false; if (fridgeArt) return;
+    fridgeArt = {}; ['wall', 'shelf', 'rail', 'lamp', 'glow'].concat(FRIDGE_SMALL, FRIDGE_LEFT, FRIDGE_RIGHT).forEach(function (n) { const im = new Image(); im.src = 'art/jello/parts/' + n + '.png'; fridgeArt[n] = im; });
+  }
+  function fridgeBuild() {                                                // once the parts are in: paint both layers. Layer x = screen x + 40 when the camera is at rest
+    if (fridgeDone || !fridgeArt || hills.length < 2) return;
+    for (const n in fridgeArt) if (!fridgeArt[n].complete) return;
+    fridgeDone = true;
+    const A = fridgeArt, far = hills[0].c.getContext('2d'), near = hills[1].c.getContext('2d'), hw = hills[0].c.width, ok = function (n) { return A[n].naturalWidth > 0; };
+    const L = 44, R = VW + 36, floor = VH - 30 - Math.round(clamp((VH - 290) * 0.6, 0, 54)), y1 = Math.max(96, floor - 162);   // the lit width; where the big things stand; the lowest glass shelf
+    if (ok('wall')) for (let y = 0; y < VH; y += 64) for (let x = 0; x < hw; x += 64) far.drawImage(A.wall, x, y);
+    if (ok('glow')) far.drawImage(A.glow, Math.round(40 + VW / 2 - A.glow.width / 2), 0);
+    if (ok('lamp')) far.drawImage(A.lamp, Math.round(40 + VW / 2 - A.lamp.width / 2), 2);
+    if (ok('rail')) for (let y = 0; y < VH; y += 32) { far.drawImage(A.rail, L, y); far.drawImage(A.rail, R - 12, y); }
+    let next = 0;
+    for (let ys = y1; ys >= 96; ys -= 104) {                               // shelves, from the one just above the bowl upward
+      const row = []; let used = 0;
+      for (let tries = 0; tries < FRIDGE_SMALL.length; tries++) {
+        const n = FRIDGE_SMALL[next % FRIDGE_SMALL.length]; if (!ok(n)) { next++; continue; }
+        if (used + A[n].width + 10 > R - L - 36) break;
+        row.push(A[n]); used += A[n].width + 10; next++;
+      }
+      const gap = row.length > 1 ? (R - L - 36 - (used - row.length * 10)) / (row.length - 1) : 0; let x = L + 18;
+      row.forEach(function (im) { far.drawImage(im, Math.round(x), ys - im.height); x += im.width + gap; });
+      if (ok('shelf')) for (let sx = 0; sx < hw; sx += 64) far.drawImage(A.shelf, sx, ys - 2);
+    }
+    const room = floor - y1 - 12, side = (R - L) * 0.38;                 // what fits under the bottom shelf, and how far in from each wall the big things may come
+    [[FRIDGE_LEFT, 1], [FRIDGE_RIGHT, -1]].forEach(function (S) {
+      let x = S[1] > 0 ? L + 14 : R - 14, used = 0;
+      S[0].forEach(function (n) {
+        const im = A[n]; if (!ok(n) || im.height > room + 4 || used + im.width > side) return;
+        near.drawImage(im, Math.round(S[1] > 0 ? x : x - im.width), floor - im.height); x += S[1] * (im.width + 8); used += im.width + 8;
+      });
+    });
   }
   const SCENES = {
     room: function (k, hw, li, r) {
@@ -117,7 +157,7 @@
         k.fillStyle = '#3a2a1e'; k.fillRect(px0 + 18, py0 + 18, 2, 2); k.fillRect(px0 + 24, py0 + 18, 2, 2);
         ROOM.clock = { x: Math.round(40 + VW * 0.78) - 50, y: clamp(VH - 352, 16, 70) };                     // the grandfather clock stands here (drawRoom)
       } else {                                                            // nearer: a standard lamp, and where granny's recliner goes (drawRoom)
-        const gx = Math.round(86 + VW * 0.07), gy = Math.max(24, VH - 264), lx = gx - 18, ly = gy + 70;
+        const gx = Math.round(86 + VW * 0.07), gy = Math.max(18, VH - 276), lx = gx - 18, ly = gy + 80;
         k.fillStyle = '#3a2a1e'; k.fillRect(lx, ly, 3, VH); k.fillStyle = '#c8a040'; k.fillRect(lx - 3, ly - 3, 9, 3);
         for (let q = 0; q < 30; q++) { k.fillStyle = '#f4dc98'; k.fillRect(lx - 7 - (q >> 1), ly - 33 + q, 17 + (q & ~1), 1); }
         for (let q = -18; q <= 20; q += 5) pxLine(k, lx + 1 + q * 0.4, ly - 33, lx + 1 + q, ly - 4, 1, '#e0c070');
@@ -126,75 +166,20 @@
         ROOM.gran = { x: gx, y: gy };
       }
     },
-    fridge: function (k, hw, li) {                                        // the jello is setting in the fridge: a lit back wall and a glass shelf of odds and ends, with the tall things crowding round the bowl
-      const R = function (x, y, w, h, c) { k.fillStyle = c; k.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-      const word = function (t, x, y, z, c) {                             // a label, in 5 by 7 capitals
-        const F = { M: '1000111011101011010110001100011000', I: '11111001000010000100001000010011111', L: '10000100001000010000100001000011111', K: '10001100101010011000101001001010001', B: '11110100011000111110100011000111110', E: '11111100001000011110100001000011111', R: '11110100011000111110101001001010001' };
-        F.M = '10001110111010110101100011000110001';
-        for (let n = 0; n < t.length; n++) { const g = F[t[n]]; for (let q = 0; q < 35; q++) if (g[q] === '1') R(x + n * 6 * z + (q % 5) * z, y + ((q / 5) | 0) * z, z, z, c); }
-      };
-      const X = function (f) { return Math.round(40 + VW * f); };
-      if (li === 0) {
-        for (let x = 10; x < hw; x += 26) { R(x, 0, 1, VH, 'rgba(110,145,168,0.22)'); R(x + 1, 0, 1, VH, 'rgba(255,255,255,0.4)'); }   // the ribbed back wall
-        const lx = X(0.5), ly = Math.round(VH * 0.11);                                                      // the light
-        pxEll(k, lx, ly + 4, 170, 46, 'rgba(255,255,236,0.20)'); pxEll(k, lx, ly + 4, 110, 26, 'rgba(255,255,236,0.28)');
-        R(lx - 62, ly - 2, 124, 13, '#aebdc8'); R(lx - 60, ly, 120, 9, '#fffbe2'); R(lx - 60, ly, 120, 2, '#ffffff'); for (let q = -48; q < 60; q += 12) R(lx + q, ly, 1, 9, '#e8e0b8');
-        [0.1, 0.9].forEach(function (f) { const x = Math.round(hw * f); R(x, 0, 7, VH, '#b4c4ce'); R(x, 0, 1, VH, '#d8e2e8'); for (let y = 6; y < VH; y += 10) R(x + 2, y, 3, 5, '#7e909c'); });   // shelf rails
-        const ys = Math.round(VH * 0.42);
-        R(0, ys + 6, hw, 8, 'rgba(80,115,140,0.16)');
-        // --- on the glass shelf ---
-        let x = X(0.02);                                                                                    // eggs
-        R(x, ys - 15, 66, 15, '#c9b89a'); R(x, ys - 15, 66, 2, '#dccdb0'); R(x, ys - 6, 66, 1, '#a89878'); for (let n = 0; n < 6; n++) { pxEll(k, x + 7 + n * 10.4, ys - 17, 5, 5, '#f4ead8'); R(x + 5 + n * 10.4, ys - 20, 2, 2, '#ffffff'); } R(x + 20, ys - 11, 26, 4, '#e8e0d0');
-        x = X(0.15);                                                                                        // pickles
-        R(x, ys - 46, 32, 46, '#7aa860'); R(x + 3, ys - 42, 4, 38, '#b0d890'); [[9, 34, 4, 9], [18, 26, 4, 11], [24, 38, 3, 7], [13, 14, 4, 10], [23, 12, 3, 8]].forEach(function (g) { pxEll(k, x + g[0], ys - g[1], g[2], g[3], '#4e7a34'); R(x + g[0] - 1, ys - g[1] - 3, 1, 3, '#86b060'); });
-        R(x + 5, ys - 30, 22, 13, '#f4f0e0'); pxEll(k, x + 16, ys - 24, 6, 3, '#5a8a3a'); R(x - 1, ys - 53, 34, 8, '#d8b040'); R(x - 1, ys - 53, 34, 2, '#f0d070'); R(x - 1, ys - 47, 34, 2, '#a88020');
-        x = X(0.235);                                                                                       // ketchup, mustard
-        R(x, ys - 38, 18, 38, '#d83a2e'); pxEll(k, x + 9, ys - 38, 9, 6, '#d83a2e'); R(x + 5, ys - 54, 8, 14, '#d83a2e'); R(x + 4, ys - 60, 10, 7, '#f4f0e0'); R(x + 2, ys - 6, 2, 0, '#000'); R(x + 2, ys - 34, 3, 28, '#f06a5a'); R(x + 3, ys - 30, 12, 15, '#f4f0e0'); pxEll(k, x + 9, ys - 22, 4, 4, '#d83a2e'); R(x + 8, ys - 27, 2, 2, '#4e9a3a');
-        x += 24; R(x, ys - 32, 16, 32, '#f0c828'); R(x + 2, ys - 30, 3, 26, '#f8e070'); for (let q = 0; q < 8; q++) R(x + q * 0.8, ys - 33 - q, 16 - q * 1.6, 1, '#f0c828'); R(x + 6, ys - 46, 4, 6, '#d83a2e'); R(x + 3, ys - 24, 10, 10, '#f4f0e0'); R(x + 5, ys - 21, 6, 4, '#d8a020');
-        let c = X(0.385);                                                                                   // a bowl of fruit
-        pxLine(k, c - 24, ys - 34, c - 8, ys - 46, 6, '#f4d848'); pxLine(k, c - 8, ys - 46, c + 12, ys - 45, 6, '#f4d848'); pxLine(k, c - 22, ys - 30, c - 6, ys - 40, 5, '#e8c030'); pxLine(k, c - 6, ys - 40, c + 14, ys - 40, 5, '#e8c030'); R(c + 14, ys - 47, 4, 4, '#6a4a22'); R(c - 27, ys - 36, 3, 4, '#6a4a22');
-        pxEll(k, c - 17, ys - 26, 11, 11, '#d83a3a'); pxEll(k, c - 20, ys - 30, 4, 4, '#f07a6a'); R(c - 17, ys - 40, 2, 5, '#6a4a22');
-        pxEll(k, c + 5, ys - 28, 11, 11, '#f09a2a'); pxEll(k, c + 2, ys - 32, 4, 4, '#f8c060'); R(c + 5, ys - 38, 2, 2, '#4e9a3a');
-        pxEll(k, c + 24, ys - 25, 10, 10, '#8ac848'); pxEll(k, c + 21, ys - 29, 3, 3, '#c0e888'); R(c + 24, ys - 37, 2, 4, '#6a4a22');
-        [[34, 26], [39, 21], [30, 20], [35, 15], [41, 14], [38, 9]].forEach(function (g) { pxEll(k, c + g[0], ys - g[1], 4, 4, '#7a4aa8'); R(c + g[0] - 2, ys - g[1] - 2, 2, 2, '#b08ad8'); });
-        pxEll(k, c + 4, ys - 13, 38, 13, '#4a78b8'); R(c - 34, ys - 26, 76, 13, 'rgba(0,0,0,0)'); pxEll(k, c + 4, ys - 15, 38, 11, '#5a8ac8'); R(c - 30, ys - 22, 68, 2, '#8ab8f0'); R(c - 10, ys - 3, 28, 3, '#3a66a0');
-        x = X(0.5);                                                                                         // orange juice
-        R(x, ys - 60, 32, 60, '#f8f6ee'); for (let q = 0; q < 11; q++) R(x + q, ys - 61 - q, 32 - q * 2, 1, '#e8e6de'); R(x + 9, ys - 76, 14, 5, '#f8f6ee'); R(x + 9, ys - 72, 14, 1, '#c8c6be');
-        R(x, ys - 46, 32, 26, '#f09a2a'); pxEll(k, x + 16, ys - 33, 9, 9, '#f8c040'); pxEll(k, x + 13, ys - 36, 3, 3, '#fce088'); R(x + 16, ys - 44, 5, 3, '#4e9a3a'); R(x + 26, ys - 60, 6, 60, 'rgba(0,0,0,0.12)'); R(x + 4, ys - 14, 20, 2, '#f09a2a'); R(x + 4, ys - 9, 14, 2, '#c8c6be');
-        x = X(0.61);                                                                                        // yoghurts
-        [[0, 0, '#e06aa0'], [0, 22, '#6a8ae0'], [22, 0, '#8ac848']].forEach(function (g) { const yx = x + g[0], yy = ys - g[1]; for (let q = 0; q < 19; q++) R(yx + 1 + (q > 12 ? (q - 12) * 0.3 : 0), yy - 19 + q, 18 - (q > 12 ? (q - 12) * 0.6 : 0), 1, '#f6f4f8'); R(yx, yy - 22, 20, 3, g[2]); R(yx + 3, yy - 14, 14, 8, g[2]); pxEll(k, yx + 10, yy - 10, 3, 3, '#f6f4f8'); R(yx + 2, yy - 18, 2, 14, '#ffffff'); });
-        x = X(0.71);                                                                                        // butter
-        R(x, ys - 4, 48, 4, '#e8eef2'); R(x, ys - 4, 48, 1, '#ffffff'); R(x + 9, ys - 13, 30, 9, '#f4d860'); R(x + 9, ys - 13, 30, 2, '#fcec98'); R(x + 4, ys - 19, 40, 15, 'rgba(225,240,250,0.55)'); R(x + 4, ys - 19, 40, 1, '#ffffff'); R(x + 4, ys - 19, 1, 15, '#ffffff'); R(x + 20, ys - 23, 8, 4, '#d8e4ec');
-        x = X(0.81);                                                                                        // jam
-        [['#b8243a', '#e06a6a'], ['#5a2a7a', '#9a6ac0']].forEach(function (g, n) { const jx = x + n * 26; R(jx, ys - 28, 22, 28, g[0]); R(jx + 2, ys - 25, 3, 22, g[1]); R(jx + 5, ys - 19, 12, 10, '#f4f0e0'); pxEll(k, jx + 11, ys - 14, 3, 3, g[0]); R(jx - 1, ys - 34, 24, 7, '#f4f0e0'); for (let q = 0; q < 24; q += 4) { R(jx - 1 + q, ys - 34, 2, 3, '#d83a3a'); R(jx + 1 + q, ys - 31, 2, 4, '#d83a3a'); } });
-        x = X(0.93);                                                                                        // cans
-        ['#d83a2e', '#3a9a5a', '#3a6ad0', '#d83a2e'].forEach(function (cc, n) { const jx = x + n * 17; R(jx, ys - 27, 15, 27, cc); R(jx + 2, ys - 25, 2, 22, 'rgba(255,255,255,0.45)'); R(jx, ys - 29, 15, 3, '#c8d0d8'); R(jx, ys - 2, 15, 2, '#a8b0b8'); R(jx + 4, ys - 18, 8, 6, '#f4f0e0'); });
-        x = X(1.07); R(x, ys - 9, 84, 9, '#c8a070'); R(x, ys - 9, 84, 1, '#e0bc8c'); R(x + 4, ys - 19, 84, 9, '#c8a070'); R(x + 4, ys - 19, 84, 1, '#e0bc8c'); pxEll(k, x + 46, ys - 14, 8, 3, '#d83a2e');   // pizza boxes
-        R(0, ys, hw, 4, 'rgba(190,232,240,0.92)'); R(0, ys, hw, 1, '#ffffff'); R(0, ys + 4, hw, 2, '#86a8b6');                    // the shelf itself, its glass edge toward us
-      } else {
-        const B = VH;
-        let x = X(0.0);                                                                                     // a carton of milk
-        R(x, B - 178, 74, 178, '#f8f8f4'); R(x + 58, B - 178, 16, 178, '#d6dce2'); for (let q = 0; q < 26; q++) { R(x + q * 0.5, B - 179 - q, 58 - q * 0.5, 1, '#eeeeea'); R(x + 58 - q * 0.0, B - 179 - q, 16 - q * 0.5, 1, '#c6ccd4'); }
-        R(x + 12, B - 214, 50, 10, '#f8f8f4'); R(x + 12, B - 205, 50, 1, '#c6ccd4'); R(x, B - 178, 74, 1, '#c6ccd4');
-        word('MILK', x + 6, B - 172, 2, '#3a7ad0'); R(x, B - 152, 58, 12, '#3a7ad0'); R(x + 58, B - 152, 16, 12, '#2e62a8'); [[14, 96, 9, 7], [38, 104, 12, 8], [24, 78, 7, 5], [46, 84, 6, 6], [12, 62, 8, 6], [40, 60, 10, 6]].forEach(function (g) { pxEll(k, x + g[0], B - g[1], g[2], g[3], '#2a2a34'); });
-        x = X(0.17);                                                                                        // leftovers, stacked, and last night's takeaway on top
-        [['#e8862e', '#d83a3a', 0], ['#6aa84a', '#3a7ad0', 8], ['#8a5a34', '#3a9a5a', -4]].forEach(function (g, n) { const yy = B - 4 - n * 54, xx = x + g[2]; R(xx, yy - 46, 104, 46, 'rgba(226,238,244,0.9)'); R(xx + 4, yy - 30, 96, 28, g[0]); for (let q = 6; q < 98; q += 9) pxEll(k, xx + q + (n * 3) % 5, yy - 30, 5, 3, g[0]); R(xx + 4, yy - 44, 3, 40, 'rgba(255,255,255,0.7)'); R(xx, yy - 46, 104, 1, '#ffffff'); R(xx - 3, yy - 54, 110, 9, g[1]); R(xx - 3, yy - 54, 110, 2, 'rgba(255,255,255,0.4)'); R(xx - 3, yy - 47, 110, 2, 'rgba(0,0,0,0.2)'); });
-        { const tx = x + 26, ty = B - 170; for (let q = 0; q < 40; q++) R(tx + 6 - q * 0.15, ty - 40 + q, 44 + q * 0.3, 1, '#f8f6ee'); R(tx + 40, ty - 40, 10, 40, 'rgba(0,0,0,0.10)'); for (let q = 0; q < 3; q++) { R(tx + 14 + q * 3, ty - 30 + q * 7, 24 - q * 6, 3, '#d83a2e'); R(tx + 12 + q * 3, ty - 28 + q * 7, 3, 3, '#d83a2e'); R(tx + 37 - q * 3, ty - 28 + q * 7, 3, 3, '#d83a2e'); } R(tx + 24, ty - 12, 5, 6, '#d83a2e'); R(tx + 4, ty - 44, 48, 5, '#e8e6de'); pxLine(k, tx + 8, ty - 44, tx + 28, ty - 62, 1, '#8a909c'); pxLine(k, tx + 28, ty - 62, tx + 48, ty - 44, 1, '#8a909c'); }
-        x = X(0.4);                                                                                         // a pineapple
-        pxEll(k, x + 32, B - 70, 34, 70, '#d89a2a'); pxEll(k, x + 26, B - 80, 24, 56, '#e8b23a'); for (let q = -70; q < 80; q += 14) for (let i = 0; i <= 60; i++) { const yy = q - 30 + i, dx = i - 30; if (dx * dx / (33 * 33) + yy * yy / (69 * 69) < 1) { R(x + 2 + i, B - 70 + yy, 1, 1, '#9a6a1a'); R(x + 62 - i, B - 70 + yy, 1, 1, '#9a6a1a'); } }   // the criss-cross, kept inside the fruit
-        R(x - 6, B, 80, 4, 'rgba(0,0,0,0)'); [[-22, 46, '#3a8a3a'], [22, 46, '#3a8a3a'], [-12, 62, '#4ea04a'], [12, 62, '#4ea04a'], [-30, 26, '#2e7230'], [30, 26, '#2e7230'], [0, 74, '#5ab456'], [-6, 50, '#5ab456'], [7, 54, '#4ea04a']].forEach(function (g) { for (let q = 0; q < 40; q++) { const t = q / 40; R(x + 32 + g[0] * t - 5 * (1 - t), B - 138 - g[1] * t - (g[0] ? 0 : 0), 10 * (1 - t) + 1, 2, g[2]); } });
-        x = X(0.55);                                                                                        // a big bottle of cola
-        R(x, B - 160, 50, 160, '#3a1e14'); pxEll(k, x + 25, B - 160, 25, 26, '#3a1e14'); R(x + 16, B - 208, 18, 30, '#4a2a1c'); R(x + 14, B - 218, 22, 11, '#d83a2e'); R(x + 14, B - 218, 22, 2, '#f06a5a'); R(x + 14, B - 205, 22, 2, '#c8d0d8');
-        R(x + 5, B - 176, 5, 170, 'rgba(255,255,255,0.22)'); R(x + 13, B - 150, 2, 140, 'rgba(255,255,255,0.12)'); R(x, B - 132, 50, 44, '#d83a2e'); R(x, B - 132, 50, 2, '#f4f0e0'); R(x, B - 90, 50, 2, '#f4f0e0'); pxEll(k, x + 25, B - 110, 16, 12, '#f4f0e0'); pxEll(k, x + 25, B - 110, 11, 7, '#d83a2e');
-        x = X(0.69);                                                                                        // beer, by the six
-        for (let n = 0; n < 3; n++) { const bx = x + 6 + n * 38; R(bx, B - 150, 32, 150, '#6a3e18'); pxEll(k, bx + 16, B - 150, 16, 22, '#6a3e18'); R(bx + 10, B - 212, 12, 46, '#6a3e18'); R(bx + 9, B - 218, 14, 7, '#e8c060'); R(bx + 9, B - 218, 14, 2, '#fff0b0'); R(bx + 4, B - 168, 4, 150, '#a06a2e'); R(bx + 11, B - 206, 2, 36, '#a06a2e'); R(bx + 10, B - 200, 12, 16, '#f4f0e0'); R(bx + 10, B - 196, 12, 3, '#d8a020'); }
-        R(x, B - 118, 126, 118, '#c88a3a'); R(x, B - 118, 126, 3, '#e0a858'); R(x + 122, B - 118, 4, 118, '#a06a2a'); R(x + 40, B - 118, 1, 118, '#a8722e'); R(x + 80, B - 118, 1, 118, '#a8722e');
-        pxEll(k, x + 63, B - 76, 40, 26, '#f4f0e0'); pxEll(k, x + 63, B - 76, 36, 22, '#2e6a3a'); word('BEER', x + 41, B - 83, 2, '#f4e8b0');
-        x = X(0.95);                                                                                        // a jug of juice
-        R(x, B - 150, 64, 150, 'rgba(226,238,244,0.85)'); R(x + 3, B - 118, 58, 118, '#f09a2a'); R(x + 3, B - 118, 58, 3, '#f8c060'); R(x + 6, B - 146, 5, 140, 'rgba(255,255,255,0.6)'); R(x - 2, B - 160, 68, 11, '#3a7ad0'); R(x - 2, B - 160, 68, 2, '#6aa0e8'); R(x + 62, B - 124, 16, 6, 'rgba(226,238,244,0.9)'); R(x + 74, B - 124, 6, 70, 'rgba(226,238,244,0.9)'); R(x + 62, B - 58, 16, 6, 'rgba(226,238,244,0.9)');
-        x = X(1.12); R(x, B - 190, 60, 190, '#f8f8f4'); R(x, B - 170, 60, 22, '#d83a2e');                   // and whatever is past the end of the shelf
+    yard: function (k, hw, li, r) {
+      const base = VH + 4, far = ['#4c8a58', '#579662', '#437c50', '#62a068', '#4f9160'], near = ['#2c6632', '#357438', '#255a2e', '#3f7e3a', '#2f6c2a', '#3a7a44'];
+      const pick = function (a) { return a[(r() * a.length) | 0]; };
+      if (li === 0) {                                                     // the far lawn: a hazy wall of grass and one daisy
+        for (let x = -6; x < hw + 6; x += 5 + (r() * 7 | 0)) { const c = pick(far); blade(k, x, base, VH * (0.42 + r() * 0.3), 8 + (r() * 7 | 0), (r() - 0.5) * 0.5, c, shadeHex(c, 1.14)); }
+        const dx = Math.round(hw * 0.3), dy = Math.round(VH * 0.36); pxLine(k, dx, base, dx + 6, dy, 5, '#5a9a62');
+        for (let a = 0; a < 12; a++) pxEll(k, dx + 6 + Math.cos(a * 0.5236) * 20, dy + Math.sin(a * 0.5236) * 16, 9, 6, a & 1 ? '#e4e8e0' : '#f2f4ee');
+        pxEll(k, dx + 6, dy, 10, 8, '#e8be44'); pxEll(k, dx + 4, dy - 2, 5, 3, '#f4d87a');
+      } else {                                                            // nearer blades; the ant walks behind these (see drawAnt)
+        for (let x = -6; x < hw + 6; x += 8 + (r() * 10 | 0)) { const c = pick(near); blade(k, x, base, VH * (0.34 + r() * 0.3), 10 + (r() * 8 | 0), (r() - 0.5) * 0.6, shadeHex(c, 0.86), c); }
+        for (let x = -6; x < hw + 6; x += 10 + (r() * 12 | 0)) { const c = pick(near); blade(k, x, base, VH * (0.24 + r() * 0.3), 11 + (r() * 9 | 0), (r() - 0.5) * 0.7, c, shadeHex(c, 1.16)); }
       }
     },
+    fridge: function () { fridgeLoad(); },                                  // painted by fridgeBuild, as soon as its parts have loaded
     city: function (k, hw, li, r, L) {                                    // a skyline: towers with setbacks, masts, water tanks and lit windows
       const night = ENV.time === 'night' ? 0.45 : ENV.time === 'dusk' || ENV.sky === 'storm' ? 0.28 : ENV.time === 'dawn' ? 0.1 : 0, lit = '#ffd97a', dark = shadeHex(L[0], 0.8);
       let x = -4;

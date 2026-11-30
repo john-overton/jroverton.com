@@ -13,10 +13,10 @@
     hudDirty = true; snd('weapon');
   }
   let eagleT = 12;
-  const CALLS = { mountain: ['eagle', 20, 25], beach: ['gull', 7, 18] };   // bed -> a call heard over it now and then: [sound, shortest gap, spread]
+  const CALLS = { mountain: ['eagle', 20, 25], beach: ['gull', 7, 18], desert: ['cicada', 12, 20, true] };   // bed -> a call heard over it now and then: [sound, shortest gap, spread, by day only]
   function step() {
     time += DT;
-    if (CALLS[ambSet]) { eagleT -= DT; if (eagleT <= 0) { const c = CALLS[ambSet]; eagleT = c[1] + Math.random() * c[2]; snd(c[0]); } }   // sound only, so it stays off the shared dice
+    if (CALLS[ambSet]) { eagleT -= DT; if (eagleT <= 0) { const c = CALLS[ambSet]; eagleT = c[1] + Math.random() * c[2]; if (!c[3] || ENV.time !== 'night') snd(c[0]); } }   // sound only, so it stays off the shared dice
     for (const k in held) { const h = held[k]; h.t += DT; if (h.t > 0.28) { h.acc += DT * (h.t > 1.2 ? 60 : 28); while (h.acc >= 1) { h.acc--; nudge(k, 1); } } }
     tick();
     updateGrains();

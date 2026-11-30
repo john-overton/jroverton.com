@@ -1,3 +1,5 @@
+> Granny has since been replaced: `granny-0.png` to `granny-3.png` are now cut from John's own sprite sheet (206 x 233, mouth near 82,50). What follows about the granny frames, `remake_granny.py`, `granny-review.png` and the granny in `preview.png` describes the earlier Codex version, which is gone.
+
 # Cheese room backdrop sprites
 
 ## Granny — round two (current)
