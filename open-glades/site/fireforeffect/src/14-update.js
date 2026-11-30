@@ -13,12 +13,13 @@
     hudDirty = true; snd('weapon');
   }
   let eagleT = 12;
-  const CALLS = { mountain: ['eagle', 20, 25], beach: ['gull', 7, 18], desert: ['cicada', 12, 20, true] };   // bed -> a call heard over it now and then: [sound, shortest gap, spread, by day only]
+  const CALLS = { mountain: ['eagle', 20, 25], beach: ['gull', 7, 18], desert: ['cicada', 12, 20, true], 'city-day': ['horn', 6, 16], 'city-night': ['horn', 9, 22] };   // bed -> a call heard over it now and then: [sound, shortest gap, spread, by day only]
   function step() {
     time += DT;
     if (CALLS[ambSet]) { eagleT -= DT; if (eagleT <= 0) { const c = CALLS[ambSet]; eagleT = c[1] + Math.random() * c[2]; if (!c[3] || ENV.time !== 'night') snd(c[0]); } }   // sound only, so it stays off the shared dice
     for (const k in held) { const h = held[k]; h.t += DT; if (h.t > 0.28) { h.acc += DT * (h.t > 1.2 ? 60 : 28); while (h.acc >= 1) { h.acc--; nudge(k, 1); } } }
     tick();
+    if (ENV.b.city) { if (tickN % 4 === 0) cityStand(); if (tickN % 12 === 0) cityLights(); }
     updateGrains();
     const falling = updateTanks();
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -47,7 +48,7 @@
       shake = Math.max(shake, 3 * (1 - q));
     }
     for (let i = floats.length - 1; i >= 0; i--) { floats[i].t += DT; if (floats[i].t > 1.3) floats.splice(i, 1); }
-    for (let i = 0; i < clouds.length; i++) { const c = clouds[i]; c.x += (wind * 0.5 + 0.6) * c.k * DT; if (c.x > VW + 10) c.x = -c.c.width; if (c.x < -c.c.width - 10) c.x = VW; }
+    for (let i = 0; i < clouds.length; i++) { const c = clouds[i]; c.x += (wind * 0.5 + 0.6) * c.k * DT; if (c.x > SW + 10) c.x = -c.c.width; if (c.x < -c.c.width - 10) c.x = SW; }
     if (shake > 0) shake = Math.max(0, shake - DT * 22);
     if (bannerT > 0) { bannerT -= DT; if (bannerT <= 0) el('banner').classList.remove('on'); }
     updateWeather();
@@ -56,13 +57,14 @@
     if (state === 'aim' && ai) updateAI();
     updateMines();
     for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
-    if (state === 'flight') { updateSalvo(); updateShots(); updateBullets(); updateStrikes(); if (!salvo && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
+    if (shocks.length) updateShocks();
+    if (state === 'flight') { updateCooks(); updateSalvo(); updateShots(); updateBullets(); updateStrikes(); if (!salvo && !cooks.length && !shocks.length && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
     else if (state === 'settle') {
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
       const calm = !falling && !fused;   // only what decides the turn: tanks at rest and no mine about to go off. Debris, smoke, water and fire carry on into the next turn.
-      if (calm && stT > 0.9 && NET.on && !netAuth(cur)) { killDead(); NET.ready = true; }   // watching someone else's turn: wait to be told how it ended
-      else if (calm && stT > 0.9) { if (killDead()) { stT = 0; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; payPot(); beginTurn(cur); } else { again = false; nextTurn(); } }
+      if (calm && stT > 0.9 && NET.on && !netAuth(cur)) { killDead(true); NET.ready = true; }   // watching someone else's turn: wait to be told how it ended
+      else if (calm && stT > 0.9) { const kd = killDead(); if (kd) { stT = kd === 1 ? 0.45 : 0.15; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; payPot(); beginTurn(cur); } else { again = false; nextTurn(); } }
     }
     followCam();
   }

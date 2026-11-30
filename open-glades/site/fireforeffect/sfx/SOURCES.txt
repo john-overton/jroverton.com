@@ -20,3 +20,25 @@ beach.mp3          from "3. waves, close recording, beach, portugal.WAV" by VMan
 gull-1 to gull-5   from "Seagulls_Circling.wav" by ahill86                        https://freesound.org/s/207131/
 cicada-1, cicada-2 from "Animal_Cicada_Solo_Loop.wav" by Nox_Sound                https://freesound.org/s/515053/
 cicada-3, cicada-4 from "singleCicada.wav" by gabytoledosci                       https://freesound.org/s/401977/
+Generated with ElevenLabs sound generation (eleven_text_to_sound_v2), 2026-11-29, then trimmed and levelled:
+boom-s-1 to boom-s-3  small explosions (cluster bomblets, grenades)          ElevenLabs sound generation
+boom-m-1 to boom-m-3  medium explosions (shells, air bombs)                 ElevenLabs sound generation
+boom-l-1 to boom-l-3  large explosions (heavy shells, bunker buster, tanks) ElevenLabs sound generation
+nuke-1, nuke-2        nuclear detonations with a long rolling tail           ElevenLabs sound generation
+mg-1 to mg-4          single machine-gun shots cut from one generated clip   ElevenLabs sound generation
+laser-1, laser-2      the lance's laser beam                                ElevenLabs sound generation
+plasma-1, plasma-2    the plasma cutter                                     ElevenLabs sound generation
+ion-1, ion-2          the ion cannon's beam                                 ElevenLabs sound generation
+ioncharge-1           the ion cannon charging                               ElevenLabs sound generation
+plane-1, plane-2      airstrike jet flyby                                   ElevenLabs sound generation
+heli-1                helicopter rotor, made into a seamless loop           ElevenLabs sound generation
+
+city                  the City's bed: distant city hum (20 s loop)          https://freesound.org/s/495866/  City Ambience Distant Stereo, Yakobb1 (CC0)
+city-traffic          cars and buses passing, layered over the bed          https://freesound.org/s/805343/  High Street Evening Traffic, Colonnades (CC0)
+city-people           a crowd talking, layered over the bed                 https://freesound.org/s/867051/  Medium Crowd Walla, IENBA (CC0)
+city-birds            street sparrows, by day only                          https://freesound.org/s/223659/  sparrows spring street, Trautwein (CC0)
+horn-1                a single car horn, heard now and then in the City     https://freesound.org/s/349922/  Car Horn Honk, DeVern (CC0)
+horn-2                a short beep                                          https://freesound.org/s/164625/  Car_horn_short (CC0)
+horn-3                a double horn                                         https://freesound.org/s/705723/  Double car horn, mudflea2 (CC0)
+horn-4                beeps                                                 https://freesound.org/s/254678/  Car Horn Beeps, hsaunier10 (CC0)
+horn-5                several cars: beep, beep-beep, beeeeep (a mix)        the three above, plus https://freesound.org/s/517673/ Car Horn, danlucaz and https://freesound.org/s/569613/ Car Horn_Irritated driver, wanaki (both CC0)

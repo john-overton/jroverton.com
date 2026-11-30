@@ -2,11 +2,12 @@
   let last = 0, acc = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    layoutCheck();
     if (AU && AU.music) AU.music(state === 'menu' ? 'menu' : state === 'shop' ? 'shop' : null);
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     const w = watching(); if (w !== watch) { watch = w; hudDirty = true; }
     const sp = watch ? fast : 1;
-    if (!paused) { acc += dt * sp; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 3 * sp && (n < 3 || performance.now() - t0 < 14)) { step(); acc -= DT; n++; } if (acc > DT) acc = 0; }
+    if (!paused) { acc += dt * sp; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 3 * sp && (n < 3 || performance.now() - t0 < (sp > 1 ? 30 : 14))) { step(); acc -= DT; n++; } if (acc > DT) acc = 0; }
     draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'over' ? 0 : dt * sp);
   }
 
@@ -30,7 +31,7 @@
   window.FFE = {
     get state() { return state; }, get tanks() { return tanks; }, get cur() { return cur; }, get wind() { return wind; }, set wind(v) { wind = v; },
     get moves() { return moves; }, get fireN() { return fireN; }, get bullets() { return bullets; }, get mines() { return mines; }, get strikes() { return strikes; }, get planes() { return planes; }, get balls() { return balls; }, get grains() { return grains; }, get shots() { return shots; }, get W() { return W; }, H: H, get G() { return G; },
-    get view() { return { S: S, VW: VW, VH: VH, camX: camX, camY: camY }; },
+    get view() { return { S: S, VW: VW, VH: VH, camX: camX, camY: camY, zoom: zEff, want: zoom, k: pxK(), vx: vx, vy: vy, hold: camHold }; }, camMove: camMove, stepOnce: step, drawOnce: draw,
     get net() { return NET; }, get seats() { return seats; }, get kinds() { return kinds; }, KINDS: KINDS, netOpen: netOpen, hostStart: hostStart, get shopPl() { return shopPl; },
     get says() { return says; }, get pot() { return pot; },
     start: start, startGame: startGame, shopNext: shopNext, nextRound: nextRound, get players() { return players; }, get round() { return round; }, get sides() { return sides; }, get setup() { return setup; }, useItem: useItem, item: item, moveTank: moveTank, plan: plan, simShot: simShot, step: step, WEAPONS: WEAPONS, ITEMS: ITEMS, get final() { return final; },

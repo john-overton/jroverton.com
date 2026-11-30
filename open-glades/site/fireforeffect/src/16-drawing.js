@@ -16,18 +16,19 @@
     return (planeSpr[dir] = c);
   }
   // what a player drives. Looks only, bar the height that can be hit: every vehicle fires from the same place.
-  // band: the sprite row that takes the player's own colour in a team game (above the tracks; on the dome, under the white).
+  // Sprites are 30 across, twice the size the game first had; hh, len, py and px are still in the old half-size units and are doubled where used.
+  // band: the sprite rows that take the player's own colour in a team game (above the tracks; on the dome, under the white).
   // len, py: the gun's length and the height of its pivot. px: how far the pivot sits ahead of centre (negative is toward the rear).
   const KINDS = [
-    { name: "CLASSIC", band: 5, len: 9, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oLMMMdo....", "...oMMMMMMdo...", ".oooooooooooooo", "oLMMMMMMMMMMMdo", "oddddddddddddd.", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
-    { name: "ABRAMS", band: 4, len: 10, py: 6, hh: 7, gat: false, rows: ["..ooooo........", ".oLMMMMoooo....", ".oMMMMMMMMdoo..", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "oddkdkdkdkdkddo", ".owkwkwkwkwkwo.", "..ooooooooooo.."] },      // a low wedge turret: tall at the back, sloping to the gun
-    { name: "FIELD GUN", band: 3, len: 10, py: 6, hh: 7, gat: false, rows: [".....ooooo.....", "....oMdMdMo....", "...oMdMLMdMo...", "...oMMLWLMMo...", "...oMdMLMdMo...", ".dd.oMdMdMo....", "dd...ooooo....."] },
-    { name: "MARK I", band: 5, len: 7, py: 6, hh: 7, gat: false, rows: ["..ooooooooooo..", ".okkkkkkkkkkko.", "okMMMMMMMMMMMko", "okMLMMoooMMMdko", "okMMMMoWodMMdko", "okdMMMoooMMddko", ".okkkkkkkkkkko.", "..ooooooooooo.."] },
-    { name: "LEOPARD", band: 5, len: 10, py: 6, hh: 7, gat: false, rows: ["......oooo.....", "....ooLMMdoo...", "...oLMMMMMMdo..", "ooooooooooooooo", "oLMdMdMdMdMdMdo", "oddddddddddddd.", "owkwkwkwkwkwkwo", ".ooooooooooooo."] },
-    { name: "HOWITZER", band: 5, len: 12, py: 7, hh: 7, gat: false, rows: ["..ooooooooo....", ".oLMMMMMMMdo...", ".oMMMMMMMMdo...", ".oMMdMMMMMdo...", "ooooooooooooooo", "oLMMMMMMMMMMMdo", "okwkkwkkwkkwkko", ".okkkkkkkkkko.."] },
-    { name: "MECH", band: 4, len: 9, py: 8, hh: 10, gat: false, rows: ["....ooooooo....", "...oLMMMMMdo...", "...oMCCMMMdo...", "...oMMMMMMdo...", "...oddddddo....", "....oo..oo.....", "...oMo..oMo....", "...oMo..oMo....", "..oMo....oMo...", "..odo....odo...", ".oooo....oooo.."] },
-    { name: "GATLING DOME", band: 4, len: 7, py: 6, hh: 9, gat: true, rows: [".....ooooo.....", "....oWWWWWo....", "....oWWWWgo....", "....oWWWgGo....", "....oMMMMdo....", "...ooMMMMdoo...", "..oLMMMMMMMdo..", ".oooooooooooo..", ".okwkwkwkwkko..", "..oooooooooo..."] },
-    { name: "HIMARS", band: 4, len: 8, py: 5, px: -4, hh: 7, gat: false, pod: true, rows: ["...............", "..........oooo.", ".........oLCCdo", "oooooooooMMMMdo", "oLMMMMMMMMMMMdo", "oooooooooooooo.", ".okwo.okwo.okwo", "..oo...oo...oo."] }
+    { name: "CLASSIC", band: [9, 10], len: 9, py: 6, hh: 7, gat: false, rows: ["..........oooooooooo..........", ".........oLLLLLLLMMdo.........", "........oLMMMMMMMMMMdo........", ".......oLMMMMoMMMMMMMdo.......", "......oMMMMMoooMMMMMMMdo......", "......oddddddddddddddddo......", "..oooooooooooooooooooooooooo..", ".oLLLLLLLLLLLLLLLLLLLLLLLLMdo.", "oLMMMMMMMMMMMMMMMMMMMMMMMMMMdo", "oMMdMMMMdMMMMdMMMMdMMMMdMMMMdo", "oddddddddddddddddddddddddddddo", ".oooooooooooooooooooooooooooo.", "okwwkkwwkkwwkkwwkkwwkkwwkkwwko", "okwwkkwwkkwwkkwwkkwwkkwwkkwwko", ".okkkkkkkkkkkkkkkkkkkkkkkkkko.", "..oooooooooooooooooooooooooo.."] },
+    { name: "ABRAMS", band: [8, 9], len: 10, py: 6, hh: 7, gat: false, rows: ["....oooooooooo................", "...oLLLLLLLLLLooo.............", "..oLMMMMMMMMMMMMMoooo.........", "..oLMMoMMMMMMMMMMMMMMoooo.....", "..oMMMoMMMMMMMMMMMMMMMMMdoo...", "..oddddddddddddddddddddddddo..", "oooooooooooooooooooooooooooooo", "oLLLLLLLLLLLLLLLLLLLLLLLLLLMdo", "oLMMMMMMMMMMMMMMMMMMMMMMMMMMdo", "oMMMMMMMMMMMMMMMMMMMMMMMMMMddo", "oddddkddkddkddkddkddkddkddkddo", "oddddkddkddkddkddkddkddkddkddo", ".okwwkwwkwwkwwkwwkwwkwwkwwkko.", ".okwwkwwkwwkwwkwwkwwkwwkwwkko.", "..okkkkkkkkkkkkkkkkkkkkkkkko..", "...oooooooooooooooooooooooo..."] },      // a low wedge turret: tall at the back, sloping to the gun
+    { name: "FIELD GUN", band: [6], len: 10, py: 6, hh: 7, gat: false, rows: ["...........oooooooo...........", ".........ooMMMddMMMoo.........", "........oMMdMMddMMdMMo........", ".......oMMMMdMddMdMMMMo.......", ".......oMdMMMdLLdMMMdMo.......", "......oMMMddMLWWLMddMMMo......", "......oddddddLWWLddddddo......", "......oMMMddMLWWLMddMMMo......", "....ooooMdMMMdLLdMMMdMo.......", "...oddooMMMMdMddMdMMMMo.......", "..oddo..oMMdMMddMMdMMo........", ".oddo....ooMMMddMMMoo.........", "oddo.......oooooooo...........", "ooo..........................."] },
+    { name: "MARK I", band: [10, 11], len: 7, py: 6, hh: 7, gat: false, rows: ["....oooooooooooooooooooooo....", "...okkwkkwkkwkkwkkwkkwkkwko...", "..okkkkkkkkkkkkkkkkkkkkkkkko..", ".okkMMMMMMMMMMMMMMMMMMMMMMkko.", "okkMLLLLLLLLLLLLLLLLLLLLLMMkko", "okMLMMMMMMMooooooMMMMMMMMMdkwo", "okMMMMdMMMoWWWWgoMMMdMMMMMdkko", "okMMMMMMMMoWWggGodMMMMMMMMdkko", "okMMMMdMMMoggGGGodMMdMMMMMdkwo", "okMMMMMMMMMoooooodMMMMMMMMdkko", "okMdMMMMMMMMdddddMMMMMMMMddkko", "okkddddddddddddddddddddddddkko", ".okkkkkkkkkkkkkkkkkkkkkkkkkko.", "..okwkkwkkwkkwkkwkkwkkwkkwko..", "...okkkkkkkkkkkkkkkkkkkkkko...", "....oooooooooooooooooooooo...."] },
+    { name: "LEOPARD", band: [9, 10], len: 10, py: 6, hh: 7, gat: false, rows: ["............oooooooo..........", ".........oooLLLLLLLdooo.......", "........oLLMMMMMMMMMMMdoo.....", ".......oLMMMMoMMMMMMMMMMdo....", "......oLMMMMMoMMMMMMMMMMMdo...", "......oddddddddddddddddddo....", "oooooooooooooooooooooooooooooo", "oLLLLLLLLLLLLLLLLLLLLLLLLLLLdo", "oLMMdMMdMMdMMdMMdMMdMMdMMdMMdo", "oMMMdMMdMMdMMdMMdMMdMMdMMdMMdo", "oddddddddddddddddddddddddddddo", ".oooooooooooooooooooooooooooo.", "owwkwwkwwkwwkwwkwwkwwkwwkwwkwo", "owwkwwkwwkwwkwwkwwkwwkwwkwwkwo", ".okkkkkkkkkkkkkkkkkkkkkkkkkko.", "..oooooooooooooooooooooooooo.."] },
+    { name: "HOWITZER", band: [10, 11], len: 12, py: 7, hh: 7, gat: false, rows: ["....oooooooooooooooooo........", "...oLLLLLLLLLLLLLLLLLdo.......", "..oLMMMMMMMMMMMMMMMMMMdo......", "..oLMMMMMMMMMMMMMMMMMMdo......", "..oMMMoooMMMMMMMMMMMMMdo......", "..oMMMoCoMMMMdMMMMMMMMdo......", "..oMMMoooMMMMdMMMMMMMMdo......", "..oMMddddMMMMMMMMMMMdddo......", "oooooooooooooooooooooooooooooo", "oLLLLLLLLLLLLLLLLLLLLLLLLLLLdo", "oLMMMMMMMMMMMMMMMMMMMMMMMMMMdo", "oddddddddddddddddddddddddddddo", "okwwkkwwkkwwkkwwkkwwkkwwkkwwko", "okwwkkwwkkwwkkwwkkwwkkwwkkwwko", ".okkkkkkkkkkkkkkkkkkkkkkkkkko.", "..oooooooooooooooooooooooooo.."] },
+    { name: "MECH", band: [8], len: 9, py: 8, hh: 10, gat: false, rows: ["........oooooooooooooo........", ".......oLLLLLLLLLLLLLdo.......", "......oLMMMMMMMMMMMMMMdo......", "......oLMooooooooMMMMMdo......", "......oMMoCCCCCWoMMdMMdo......", "......oMMoCCCCCCoMMdMMdo......", "......oMMooooooooMMMMMdo......", "......oMMMMMMMMMMMMMMMdo......", "......oddddddddddddddddo......", ".......oooooooooooooooo.......", ".........oddo....oddo.........", "........oLMdo....oLMdo........", ".......oLMMo......oLMMo.......", ".......oMMdo......oMMdo.......", "......oLMdo........oLMdo......", "......oMMdo........oMMdo......", ".....oLMdo..........oLMdo.....", ".....oMMdo..........oMMdo.....", "....oMMdo............oMMdo....", "....oddo..............oddo....", "..ooooooo............ooooooo..", "..okkkkko............okkkkko.."] },
+    { name: "GATLING DOME", band: [8, 9], len: 7, py: 6, hh: 9, gat: true, rows: ["...........oooooooo...........", ".........ooWWWWWWWWoo.........", "........oWWWWWWWWWWggo........", ".......oWWWWWWWWWWgggGo.......", ".......oWWWWWWWWWggggGo.......", ".......oWWWWWWWWgggGGGo.......", ".......oWWWWWWggggGGGGo.......", ".......oooooooooooooooo.......", ".......oLMMMMMMMMMMMMdo.......", ".......oMMMMMMMMMMMMMdo.......", "......ooMMMdMMMMdMMMMdoo......", ".....oLLMMMMMMMMMMMMMMMdo.....", "....oLMMMMMMMMMMMMMMMMMMdo....", "...oMMMMMMMMMMMMMMMMMMMMMdo...", "..oooooooooooooooooooooooooo..", "..okwwkwwkwwkwwkwwkwwkwwkwko..", "..okwwkwwkwwkwwkwwkwwkwwkwko..", "...okkkkkkkkkkkkkkkkkkkkkko...", "....oooooooooooooooooooooo...."] },
+    { name: "HIMARS", band: [7, 8], len: 8, py: 5, px: -4, hh: 7, gat: false, pod: true, rows: ["..............................", "....................oooooooo..", "...................oLLLLLLLdo.", "..................oLMCCCCCCMdo", "..................oMMCCCCCWMdo", "oooooooooooooooooooMMMMMMMMMdo", "oLLLLLLLLLLLLLLLLLLMMMMMdMMMdo", "oLMMMMMMMMMMMMMMMMMMMMMMdMMMdo", "oMMdMMMMdMMMMdMMMMMMMMMMMMMMdo", "oddddddddddddddddddddddddddddo", "oooooooooooooooooooooooooooooo", "..okkkko....okkkko....okkkko..", ".okkwwkko..okkwwkko..okkwwkko.", ".okwwwwko..okwwwwko..okwwwwko.", ".okkwwkko..okkwwkko..okkwwkko.", "..oooooo....oooooo....oooooo.."] }
   ];
   // In a team game the four teams are red, blue, green and yellow, and every tank is painted in its team's colour
   // with one band in its player's own colour. In a free-for-all the two are the same colour, so no band shows.
@@ -37,17 +38,18 @@
   function tankSprite(team, kind, flip, accent) {       // team: the body colour. accent: the band colour, if different
     if (accent === team) accent = null;
     const key = team.name + kind + (flip ? 'f' : '') + (accent ? accent.name : ''); if (tankSpr[key]) return tankSpr[key];
-    const rows = KINDS[kind].rows, c = document.createElement('canvas'); c.width = 15; c.height = rows.length; const k = c.getContext('2d');
+    const rows = KINDS[kind].rows, c = document.createElement('canvas'); c.width = 30; c.height = rows.length; const k = c.getContext('2d');
     const col = { o: '#141226', L: team.lite, M: team.main, d: team.dark, k: '#2a2838', w: '#8a88a0', W: '#f7eedd', g: '#b4bcd2', G: '#6c7494', C: '#4ff0ff' };
-    const band = accent ? KINDS[kind].band : -1;
-    rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = y === band && 'LMd'.indexOf(r[x]) >= 0 ? accent.main : col[r[x]]; k.fillRect(flip ? 14 - x : x, y, 1, 1); } });
+    const band = accent ? KINDS[kind].band : [];
+    rows.forEach(function (r, y) { for (let x = 0; x < r.length; x++) if (r[x] !== '.') { k.fillStyle = band.indexOf(y) >= 0 && 'LMd'.indexOf(r[x]) >= 0 ? (r[x] === 'd' ? accent.dark : r[x] === 'L' ? accent.lite : accent.main) : col[r[x]]; k.fillRect(flip ? 29 - x : x, y, 1, 1); } });
     return (tankSpr[key] = c);
   }
   function line(x0, y0, x1, y1, col, wide, g) {            // g: another canvas context to draw on instead of the field
     x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
     const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
     g = g || cx; g.fillStyle = col;
-    for (;;) { g.fillRect(x0 - (wide ? 1 : 0), y0 - (wide ? 1 : 0), wide ? 3 : 1, wide ? 3 : 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+    const lw = wide === true ? 3 : wide || 1, lo = lw >> 1;                 // wide: true for 3 across, or a width
+    for (;;) { g.fillRect(x0 - lo, y0 - lo, lw, lw); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
   }
   function disc(x, y, r, col, dither) {
     cx.fillStyle = col; r = Math.round(r); if (r < 1) { cx.fillRect(x, y, 1, 1); return; }
@@ -59,48 +61,63 @@
   }
   const FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111', '-': '000000111000000' };
   function digits(str, x, y, col) {
-    x = Math.round(x - str.length * 2); y = Math.round(y);
+    x = Math.round(x - str.length * 4); y = Math.round(y);                // drawn at double size, to be read on a phone
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < str.length; i++) {
       const g = FONT[str[i]]; if (!g) continue;
       for (let k = 0; k < 15; k++) if (g[k] === '1') {
-        const px = x + i * 4 + (k % 3), py = y + ((k / 3) | 0);
-        if (pass === 0) { cx.fillStyle = '#141226'; cx.fillRect(px - 1, py - 1, 3, 3); } else { cx.fillStyle = col; cx.fillRect(px, py, 1, 1); }
+        const px = x + (i * 4 + (k % 3)) * 2, py = y + ((k / 3) | 0) * 2;
+        if (pass === 0) { cx.fillStyle = '#141226'; cx.fillRect(px - 1, py - 1, 4, 4); } else { cx.fillStyle = col; cx.fillRect(px, py, 2, 2); }
       }
     }
   }
   // the gun of vehicle K (or its rocket pod, or gatling tip) raised to `deg`, from the vehicle's ground point x, y, on context g
-  function drawBarrel(g, x, y, K, deg, team, flash) {
-    if (K.px) x += deg > 90 ? -K.px : K.px;                       // the vehicle turns round to aim left, and the pivot goes with it
-    const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), bx = x + ca * K.len, by = y - K.py - sa * K.len;
-    line(x, y - K.py, bx, by, '#141226', true, g);
-    line(x, y - K.py, bx, by, flash ? '#ffffff' : K.gat ? '#b4bcd2' : team.dark, false, g);
-    if (K.pod) { for (let q = -2; q <= 2; q++) line(x - sa * q - ca * 2, y - K.py - ca * q + sa * 2, bx - sa * q, by - ca * q, Math.abs(q) === 2 ? '#141226' : flash ? '#ffffff' : q ? team.main : team.dark, false, g); g.fillStyle = '#141226'; g.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 2, 2); }   // a rocket pod, not a barrel
-    if (K.gat) { g.fillStyle = '#141226'; g.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3); g.fillStyle = '#f7eedd'; g.fillRect(Math.round(bx) - ((time * 30 | 0) & 1), Math.round(by), 1, 1); }
+  function drawBarrel(g, x, y, K, deg, team, flash, sc) {              // sc: 2 on the field, where everything is drawn double; 1 for the menu icon
+    sc = sc || 1; const len = K.len * sc, py = K.py * sc;
+    if (K.px) x += (deg > 90 ? -K.px : K.px) * sc;                       // the vehicle turns round to aim left, and the pivot goes with it
+    const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), bx = x + ca * len, by = y - py - sa * len;
+    line(x, y - py, bx, by, '#141226', sc > 1 ? 5 : true, g);
+    line(x, y - py, bx, by, flash ? '#ffffff' : K.gat ? '#b4bcd2' : team.dark, sc > 1 ? 3 : false, g);
+    if (K.pod) { for (let q = -2 * sc; q <= 2 * sc; q++) line(x - sa * q - ca * 2 * sc, y - py - ca * q + sa * 2 * sc, bx - sa * q, by - ca * q, Math.abs(q) === 2 * sc ? '#141226' : flash ? '#ffffff' : Math.abs(q) >= sc ? team.main : team.dark, false, g); g.fillStyle = '#141226'; g.fillRect(Math.round(bx) - sc, Math.round(by) - sc, 2 * sc, 2 * sc); }   // a rocket pod, not a barrel
+    if (K.gat) { g.fillStyle = '#141226'; g.fillRect(Math.round(bx) - sc - (sc >> 1), Math.round(by) - sc - (sc >> 1), 3 * sc, 3 * sc); g.fillStyle = '#f7eedd'; g.fillRect(Math.round(bx) - ((time * 30 | 0) & 1) * sc, Math.round(by), sc, sc); }
   }
   // a vehicle for the setup menu: facing right with its gun raised 35 degrees, as an image URL
   const tankIco = {};
   function tankIcon(team, kind, accent) {
     const key = team.name + kind + (accent && accent !== team ? accent.name : ''); if (tankIco[key]) return tankIco[key];
-    const spr = tankSprite(team, kind, false, accent), c = document.createElement('canvas'); c.width = 20; c.height = 16;
-    const g = c.getContext('2d'); drawBarrel(g, 7, 16, KINDS[kind], 35, team, false); g.drawImage(spr, 0, 16 - spr.height);
+    const spr = tankSprite(team, kind, false, accent), c = document.createElement('canvas'); c.width = 40; c.height = 32;
+    const g = c.getContext('2d'); drawBarrel(g, 14, 32, KINDS[kind], 35, team, false, 2); g.drawImage(spr, 0, 32 - spr.height);
     return (tankIco[key] = c.toDataURL());
   }
+  // the same sprite, knocked about: n scorched dents (always the same ones for a given tank, so they build up as it is hit)
+  function battered(spr, seed, n, flip) {
+    const key = seed + '_' + n; spr.bat = spr.bat || {}; if (spr.bat[key]) return spr.bat[key];
+    const c = document.createElement('canvas'); c.width = spr.width; c.height = spr.height; const g = c.getContext('2d'), r = rngOf(seed * 97 + 13);
+    g.drawImage(spr, 0, 0); g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < n; i++) {
+      const x0 = 2 + (r() * 25 | 0), x = flip ? 28 - x0 : x0, y = 1 + (r() * Math.max(1, spr.height - 6) | 0), big = r() < 0.4;
+      g.fillStyle = 'rgba(70,40,34,.75)'; g.fillRect(x - 1, y - 1, big ? 5 : 4, big ? 4 : 3); g.fillRect(x, y - 2, big ? 3 : 2, big ? 6 : 5);
+      g.fillStyle = '#1c1826'; g.fillRect(x, y, big ? 3 : 2, big ? 2 : 1); g.fillRect(x + 1, y - 1, 1, big ? 4 : 3);
+      g.fillStyle = '#c8ccd8'; g.fillRect(x + (big ? 3 : 2), y - 1, 1, 1);
+    }
+    return (spr.bat[key] = c);
+  }
   function drawTank(t) {
-    const x = t.x - camXi, y = t.y - camYi, a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], ca = Math.cos(a), sa = Math.sin(a), body = bodyCol(t), spr = tankSprite(body, t.kind || 0, t.a > 90, t.team);
-    const bx = x + ca * K.len, by = y - K.py - sa * K.len;
-    drawBarrel(cx, x, y, K, t.a, body, t.flash > 0);
-    cx.drawImage(spr, x - 7, y - spr.height);
-    if (t.flash > 0 && ((t.flash * 20) | 0) & 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - 6, y - spr.height + 1, 13, spr.height - 2); }
+    const x = t.x - camXi, y = t.y - camYi, a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], ca = Math.cos(a), sa = Math.sin(a), body = bodyCol(t), dents = Math.min(9, (100 - t.hp) / 10 | 0), spr0 = tankSprite(body, t.kind || 0, t.a > 90, t.team), spr = dents > 0 ? battered(spr0, tanks.indexOf(t) + 1, dents, t.a > 90) : spr0;
+    const sh2 = spr.height;
+    drawBarrel(cx, x, y, K, t.a, body, t.flash > 0, 2);
+    cx.drawImage(spr, x - 14, y - sh2);
+    if (t.hp < 25) for (let i = 0; i < 4; i++) { const fx = x - 9 + i * 6 + ((i * 7 + tanks.indexOf(t) * 3) % 4), fh = 3 + ((time * 14 + i * 2.3) % 4 | 0), fy = y - sh2 + 3 + (i & 1) * 3; cx.fillStyle = '#d8483e'; cx.fillRect(fx - 1, fy - fh, 3, fh + 1); cx.fillStyle = '#ff9a3c'; cx.fillRect(fx, fy - fh + 1, 2, fh); cx.fillStyle = '#ffe27a'; cx.fillRect(fx, fy - 1, 1, 2); }   // burning
+    if (t.flash > 0 && ((t.flash * 20) | 0) & 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - 12, y - sh2 + 2, 26, sh2 - 4); }
     if (t.chute) {
-      line(x - 8, y - 21, x - 3, y - 8, '#b9aecf'); line(x + 8, y - 21, x + 3, y - 8, '#b9aecf');
-      for (let dx = -9; dx <= 9; dx++) { const hy = Math.round(Math.sqrt(81 - dx * dx) * 0.7); cx.fillStyle = ((dx + 9) / 3 | 0) & 1 ? '#e0524a' : '#f7eedd'; cx.fillRect(x + dx, y - 22 - hy, 1, hy + 1); }
+      line(x - 16, y - 42, x - 6, y - 16, '#b9aecf'); line(x + 16, y - 42, x + 6, y - 16, '#b9aecf');
+      for (let dx = -18; dx <= 18; dx++) { const hy = Math.round(Math.sqrt(324 - dx * dx) * 0.7); cx.fillStyle = ((dx + 18) / 6 | 0) & 1 ? '#e0524a' : '#f7eedd'; cx.fillRect(x + dx, y - 44 - hy, 1, hy + 1); }
     }
     if (t.sh) {
       const s = t.sh, q = s.hp / s.max; cx.fillStyle = s.flash > 0 ? '#ffffff' : s.col;
-      if (s.kind === 'canopy') { cx.fillRect(x - 11, y - 18, 23, 2); cx.fillStyle = '#565c78'; cx.fillRect(x - 11, y - 16, 1, 16); cx.fillRect(x + 11, y - 16, 1, 16); cx.fillRect(x - 11, y - 16, 23 * q | 0, 1); }
-      else for (let i = 0; i <= 44; i++) { if (((i * 7) % 10) / 10 > q + 0.12) continue; const a = i / 44 * Math.PI, c = Math.cos(a), sn = Math.sin(a); cx.fillRect(Math.round(x + c * 12), Math.round(y - 4 - sn * 12), 1, 1); if (s.kind === 'heavy' || (s.kind === 'spring' && (i & 1))) cx.fillRect(Math.round(x + c * 13.5), Math.round(y - 4 - sn * 13.5), 1, 1); }
+      if (s.kind === 'canopy') { cx.fillRect(x - 22, y - 36, 45, 4); cx.fillStyle = '#565c78'; cx.fillRect(x - 22, y - 32, 2, 32); cx.fillRect(x + 21, y - 32, 2, 32); cx.fillRect(x - 22, y - 32, 45 * q | 0, 2); }
+      else for (let i = 0; i <= 64; i++) { if (((i * 7) % 10) / 10 > q + 0.12) continue; const a = i / 64 * Math.PI, c = Math.cos(a), sn = Math.sin(a); cx.fillRect(Math.round(x + c * 24), Math.round(y - 8 - sn * 24), 2, 2); if (s.kind === 'heavy' || (s.kind === 'spring' && (i & 1))) cx.fillRect(Math.round(x + c * 27), Math.round(y - 8 - sn * 27), 2, 2); }
     }
-    if (t.flash > 0 && ((t.flash * 20) | 0) & 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - 6, y - 7, 13, 6); }
+    if (t.flash > 0 && ((t.flash * 20) | 0) & 1) { cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - 12, y - 14, 26, 12); }
   }
   // Flash lighting. Each light casts rays outward through the air; a ray lights the first few pixels of
   // whatever ground it strikes and stops there, so only surfaces facing the blast light up and anything
@@ -128,34 +145,38 @@
     }
   }
   function drawTerrain() {
-    castLights();
-    let p = 0; const x0 = Math.max(0, -camXi), x1 = Math.min(VW, W - camXi);
-    for (let vy = 0; vy < VH; vy++) {
-      const wy = vy + camYi;
-      if (wy < 0 || wy >= H || x1 <= x0) { buf.fill(0, p, p + VW); p += VW; continue; }
+    castLights(); blinkFrame();
+    // only the part of the frame that is in view is worked out and copied across: at the usual zoom that is under half of it
+    const wx0 = Math.max(0, Math.floor(camOX) - 4), wx1 = Math.min(VW, Math.ceil(camOX + VW / zEff) + 4), wy0 = Math.max(0, Math.floor(camOY) - 4), wy1 = Math.min(VH, Math.ceil(camOY + VH / zEff) + 4);
+    const x0 = Math.max(wx0, -camXi), x1 = Math.min(wx1, W - camXi);
+    for (let vy = wy0; vy < wy1; vy++) {
+      const wy = vy + camYi, p = vy * VW;
+      if (wy < 0 || wy >= H || x1 <= x0) { buf.fill(0, p + wx0, p + wx1); continue; }
       const row = wy * W + camXi;
-      if (x0 > 0) buf.fill(0, p, p + x0);
+      if (x0 > wx0) buf.fill(0, p + wx0, p + x0);
       for (let vx = x0; vx < x1; vx++) {
         const c = G[row + vx];
         let col = c === 0 ? 0 : ((c & 7) === WATER && (wy === 0 || G[row + vx - W] === 0)) ? WSURF : (c & 7) === FIRE ? PAL[FIRE | Math.min(7, (c >> 3) + (((vx * 7 + wy * 3 + (tickN >> 1)) & 3) === 0 ? 2 : 0)) << 3] : PAL[c];
+        if (blinkAny && c === LIT && blinkDark[cityBld[row + vx - wy * W] & 255]) col = PAL[GLASS];   // this tower's lights are out for a moment
         if (lumUsed && col !== 0) {
           const l = lum[p + vx] & 0xf0;                                  // stepped, to keep the pixel look
           if (l) { const r = col & 255, g = col >> 8 & 255, b = col >> 16 & 255; col = ((col & 0xff000000) | (b + ((Math.max(b, 170) - b) * l >> 8)) << 16 | (g + ((235 - g) * l >> 8)) << 8 | (r + ((255 - r) * l >> 8))) >>> 0; }
         }
         buf[p + vx] = col;
       }
-      if (x1 < VW) buf.fill(0, p + x1, p + VW);
-      p += VW;
+      if (x1 < wx1) buf.fill(0, p + x1, p + wx1);
     }
-    tctx.putImageData(img, 0, 0); cx.drawImage(tcv, 0, 0);
+    const ww = wx1 - wx0, wh = wy1 - wy0; if (ww > 0 && wh > 0) { tctx.putImageData(img, 0, 0, wx0, wy0, ww, wh); cx.drawImage(tcv, wx0, wy0, ww, wh, wx0, wy0, ww, wh); }
   }
   function draw() {
     camXi = Math.round(camX + (shake ? (rnd() - 0.5) * shake : 0)); camYi = Math.round(camY + (shake ? (rnd() - 0.5) * shake : 0));
+    fgx.clearRect(Math.floor(camOX) - 8, Math.floor(camOY) - 8, Math.ceil(VW / zEff) + 16, Math.ceil(VH / zEff) + 16);   // just the view, with a margin
+    inBg(function () {
     cx.drawImage(sky, 0, 0);
     if (skyFlash > 0) { cx.fillStyle = 'rgba(220,230,255,' + (skyFlash * 0.55).toFixed(3) + ')'; cx.fillRect(0, 0, VW, VH); }
     for (let i = 0; i < clouds.length; i++) cx.drawImage(clouds[i].c, Math.round(clouds[i].x), clouds[i].y - Math.round((camY - (H - VH)) * 0.15));
-    if (ENV.sky === 'jello') fridgeBuild(); else if (ENV.sky === 'yard') yardBuild();
-    for (let i = 0; i < hills.length; i++) { const h = hills[i]; const ox = -Math.round(clamp(camX * h.par + 40, 0, 260)), oy = -Math.round((camY - (H - VH)) * h.par); cx.drawImage(h.c, ox, oy); if (ENV.sky === 'cheese') drawRoom(i, ox, oy); else if (ENV.sky === 'yard') drawYard(i, ox, oy); }
+    if (ENV.sky === 'jello') fridgeBuild(); else if (ENV.sky === 'yard') yardBuild(); else kitBuild();
+    for (let i = 0; i < hills.length; i++) { const h = hills[i]; const ox = -Math.round(clamp(camX * h.par + 40, 0, 260)), oy = -Math.round((camY - (H - VH)) * h.par), hd = hillsDark[i]; cx.drawImage(hd && hd.src === h.c && cityDarkNow() ? hd.c : h.c, ox, oy); if (ENV.sky === 'cheese') drawRoom(i, ox, oy); else if (ENV.sky === 'yard') drawYard(i, ox, oy); else drawKit(i, ox, oy); }
     if (ENV.sky === 'cheese') drawMouse();
     for (let i = 0; i < ufos.length; i++) {                               // in the sky, behind the ground
       const u = ufos[i], x = Math.round(u.x), y = Math.round(u.y), w = u.big ? 9 : 6, bl = (tickN >> 3);
@@ -165,6 +186,7 @@
       for (let k = -w + 1; k < w; k += 3) { cx.fillStyle = ((k + bl) % 3 + 3) % 3 === 0 ? '#ffe14f' : ((k + bl) % 3 + 3) % 3 === 1 ? '#ff4fd8' : '#7dff5a'; cx.fillRect(x + k, y + 1, 1, 1); }
       if ((bl & 3) === 0) { cx.fillStyle = 'rgba(79,240,255,.35)'; cx.fillRect(x - 1, y + 3, 3, 2); }
     }
+    });
     for (let i = 0; i < tanks.length; i++) if (tanks[i].alive) drawTank(tanks[i]);
     drawTerrain();
     if (VW > W) { cx.fillStyle = 'rgba(12,10,30,.55)'; cx.fillRect(0, 0, -camXi, VH); cx.fillRect(W - camXi, 0, VW - (W - camXi), VH); }
@@ -177,16 +199,18 @@
     for (let i = 0; i < sparks.length; i++) { const p = sparks[i]; cx.fillStyle = p.hot ? HEAT[Math.min(4, (p.life / p.max * 5) | 0)] : p.col; cx.fillRect((p.x | 0) - camXi, (p.y | 0) - camYi, 1, 1); }
     for (let i = 0; i < shots.length; i++) {
       const s = shots[i], x = Math.round(s.x) - camXi, y = Math.round(s.y) - camYi, big = s.w.r > 18 || s.roll;
-      if (s.w.drone && y >= 2) {
+      const yT = Math.ceil(camOY), dbl = y >= yT + 2 && (s.w.drone || s.w.disco || s.roll);          // these three are small drawings: scaled up two to one about the shell
+      if (dbl) { cx.save(); cx.translate(x, y); cx.scale(2, 2); cx.translate(-x, -y); }
+      if (s.w.drone && y >= yT + 2) {
         cx.fillStyle = '#141226'; cx.fillRect(x - 3, y - 2, 7, 4); cx.fillStyle = '#8a88a0'; cx.fillRect(x - 2, y - 1, 5, 2);
         cx.fillStyle = (tickN >> 2) & 1 ? '#ff4f4f' : (s.own ? s.own.team.lite : '#fff3c4'); cx.fillRect(x + (s.vx < 0 ? -2 : 2), y - 1, 1, 1);
-        cx.fillStyle = '#d8d2e8'; cx.fillRect(x - ((tickN & 1) ? 4 : 2), y - 3, (tickN & 1) ? 9 : 5, 1); continue;
+        cx.fillStyle = '#d8d2e8'; cx.fillRect(x - ((tickN & 1) ? 4 : 2), y - 3, (tickN & 1) ? 9 : 5, 1); cx.restore(); continue;
       }
-      if (s.w.disco && y >= 2) { cx.fillStyle = '#141226'; cx.fillRect(x - 1, y - 1, 3, 3); cx.fillStyle = NEON[((s.hue || 0) + (tickN >> 2)) % NEON.length]; cx.fillRect(x, y, 1, 1); if (tickN % 3 === 0) sparks.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.3, col: NEON[((s.hue || 0) + (tickN >> 2)) % NEON.length], g: 0.1 }); continue; }
-      if (s.roll) { cx.fillStyle = '#141226'; cx.fillRect(x - 2, y - 3, 5, 5); cx.fillStyle = '#8a88a0'; cx.fillRect(x - 1, y - 2, 3, 3); const q = (s.roll.dist >> 1) & 3; cx.fillStyle = '#fff3c4'; cx.fillRect(x - 1 + (q === 1 || q === 2 ? 2 : 0), y - 2 + (q > 1 ? 2 : 0), 1, 1); continue; }
-      if (y < 2) { cx.fillStyle = '#fff3c4'; const ax = clamp(x, 4, VW - 5); cx.fillRect(ax, 3, 1, 1); cx.fillRect(ax - 1, 4, 3, 1); cx.fillRect(ax - 2, 5, 5, 1); digits(String(Math.min(999, Math.round(-(s.y - camYi)))), ax, 9, '#fff3c4'); continue; }
-      cx.fillStyle = '#141226'; cx.fillRect(x - 1 - (big ? 1 : 0), y - 1 - (big ? 1 : 0), big ? 4 : 3, big ? 4 : 3);
-      cx.fillStyle = s.w.fill === WATER ? '#bfe6ff' : s.w.fill ? '#c98a4a' : s.w.mud ? '#8a7a5a' : '#fff3c4'; cx.fillRect(x - (big ? 1 : 0), y - (big ? 1 : 0), big ? 2 : 1, big ? 2 : 1);
+      if (s.w.disco && y >= yT + 2) { cx.fillStyle = '#141226'; cx.fillRect(x - 1, y - 1, 3, 3); cx.fillStyle = NEON[((s.hue || 0) + (tickN >> 2)) % NEON.length]; cx.fillRect(x, y, 1, 1); if (tickN % 3 === 0) sparks.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.3, col: NEON[((s.hue || 0) + (tickN >> 2)) % NEON.length], g: 0.1 }); cx.restore(); continue; }
+      if (s.roll && y >= yT + 2) { cx.fillStyle = '#141226'; cx.fillRect(x - 2, y - 3, 5, 5); cx.fillStyle = '#8a88a0'; cx.fillRect(x - 1, y - 2, 3, 3); const q = (s.roll.dist >> 1) & 3; cx.fillStyle = '#fff3c4'; cx.fillRect(x - 1 + (q === 1 || q === 2 ? 2 : 0), y - 2 + (q > 1 ? 2 : 0), 1, 1); cx.restore(); continue; }
+      if (y < yT + 2) { cx.fillStyle = '#fff3c4'; const ax = clamp(x, camOX + 6, camOX + VW / zEff - 8) | 0; cx.fillRect(ax, yT + 3, 2, 2); cx.fillRect(ax - 2, yT + 5, 6, 2); cx.fillRect(ax - 4, yT + 7, 10, 2); digits(String(Math.min(999, Math.round(yT + camYi - s.y))), ax + 1, yT + 13, '#fff3c4'); continue; }   // above the top of the view: an arrow, and how far up
+      cx.fillStyle = '#141226'; cx.fillRect(x - 2 - (big ? 1 : 0), y - 2 - (big ? 1 : 0), big ? 7 : 5, big ? 7 : 5);
+      cx.fillStyle = s.w.fill === WATER ? '#bfe6ff' : s.w.fill ? '#c98a4a' : s.w.mud ? '#8a7a5a' : '#fff3c4'; cx.fillRect(x - 1 - (big ? 1 : 0), y - 1 - (big ? 1 : 0), big ? 5 : 3, big ? 5 : 3);
     }
     for (let i = 0; i < booms.length; i++) {
       const b = booms[i], p = b.t / (b.dur || 0.55), x = Math.round(b.x) - camXi, y = Math.round(b.y) - camYi, r = b.r * Math.min(1, p / 0.22);
@@ -212,7 +236,7 @@
         if (p < 0.35) disc(x, y, r * 0.5, '#ffffff');
       } else if (p < 0.5) disc(x, y, r, b.kind === 'water' ? '#bfe6ff' : b.kind === 'mud' ? '#8a7a5a' : '#d0a070', 1 + ((b.t * 30) & 1));
     }
-    for (let i = 0; i < bullets.length; i++) { const b = bullets[i], x = Math.round(b.x) - camXi, y = Math.round(b.y) - camYi; cx.fillStyle = '#ffe27a'; cx.fillRect(x, y, 1, 1); cx.fillStyle = '#ff9a3c'; cx.fillRect(Math.round(b.x - b.vx * 0.006) - camXi, Math.round(b.y - b.vy * 0.006) - camYi, 1, 1); }
+    for (let i = 0; i < bullets.length; i++) { const b = bullets[i], x = Math.round(b.x) - camXi, y = Math.round(b.y) - camYi; cx.fillStyle = '#ff9a3c'; cx.fillRect(Math.round(b.x - b.vx * 0.008) - camXi, Math.round(b.y - b.vy * 0.008) - camYi, 2, 2); cx.fillStyle = '#ffe27a'; cx.fillRect(x, y, 2, 2); }
     for (let i = 0; i < tanks.length; i++) {                              // tracer beacons: a blinking marker where the tracer came down
       const t = tanks[i], B = t.beacon; if (!B || !t.alive) continue;
       const x = B.x - camXi, y = B.y - camYi, on = ((time * 4) | 0) & 1;
@@ -265,13 +289,21 @@
     // aim guide and turn marker
     if (state === 'aim' && cur >= 0) {
       const t = tanks[cur], x = t.x - camXi, y = t.y - camYi, bob = Math.round(Math.sin(time * 6));
-      cx.fillStyle = '#141226'; cx.fillRect(x - 3, y - 21 + bob, 7, 3); cx.fillRect(x - 2, y - 18 + bob, 5, 2); cx.fillRect(x - 1, y - 16 + bob, 3, 2);
-      cx.fillStyle = t.team.lite; cx.fillRect(x - 2, y - 20 + bob, 5, 1); cx.fillRect(x - 1, y - 19 + bob, 3, 2); cx.fillRect(x, y - 17 + bob, 1, 2);
+      cx.save(); cx.translate(x - 6, y - 60 + bob * 2); cx.scale(2, 2);
+      cx.fillStyle = '#141226'; cx.fillRect(0, 0, 7, 3); cx.fillRect(1, 3, 5, 2); cx.fillRect(2, 5, 3, 2);
+      cx.fillStyle = t.team.lite; cx.fillRect(1, 1, 5, 1); cx.fillRect(2, 2, 3, 2); cx.fillRect(3, 4, 1, 2); cx.restore();
       if (!t.cpu) {
         const m = muzzle(t), v = speedOf(t.p); let px = m.x, py = m.y, vx = m.c * v, vy = -m.s * v;
         const beam = WEAPONS[t.w].beam || WEAPONS[t.w].cone; if (WEAPONS[t.w].gun) { const v2 = speedOf(100); vx = m.c * v2; vy = -m.s * v2; }
-        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = '#141226'; cx.fillRect(dx - 1, dy - 1, 3, 3); cx.fillStyle = k % 10 ? '#e0d4a8' : '#fff3c4'; cx.fillRect(dx, dy, 1, 1); } }   // each dot ringed dark, so it shows on pale ground and sky alike
+        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = 'rgba(20,18,38,.5)'; cx.fillRect(dx - 2, dy - 1, 6, 4); cx.fillRect(dx - 1, dy - 2, 4, 6); cx.fillStyle = k % 10 ? '#f2e6bc' : '#ffffff'; cx.fillRect(dx, dy, 2, 2); } }   // four pixels, no outline: a soft shade under each darkens whatever is behind, so it shows on pale sky too
       }
+    }
+    if (hpShow && hpShow.alive) {                                         // the tapped tank's health (and shield), over its head
+      const t = hpShow, x = t.x - camXi, y = t.y - camYi - Math.max(KINDS[t.kind || 0].hh * 2, 16) - 22;
+      cx.fillStyle = '#141226'; cx.fillRect(x - 18, y - 1, 38, t.sh ? 11 : 8); cx.fillStyle = '#3a3850'; cx.fillRect(x - 16, y + 1, 34, 4);
+      cx.fillStyle = t.hp > 50 ? '#5cd86a' : t.hp > 25 ? '#ffce5c' : '#e0524a'; cx.fillRect(x - 16, y + 1, Math.max(1, Math.round(34 * clamp(t.hp, 0, 100) / 100)), 4);
+      if (t.sh) { cx.fillStyle = '#3a3850'; cx.fillRect(x - 16, y + 6, 34, 2); cx.fillStyle = t.sh.col; cx.fillRect(x - 16, y + 6, Math.round(34 * clamp(t.sh.hp / t.sh.max, 0, 1)), 2); }
+      digits(String(Math.max(0, Math.ceil(t.hp))), x + 1, y - 13, t.team.lite);
     }
     drawWeather();
     for (let i = 0; i < floats.length; i++) { const f = floats[i]; digits('-' + f.n, f.x - camXi, f.y - camYi - f.t * 14, f.t > 1 && ((f.t * 20) | 0) & 1 ? '#141226' : f.col); }

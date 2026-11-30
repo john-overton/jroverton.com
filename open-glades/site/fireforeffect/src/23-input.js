@@ -73,6 +73,10 @@
     else { const it = item(key.slice(1)); if (p.money < it.cost) return; p.money -= it.cost; if (it.fuel) p.fuel += it.fuel; else p.items[it.id] = (p.items[it.id] || 0) + 1; }
     snd('weapon'); drawShop();
   });
+  el('mv-open').addEventListener('click', function () { el('dial-move').classList.remove('shut'); snd('ui'); });   // driving is tucked away on touch screens until asked for, and goes back each turn
+  el('mv-shut').addEventListener('click', function () { el('dial-move').classList.add('shut'); });
+  el('opts').addEventListener('wheel', function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { el('opts').scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });   // a mouse wheel over the options row scrolls it sideways
+  el('opts').addEventListener('scroll', function () { if (ddOpen) ddPlace(); el('optmore').style.visibility = el('opts').scrollLeft + el('opts').clientWidth >= el('opts').scrollWidth - 4 ? 'hidden' : ''; });
   el('itm').addEventListener('click', function () { if (picking && pickMode === 'i') closePicker(); else openPicker('i'); });
   el('btn-setup').addEventListener('click', quitMatch);
   el('btn-menu').addEventListener('click', function () { setPause(true); });
@@ -82,8 +86,9 @@
   el('wpn').addEventListener('click', function () { if (picking && pickMode === 'w') closePicker(); else openPicker('w'); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
     const k = b.getAttribute('data-k');
-    b.addEventListener('pointerdown', function (e) { e.preventDefault(); nudge(k, 1); held[k] = { t: 0, acc: 0 }; try { b.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function () { delete held[k]; }); });
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.classList.remove('lit'); b.classList.add('dn'); nudge(k, 1); held[k] = { t: 0, acc: 0 }; try { b.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function () { delete held[k]; if (b.classList.contains('dn')) { b.classList.remove('dn'); b.classList.add('lit'); setTimeout(function () { b.classList.remove('lit'); }, 220); } }); });
+    if (!b.pre) { b.pre = 1; ['arrow-1', 'arrow-2', 'plus-1', 'plus-2', 'minus-1', 'minus-2', 'fire-0', 'fire-1', 'fire-2', 'fire-4', 'fire-5', 'kit-1'].forEach(function (n) { if (!el('ctl')['p' + n]) { el('ctl')['p' + n] = new Image(); el('ctl')['p' + n].src = 'art/ui/' + n + '.png'; } }); }   // fetched ahead, so a first press does not blink
   });
   const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd', a: 'ml', A: 'ml', d: 'mr', D: 'mr' };
   document.addEventListener('keydown', function (e) {
@@ -94,6 +99,7 @@
     if (state === 'over') { if (e.key === 'Enter') el('btn-again').click(); return; }
     if (state === 'shop') { if (e.key === 'Enter' && shopPl) shopNext(); return; }
     if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); openScore(); return; }
+    if (e.key === 'Home' || e.key === '0') { camReset(); return; }
     const k = KEYS[e.key];
     if (k) { e.preventDefault(); if (!held[k]) { nudge(k, 1); held[k] = { t: 0, acc: 0 }; } }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat && state === 'aim' && !locked(tanks[cur])) fire(); }
@@ -106,12 +112,37 @@
   const AIM_REACH = 150;                                                  // game pixels of pull for the whole power range
   let drag = null;
   function polar(e) {                                                     // where the pointer is, as seen from the gun: bearing in degrees, distance in game pixels
-    const t = tanks[cur], r = cv.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width * VW + camXi - t.x, dy = (t.y - 5) - ((e.clientY - r.top) / r.height * VH + camYi);
+    const t = tanks[cur], r = cv.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width * VW + camXi - t.x, dy = (t.y - 10) - ((e.clientY - r.top) / r.height * VH + camYi);   // the canvas's box takes in any zoom
     return { a: Math.atan2(dy, dx) * 180 / Math.PI, d: Math.sqrt(dx * dx + dy * dy) };
   }
-  cv.addEventListener('pointerdown', function (e) { const was = picking; closePicker(); if (was || state !== 'aim' || paused || locked(tanks[cur])) return; const q = polar(e); drag = { id: e.pointerId, a: q.a, d: q.d, ra: 0, rp: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+  // the camera: right-drag or two fingers to move it, the wheel or a pinch to zoom, Home or 0 to put it back
+  const touches = {}; let pan = null, pinch = null, tap = null;
+  function tapAt(px, py) {                                               // a tap on a tank puts its health bar up; a tap anywhere else takes it down
+    const k = pxK(), wx = vx + px / k, wy = vy + py / k; let hit = null;
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && Math.abs(wx - t.x) <= 20 && wy >= t.y - KINDS[t.kind || 0].hh * 2 - 10 && wy <= t.y + 8) hit = t; }
+    hpShow = hit && hit !== hpShow ? hit : null;
+  }
+  function pinchOf() { const k = Object.keys(touches); if (k.length < 2) return null; const a = touches[k[0]], b = touches[k[1]]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; }
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); camMove(0, 0, Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0016), e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener('pointerdown', function (e) {
+    tap = e.button > 0 ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+    if (e.pointerType === 'touch') { touches[e.pointerId] = { x: e.clientX, y: e.clientY }; pinch = pinchOf(); if (pinch) { drag = null; camBusy = true; } }
+    else if (e.button === 2 || e.button === 1) { pan = { id: e.pointerId, x: e.clientX, y: e.clientY }; camBusy = true; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } }
+  }, true);
   cv.addEventListener('pointermove', function (e) {
-    if (!drag || e.pointerId !== drag.id || state !== 'aim' || paused || !tanks[cur]) return;
+    if (pan && e.pointerId === pan.id) { camMove(e.clientX - pan.x, e.clientY - pan.y); pan.x = e.clientX; pan.y = e.clientY; }
+    else if (touches[e.pointerId]) { touches[e.pointerId].x = e.clientX; touches[e.pointerId].y = e.clientY; if (pinch) { const q = pinchOf(); if (q) { camMove(q.x - pinch.x, q.y - pinch.y, q.d / pinch.d, q.x, q.y); pinch = q; } } }
+  });
+  ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function (e) { if (tap && ev === 'pointerup' && e.pointerId === tap.id && !pinch && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 450 && state !== 'menu') tapAt(e.clientX, e.clientY); tap = null; delete touches[e.pointerId]; if (pan && e.pointerId === pan.id) pan = null; pinch = pinchOf(); camBusy = !!(pan || pinch); }); });
+  cv.addEventListener('pointerdown', function (e) { if (e.button > 0 || pinch) return; const was = picking; closePicker(); if (was || state !== 'aim' || paused || locked(tanks[cur])) return; const q = polar(e); drag = { id: e.pointerId, a: q.a, d: q.d, ra: 0, rp: 0, lin: e.pointerType !== 'mouse', x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ } });
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag || pinch || e.pointerId !== drag.id || state !== 'aim' || paused || !tanks[cur]) return;
+    if (drag.lin) {                                                       // a finger: sideways swings the barrel, up and down sets the power, wherever on the field it is
+      drag.ra += (e.clientX - drag.x) * 0.45; drag.rp += (drag.y - e.clientY) * 0.4; drag.x = e.clientX; drag.y = e.clientY;
+      const sa = drag.ra | 0, sp = drag.rp | 0; drag.ra -= sa; drag.rp -= sp;
+      if (sa) nudge(sa > 0 ? 'ar' : 'al', Math.abs(sa)); if (sp) nudge(sp > 0 ? 'pu' : 'pd', Math.abs(sp));
+      return;
+    }
     const q = polar(e); let da = q.a - drag.a; if (da > 180) da -= 360; else if (da < -180) da += 360;
     if (q.d > 10 && drag.d > 10) drag.ra += da;                           // right on top of the tank the bearing swings wildly: ignore it there
     drag.rp += (q.d - drag.d) / AIM_REACH * 95; drag.a = q.a; drag.d = q.d;

@@ -111,7 +111,7 @@
   }
   function netApply(d) {
     if (d.env) applyEnv(d.env);
-    snapLoad(d.snap); NET.ready = false; shots = []; bullets = []; strikes = []; planes = []; balls = []; salvo = null; if (AU) AU.whistle(null);
+    snapLoad(d.snap); NET.ready = false; cooks = []; shots = []; bullets = []; strikes = []; planes = []; balls = []; salvo = null; if (AU) AU.whistle(null);
     if (d.pay) { const t = tanks.filter(function (q) { return q.id === d.pay.id; })[0]; if (t) say(t, d.pay.text, 'pay'); }
     if (d.over) { showOver(); return; }
     if (d.env) { show(null); snd('start'); amb(); el('env').textContent = envLabel(); }
@@ -119,13 +119,14 @@
   }
   function netSync(over) {
     const d = { k: 'sync', over: !!over, pay: NET.lastPay, snap: snapMake(NET.fresh) }; NET.lastPay = null;
-    if (NET.fresh) { const b = ENV.b; d.env = { key: ENV.key, time: ENV.time, weather: ENV.weather, sky: ENV.sky, g: ENV.g, wall: WALL, fl: b.flavors ? [b.dirt, b.top, b.mud] : null }; NET.fresh = false; }
+    if (NET.fresh) { const b = ENV.b; d.env = { key: ENV.key, time: ENV.time, weather: ENV.weather, sky: ENV.sky, g: ENV.g, wall: WALL, cs: cityStreet ? Array.from(cityStreet) : null, cb: cityBld ? Array.from(cityBld) : null, fl: b.flavors ? [b.dirt, b.top, b.mud] : null }; NET.fresh = false; }
     netSend(d);
   }
   function applyEnv(e) {
     const b = BIOMES[e.key] || BIOMES.grass; if (e.fl) { b.dirt = e.fl[0]; b.top = e.fl[1]; b.mud = e.fl[2]; }
     ENV = { key: e.key, b: b, time: e.time, weather: e.weather, sky: e.sky, g: e.g }; WALL = e.wall; GRAV = 120 * e.g; SOFT = b.soft || 0; FIRM = !!b.firm; JELLO = !!b.jello;
-    buildPal(b); buildBackdrop(); wxT = 4 + rnd() * 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = 20 + rnd() * 80; metT = 8 + rnd() * 12;
+    buildPal(b); inBg(buildBackdrop); wxT = 4 + rnd() * 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = 20 + rnd() * 80; metT = 8 + rnd() * 12;
+    cityStreet = e.cs ? Int16Array.from(e.cs) : null; cityBld = e.cb ? Int16Array.from(e.cb) : null; shocks = []; cityOut = 0;   // the host's street plan, so towers stand and fall the same here
   }
   function b64(u8) { let o = ''; for (let i = 0; i < u8.length; i += 0x8000) o += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(o); }
   function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
@@ -159,7 +160,7 @@
     }
     sn.tanks.forEach(function (d) {
       const t = byId(tanks, d.id); if (!t) return;
-      if (t.alive && !d.alive) { booms.push({ x: t.x, y: t.y - 3, r: 13, t: 0, kind: 'fire' }); snd('death', 13); say(t, pick(SAY_DIE), 'die'); }
+      if (t.alive && !d.alive) { booms.push({ x: t.x, y: t.y - 6, r: 18, t: 0, kind: 'fire' }); snd('death', 13); say(t, pick(SAY_DIE), 'die'); }
       t.x = d.x; t.y = d.y; t.a = d.a; t.p = d.p; t.w = d.w; t.hp = d.hp; t.alive = d.alive; t.cpu = d.cpu; t.ai = d.ai; t.sh = d.sh; t.beacon = d.beacon; t.ammo = t.pl.ammo; t.vy = 0; t.fy = 0; t.fall = 0; t.chute = false;
     });
     mines = sn.mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: byId(tanks, m.own) }; });

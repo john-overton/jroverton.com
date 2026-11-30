@@ -7,7 +7,7 @@
   'use strict';
   const AC = window.AudioContext || window.webkitAudioContext;
   const KEY = 'ffe-sfx';
-  let meter = null, ctx = null, out = null, master = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0, fxIn = null, fxLp = null, thin = false;
+  let meter = null, ctx = null, out = null, master = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0, fxIn = null, fxLp = null, thin = false, rotor = null;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* private mode */ }
 
   function boot() {
@@ -50,7 +50,7 @@
     const now = Date.now();
     if (ctx && ctx.state !== 'running' && lastTry && now - lastTry > 400) {
       try { ctx.close(); } catch (e) { /* already closed */ }
-      ctx = null; out = null; master = null; wh = null; fr = null; am = null; meter = null; Object.keys(tracks).forEach(function (k) { clearTimeout(tracks[k].stop); tracks[k].a.pause(); delete tracks[k]; }); mus = null;
+      ctx = null; out = null; master = null; wh = null; fr = null; am = null; meter = null; rotor = null; Object.keys(tracks).forEach(function (k) { clearTimeout(tracks[k].stop); tracks[k].a.pause(); delete tracks[k]; }); mus = null;
     }
     boot();
     if (on && !document.hidden) playback(true);
@@ -62,8 +62,20 @@
 
   // recorded sounds: effect name -> files in sfx/ (one is picked at random each time)
   const SAMPLES = { fire: ['fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5'], thunder: ['thunder-1', 'thunder-2'], far: ['thunder-far-1', 'thunder-far-2', 'thunder-2'], over: ['round-end'],
-    clock: ['tick-1', 'tick-2'], snore: ['snore-1', 'snore-2', 'snore-3', 'snore-4'], squeak: ['squeak-1', 'squeak-2', 'squeak-3'], eagle: ['eagle-1', 'eagle-2', 'eagle-3'], gull: ['gull-1', 'gull-2', 'gull-3', 'gull-4', 'gull-5'], cicada: ['cicada-1', 'cicada-2', 'cicada-3', 'cicada-4'] };   // the cheese board's room
-  const bufs = {}, lastPick = {}; let loading = false;
+    clock: ['tick-1', 'tick-2'], snore: ['snore-1', 'snore-2', 'snore-3', 'snore-4'], squeak: ['squeak-1', 'squeak-2', 'squeak-3'], eagle: ['eagle-1', 'eagle-2', 'eagle-3'], gull: ['gull-1', 'gull-2', 'gull-3', 'gull-4', 'gull-5'], cicada: ['cicada-1', 'cicada-2', 'cicada-3', 'cicada-4'], horn: ['horn-1', 'horn-2', 'horn-3', 'horn-4', 'horn-5', 'horn-5'],   // the cheese board's room
+    boomS: ['boom-s-1', 'boom-s-2', 'boom-s-3'], boomM: ['boom-m-1', 'boom-m-2', 'boom-m-3'], boomL: ['boom-l-1', 'boom-l-2', 'boom-l-3'], nuke: ['nuke-1', 'nuke-2'],   // weapons
+    gun: ['mg-1', 'mg-2', 'mg-3', 'mg-4'], lance: ['laser-1', 'laser-2'], plasma: ['plasma-1', 'plasma-2'], ion: ['ion-1', 'ion-2'], ioncharge: ['ioncharge-1'], plane: ['plane-1', 'plane-2'], heli: ['heli-1'] };
+  const HELI_LEN = 3.5492;                                          // heli-1 is a seamless rotor loop of this length, wrap-padded by LOOP_PAD on both ends like the beds
+  const bufs = {}, lastPick = {}, lastAt = {}; let loading = false;
+  function has(name) { return (bufs[name] || []).some(Boolean); }
+  // sample(), but no sooner than `gap` s after the last one through here: some effects fire every few frames, and fast forward
+  // makes that ten times as often. True once the set has loaded, so the synth stays quiet while a call is being skipped.
+  function every(name, gap, vol, rate) {
+    if (!has(name)) return false;
+    const n = ctx.currentTime, t = lastAt[name];
+    if (t === undefined || n - t >= gap || n < t) { lastAt[name] = n; sample(name, vol, rate); }
+    return true;
+  }
   function loadSamples() {
     if (loading || !ctx || !window.fetch) return;
     loading = true;
@@ -92,8 +104,9 @@
   }
   // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
   // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
-  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15]], beach: [['beach', 0.8]] };   // a third entry is the loop's length, where it is not LOOP_LEN
-  const SYNTH_BED = { rain: 1, storm: 1, wind: 1, drone: 1, desert: 1 }, THIN_HZ = 380, THIN_VOL = 0.3;                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
+  const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15]], beach: [['beach', 0.8]],
+    'city-day': [['city', 0.7], ['city-traffic', 0.7], ['city-people', 0.6], ['city-birds', 0.6]], 'city-night': [['city', 0.7], ['city-traffic', 0.7], ['city-people', 0.6]] };   // a third entry is the loop's length, where it is not LOOP_LEN
+  const SYNTH_BED = { rain: 1, storm: 1, wind: 1, drone: 1, desert: 1 }, THIN_HZ = 380, THIN_VOL = 0.5;                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
   const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
   // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
   function loopsReady(kind) {
@@ -184,8 +197,12 @@
 
   const FX = {
     fire: function (heavy) { if (sample('fire', heavy ? 1 : 0.8, heavy ? 0.8 : 1)) return; const k = heavy ? 1.5 : 1; noise('lowpass', 2600, 240, 0.22 * k, 0.7); tone('sine', 150 / k, 38, 0.24 * k, 0.9); tone('square', 90, 40, 0.07, 0.25); },
-    boom: function (r) {          // r = blast radius, 7 to 21
-      r = r || 10; const k = Math.min(1.6, r / 12), d = 0.45 + r * 0.035;
+    boom: function (r) {          // r = blast radius, 7 to 21 (more with WEAPON SCALE)
+      r = r || 10;
+      // recorded in three sizes, a little deeper as the blast grows within each; bombs landing together (cluster, airstrike) share one bang
+      const set = r <= 9 ? 'boomS' : r <= 17 ? 'boomM' : 'boomL', mid = r <= 9 ? 8 : r <= 17 ? 13 : 22;
+      if (every(set, 0.04, r <= 9 ? 0.75 : r <= 17 ? 0.9 : 1, Math.max(0.8, Math.min(1.12, Math.pow(mid / r, 0.3))))) return;
+      const k = Math.min(1.6, r / 12), d = 0.45 + r * 0.035;
       noise('lowpass', 3200, 70, d, 0.9 * Math.min(1, 0.55 + k * 0.4));
       tone('sine', 110 / k, 26, d * 0.9, 1);
       tone('triangle', 220 / k, 40, 0.12, 0.5);
@@ -198,36 +215,49 @@
     splash: function () { noise('bandpass', 1200, 3000, 0.22, 0.4, 0, 1, 0.01); tone('sine', 420, 900, 0.07, 0.18, 0.03); },
     split: function () { for (let i = 0; i < 5; i++) { noise('highpass', 1800, 3500, 0.05, 0.4, i * 0.035); tone('square', 700 + i * 90, 300, 0.05, 0.12, i * 0.035); } },
     hit: function (n) { const now = ctx.currentTime; if (now - lastHit < 0.07) return; lastHit = now; const v = Math.min(0.5, 0.2 + (n || 10) / 120); tone('square', 520, 500, 0.16, v * 0.5); tone('triangle', 787, 760, 0.22, v); tone('sine', 1310, 1290, 0.3, v * 0.5); },
-    death: function () { FX.boom(18); tone('sawtooth', 420, 50, 0.7, 0.3, 0.05); noise('lowpass', 500, 60, 1.2, 0.5, 0.2); },
+    death: function () { if (sample('boomL', 1, 0.85)) return; FX.boom(18); tone('sawtooth', 420, 50, 0.7, 0.3, 0.05); noise('lowpass', 500, 60, 1.2, 0.5, 0.2); },   // a tank going up: the biggest conventional bang, a little lower
     thud: function () { tone('sine', 100, 35, 0.16, 0.7); noise('lowpass', 500, 100, 0.12, 0.4); },
     skip: function () { tone('sine', 220, 620, 0.14, 0.4); tone('triangle', 330, 930, 0.1, 0.2, 0.02); },
     roll: function () { noise('lowpass', 260, 120, 0.07, 0.35); tone('sine', 70, 50, 0.06, 0.25); },
     drill: function () { tone('sawtooth', 95 + Math.random() * 30, 70, 0.07, 0.22); noise('bandpass', 1400, 700, 0.06, 0.2, 0, 4); },
-    lance: function () { tone('sawtooth', 2400, 180, 0.32, 0.4); tone('square', 1200, 90, 0.36, 0.22); noise('highpass', 5000, 1500, 0.3, 0.4); tone('sine', 90, 40, 0.3, 0.6, 0.04); },
+    lance: function () { if (sample('lance', 0.8)) return; tone('sawtooth', 2400, 180, 0.32, 0.4); tone('square', 1200, 90, 0.36, 0.22); noise('highpass', 5000, 1500, 0.3, 0.4); tone('sine', 90, 40, 0.3, 0.6, 0.04); },
     ignite: function () { noise('bandpass', 300, 2200, 0.5, 0.7, 0, 0.7, 0.05); noise('lowpass', 900, 200, 0.7, 0.4, 0.1); tone('sine', 120, 60, 0.4, 0.4); },
     crackle: function () { noise('highpass', 2000 + Math.random() * 3000, 6000, 0.02 + Math.random() * 0.03, 0.12 + Math.random() * 0.14); },
     steam: function () { const n = ctx.currentTime; if (n - lastSteam < 0.12) return; lastSteam = n; noise('highpass', 3500, 7000, 0.3, 0.14, 0, 0.7, 0.03); },
     dust: function () { noise('lowpass', 600, 60, 0.9, 0.9, 0, 0.7, 0.03); tone('sine', 60, 30, 0.7, 0.7); for (let i = 0; i < 12; i++) noise('bandpass', 400 + Math.random() * 800, 300, 0.05, 0.2, 0.1 + i * 0.06 + Math.random() * 0.03, 2); },
     clink: function () { const n = ctx.currentTime; if (n - lastClink < 0.06) return; lastClink = n; const f = 1700 + Math.random() * 700; tone('triangle', f, f * 0.96, 0.16, 0.26); tone('sine', f * 2.76, f * 2.7, 0.22, 0.12, 0.005); tone('square', f * 0.5, f * 0.42, 0.04, 0.1); noise('highpass', 5000, 3000, 0.03, 0.2); },
     ping: function () { tone('sine', 1400, 1800, 0.09, 0.2); tone('sine', 2100, 2100, 0.14, 0.08, 0.03); },
-    nuke: function (size) {
+    nuke: function (size) {       // size: 0.5 a MIRV warhead, 1 the baby nuke (and the rod's impact), 2 the nuke
+      // its own recording, slower and deeper the bigger it is. A MIRV's five warheads go off close together: the first gets the long roll, the rest land as big bangs
+      const n = ctx.currentTime;
+      if (size < 1 && n >= lastAt.nukeRoll && n - lastAt.nukeRoll < 1.5 && sample('boomL', 0.8, 0.8)) return;
+      if (has('nuke')) { lastAt.nukeRoll = n; sample('nuke', size >= 2 ? 1 : size >= 1 ? 0.9 : 0.7, size >= 2 ? 0.82 : size >= 1 ? 0.95 : 1.1); return; }
       const k = size >= 2 ? 1.4 : size >= 1 ? 1 : 0.7;
       noise('lowpass', 500, 40, 2.6 * k, 1, 0, 0.7, 0.02); tone('sine', 62, 20, 2.4 * k, 1); tone('sine', 41, 18, 3 * k, 0.8, 0.1);
       noise('bandpass', 1200, 200, 1.6 * k, 0.3, 0.15, 0.4); for (let i = 0; i < 14; i++) noise('lowpass', 300 + Math.random() * 300, 80, 0.25, 0.3, 0.4 + i * 0.16 * k + Math.random() * 0.1);
     },
-    disco: function (n) { const f = [392, 494, 587, 659, 784, 988][(n || 0) % 6] * (1 + ((n / 6) | 0) % 2); noise('lowpass', 2400, 120, 0.3, 0.6); tone('sine', 120, 40, 0.22, 0.7); tone('square', f, f, 0.16, 0.2, 0.02); tone('square', f * 1.5, f * 1.5, 0.2, 0.14, 0.1); tone('triangle', f * 2, f * 2, 0.22, 0.14, 0.18); },
-    gun: function () { noise('highpass', 1500, 600, 0.035, 0.3); tone('square', 210, 90, 0.04, 0.18); },
-    buzz: function () { tone('sawtooth', 150, 138, 0.12, 0.07); tone('square', 301, 280, 0.12, 0.03); },
+    disco: function (n) { const f = [392, 494, 587, 659, 784, 988][(n || 0) % 6] * (1 + ((n / 6) | 0) % 2); if (!sample('boomS', 0.5, 1.1)) { noise('lowpass', 2400, 120, 0.3, 0.6); tone('sine', 120, 40, 0.22, 0.7); } tone('square', f, f, 0.16, 0.2, 0.02); tone('square', f * 1.5, f * 1.5, 0.2, 0.14, 0.1); tone('triangle', f * 2, f * 2, 0.22, 0.14, 0.18); },
+    gun: function () { if (every('gun', 0.045, 0.4)) return; noise('highpass', 1500, 600, 0.035, 0.3); tone('square', 210, 90, 0.04, 0.18); },
+    buzz: function () {          // the gunship's rotor (and the drone's): called every few frames while it flies, so a recorded loop runs until the calls stop
+      const b = bufs.heli && bufs.heli[0];
+      if (b) {
+        if (!rotor) { const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = LOOP_PAD; s.loopEnd = LOOP_PAD + HELI_LEN; g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(0.35, t, 0.12); s.connect(g); g.connect(fxIn); s.start(t, LOOP_PAD + Math.random() * HELI_LEN); rotor = { s: s, g: g, stop: 0 }; }
+        const r = rotor; clearTimeout(r.stop);
+        r.stop = setTimeout(function () { if (rotor === r) rotor = null; try { r.g.gain.setTargetAtTime(0, r.g.context.currentTime, 0.2); setTimeout(function () { try { r.s.stop(); } catch (e) { /* already stopped */ } }, 1200); } catch (e) { /* context gone */ } }, 400);
+        return;
+      }
+      tone('sawtooth', 150, 138, 0.12, 0.07); tone('square', 301, 280, 0.12, 0.03);
+    },
     jet: function () { noise('bandpass', 500, 3000, 0.7, 0.7, 0, 0.6, 0.04); noise('highpass', 2500, 5000, 0.8, 0.3, 0.05); tone('sawtooth', 180, 620, 0.6, 0.2); },
     arm: function () { tone('square', 1500, 1500, 0.04, 0.14); tone('square', 2000, 2000, 0.05, 0.14, 0.07); noise('highpass', 3000, 2000, 0.02, 0.2); },
-    plasma: function () { noise('bandpass', 2600, 500, 0.4, 0.7, 0, 1.5); tone('sawtooth', 900, 120, 0.4, 0.3); tone('square', 1800, 240, 0.35, 0.14); tone('sine', 80, 45, 0.3, 0.6); },
+    plasma: function () { if (sample('plasma', 0.8)) return; noise('bandpass', 2600, 500, 0.4, 0.7, 0, 1.5); tone('sawtooth', 900, 120, 0.4, 0.3); tone('square', 1800, 240, 0.35, 0.14); tone('sine', 80, 45, 0.3, 0.6); },
     canister: function () { noise('lowpass', 1800, 300, 0.1, 0.5); tone('square', 300, 120, 0.08, 0.2); noise('highpass', 4000, 2500, 1.4, 0.12, 0.08, 0.7, 0.1); },
-    flyby: function () { noise('bandpass', 300, 1600, 1.3, 0.5, 0, 0.6, 0.6); noise('bandpass', 1600, 250, 1.8, 0.5, 1.25, 0.6, 0.05); tone('sawtooth', 240, 420, 1.3, 0.12, 0, 0.6); tone('sawtooth', 420, 150, 1.8, 0.12, 1.25, 0.05); },
+    flyby: function () { if (sample('plane', 0.7)) return; noise('bandpass', 300, 1600, 1.3, 0.5, 0, 0.6, 0.6); noise('bandpass', 1600, 250, 1.8, 0.5, 1.25, 0.6, 0.05); tone('sawtooth', 240, 420, 1.3, 0.12, 0, 0.6); tone('sawtooth', 420, 150, 1.8, 0.12, 1.25, 0.05); },   // one pass across the screen, about as long as the clip
     drop: function () { tone('sine', 1300, 500, 0.5, 0.06); },
     lock: function () { tone('square', 1760, 1760, 0.05, 0.14); },
     rod: function () { noise('highpass', 800, 6000, 0.6, 0.5, 0, 0.7, 0.3); tone('sawtooth', 3000, 200, 0.62, 0.2, 0, 0.3); },
-    ioncharge: function () { tone('sine', 160, 2600, 0.9, 0.22, 0, 0.5); tone('square', 80, 1300, 0.9, 0.08, 0, 0.5); },
-    ion: function () { tone('sawtooth', 92, 86, 1.7, 0.4, 0, 0.02); tone('square', 1840, 1700, 1.7, 0.08, 0, 0.02); tone('sawtooth', 184, 176, 1.7, 0.2, 0, 0.02); noise('highpass', 4000, 3000, 1.7, 0.35, 0, 0.7, 0.02); noise('lowpass', 300, 80, 2, 0.6, 0, 0.7, 0.02); },
+    ioncharge: function () { if (sample('ioncharge', 0.55)) return; tone('sine', 160, 2600, 0.9, 0.22, 0, 0.5); tone('square', 80, 1300, 0.9, 0.08, 0, 0.5); },
+    ion: function () { if (sample('ion', 0.9, 0.95)) return; tone('sawtooth', 92, 86, 1.7, 0.4, 0, 0.02); tone('square', 1840, 1700, 1.7, 0.08, 0, 0.02); tone('sawtooth', 184, 176, 1.7, 0.2, 0, 0.02); noise('highpass', 4000, 3000, 1.7, 0.35, 0, 0.7, 0.02); noise('lowpass', 300, 80, 2, 0.6, 0, 0.7, 0.02); },
     chime: function () {         // a quick disco run while the ball goes up
       [523, 659, 784, 1047, 1319, 1568, 2093].forEach(function (f, i) { tone('square', f, f, 0.09, 0.13, i * 0.085); tone('triangle', f * 2, f * 2, 0.12, 0.08, i * 0.085); });
       [131, 262, 131, 262].forEach(function (f, i) { tone('sawtooth', f, f, 0.12, 0.16, i * 0.17); }); noise('highpass', 6000, 9000, 0.05, 0.12, 0.17); noise('highpass', 6000, 9000, 0.05, 0.12, 0.51);
@@ -247,6 +277,7 @@
     snore: function () { sample('snore', 1, 1, 0, 0); },
     squeak: function () { sample('squeak', 0.45, 1, 0, 0); },
     eagle: function () { sample('eagle', 0.2 + Math.random() * 0.15, 1, 0, 2600); },                          // somewhere up the valley
+    horn: function () { sample('horn', 0.1 + Math.random() * 0.16, 0.94 + Math.random() * 0.12, 0, 3200); },      // a car horn somewhere in the streets below, dulled by distance
     gull: function () { sample('gull', 0.12 + Math.random() * 0.2, 1, 0, 0); },                                  // gulls wheeling somewhere down the beach
     cicada: function () { sample('cicada', 0.08 + Math.random() * 0.1, 1, 0, 0); },                              // one starting up in the heat, then thinking better of it
     over: function (won) { if (sample('over', 0.8, 1, 0, 0, true, true)) return; FX[won ? 'win' : 'lose'](); },      // the end-of-round sting

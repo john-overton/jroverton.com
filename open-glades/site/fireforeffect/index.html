@@ -24,7 +24,8 @@
     [hidden] { display: none !important; }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #171c40; color: var(--cream); font-family: 'VT323', monospace; }
     html, body { touch-action: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-user-select: none; user-select: none; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
-    #ffe-canvas { position: fixed; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+    #ffe-bg { position: fixed; left: 0; top: 0; transform-origin: 50% 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+    #ffe-canvas { position: fixed; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
     button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
     .ps, button, #top, #banner, .lab { font-family: 'Press Start 2P', monospace; }
 
@@ -38,15 +39,16 @@
     #wind, #btn-menu { padding: 6px 8px; background: rgba(20,18,38,.78); border: 2px solid rgba(247,238,221,.35); color: var(--mute); white-space: nowrap; font-size: 8px; }
     #wind b { color: var(--cream); font-weight: 400; }
     #btn-menu { pointer-events: auto; color: var(--cream); min-width: 46px; min-height: 36px; font-size: 10px; }
-    #banner { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); padding: 9px 12px; font-size: 10px; letter-spacing: .08em; white-space: nowrap; pointer-events: none;
+    #banner { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); padding: 9px 12px; font-size: 11px; letter-spacing: .08em; white-space: nowrap; pointer-events: none;
       background: rgba(20,18,38,.85); border: 2px solid currentColor; opacity: 0; transition: opacity .25s; }
     #banner.on { opacity: 1; }
     #says { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-    .say { position: absolute; transform: translate(-50%, -100%); padding: 5px 7px; font: 400 7px/1.3 'Press Start 2P', monospace; letter-spacing: .04em; white-space: nowrap; background: rgba(20,18,38,.82); border: 2px solid currentColor; }
-    .say.die { border-style: dashed; } .say.pay { color: var(--gold); font-size: 8px; background: rgba(20,18,38,.92); }
+    .say { position: absolute; transform: translate(-50%, -100%); padding: 7px 10px; font: 400 14px/1.3 'Press Start 2P', monospace; letter-spacing: .04em; white-space: nowrap; background: rgba(20,18,38,.82); border: 2px solid currentColor; }
+    .say.die { border-style: dashed; } .say.pay { color: var(--gold); font-size: 16px; background: rgba(20,18,38,.92); }
     body:not(.mode-play) #says { display: none; }
 
     /* controls */
+    #top, #ctl, #btn-fast, #banner { zoom: var(--hud, 1); }
     #ctl { position: fixed; left: var(--sl); right: var(--sr); bottom: var(--sb); display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; transition: opacity .2s; }
     #btn-fast { display: none; position: fixed; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%); padding: 10px 14px; min-height: 40px; font-size: 10px; white-space: nowrap; background: rgba(20,18,38,.86); border: 2px solid var(--gold); color: var(--gold); }
     body.mode-play.watch:not(.paused) #btn-fast { display: block; } body.watch #ctl { display: none; }
@@ -62,7 +64,39 @@
     #wpn #w-ammo { color: var(--gold); } #wpn:active { border-color: var(--gold); }
     #fire { height: 48px; padding: 0 16px; background: var(--fire); color: #fff; border: 2px solid #fff3c4; box-shadow: 0 3px 0 #8f2a2e; font-size: 12px; letter-spacing: .08em; }
     #fire:active { transform: translateY(2px); box-shadow: 0 1px 0 #8f2a2e; }
+    /* top bar: round, place and wind in the middle; score and pause at the right. The player list is not shown: tap a tank for its health */
+    #tanks { display: none; } #top { justify-content: center; } #top #btn-menu { position: absolute; right: 0; top: 0; } #top #btn-score { position: absolute; right: 54px; top: 0; }
+    @media (max-width: 900px) { #top { padding-right: 116px; } }
+    /* the controls as hardware: keys, a framed weapon display, and a launch button under a glass cover (art/ui, see art/ui/BRIEF.md) */
+    .dial { grid-template-columns: 32px 40px 32px; grid-template-rows: auto 32px; background: none; border: 0; }
+    .dial .lab { font-size: 6px; padding: 0 0 3px; color: var(--cream); text-shadow: 1px 1px 0 #141226, -1px 1px 0 #141226, 1px -1px 0 #141226, -1px -1px 0 #141226; }
+    .dial b { background: rgba(20,18,38,.85); border-top: 2px solid #3a3d52; border-bottom: 2px solid #3a3d52; margin: 4px 0; font-size: 9px; }
+    .dial button, #itm, #fire, #wpn { background-color: transparent; background-repeat: no-repeat; background-position: center; background-size: 100% 100%; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; border: 0; box-shadow: none; }
+    .dial button { width: 32px; height: 32px; font-size: 0; background-image: url(art/ui/arrow-0.png); }
+    .dial button:active, .dial button.dn { background-color: transparent; background-image: url(art/ui/arrow-1.png); } .dial button.lit { background-image: url(art/ui/arrow-2.png); }
+    .dial button[data-k="ar"], .dial button[data-k="mr"] { transform: scaleX(-1); }
+    .dial button[data-k="pu"] { background-image: url(art/ui/plus-0.png); } .dial button[data-k="pu"].dn { background-image: url(art/ui/plus-1.png); } .dial button[data-k="pu"].lit { background-image: url(art/ui/plus-2.png); }
+    .dial button[data-k="pd"] { background-image: url(art/ui/minus-0.png); } .dial button[data-k="pd"].dn { background-image: url(art/ui/minus-1.png); } .dial button[data-k="pd"].lit { background-image: url(art/ui/minus-2.png); }
+    #ctl #itm { width: 40px; height: 40px; padding: 0; border: 0; background: url(art/ui/kit-0.png) center / 100% 100% no-repeat; } #ctl #itm:active { background-image: url(art/ui/kit-1.png); } #ctl #itm > * { display: none; }
+    #wpn { width: 108px; height: 48px; padding: 0 12px; background-image: url(art/ui/weapon-frame.png); grid-template-columns: 24px auto; column-gap: 6px; row-gap: 4px; font-size: 6px; overflow: hidden; } #wpn .wi { width: 24px; height: 24px; }
+    #fire { width: 64px; height: 64px; padding: 0; font-size: 0; background-image: url(art/ui/fire-3.png); animation: fire-open .36s steps(1); }
+    #fire:active { transform: none; box-shadow: none; background-image: url(art/ui/fire-4.png); animation: none; }
+    #ctl.off #fire { background-image: url(art/ui/fire-0.png); animation: fire-shut .5s steps(1); }
+    @keyframes fire-open { 0% { background-image: url(art/ui/fire-0.png); } 30% { background-image: url(art/ui/fire-1.png); } 62% { background-image: url(art/ui/fire-2.png); } 100% { background-image: url(art/ui/fire-3.png); } }
+    @keyframes fire-shut { 0% { background-image: url(art/ui/fire-4.png); } 22% { background-image: url(art/ui/fire-5.png); } 55% { background-image: url(art/ui/fire-2.png); } 78% { background-image: url(art/ui/fire-1.png); } 100% { background-image: url(art/ui/fire-0.png); } }
+    #ctl > div { gap: 6px; } #ctl.off { opacity: .55; }
+    /* driving sits behind a MOVE button on touch screens, so a stray thumb does not burn fuel: tap it to bring the arrows out */
+    #mv-open { display: none; }
+    @media (pointer: coarse) {
+      #dial-move.shut { grid-template-columns: auto; grid-template-rows: auto; } #dial-move.shut > .lab, #dial-move.shut > b, #dial-move.shut > button[data-k] { display: none; }
+      #dial-move.shut #mv-open { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 52px; height: 32px; padding: 0; font-size: 7px; letter-spacing: .08em; color: var(--cream); background: rgba(20,18,38,.88); border: 2px solid #e8b838; box-shadow: 0 2px 0 #141226; }
+      #mv-open i { font-style: normal; font-size: 6px; color: var(--gold); }
+    }
     #picker { position: fixed; right: var(--sr); bottom: calc(var(--sb) + 56px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; background: rgba(20,18,38,.94); border: 2px solid var(--cream); box-shadow: 4px 4px 0 rgba(10,8,24,.5); max-width: calc(100vw - 20px); max-height: calc(100vh - var(--sb) - var(--st) - 136px); overflow-y: scroll; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--gold) rgba(247,238,221,.12); }
+    /* the kit and weapon list grows with the screen like the rest of the HUD; the infinity sign is set in a face that draws it at a readable size */
+    #picker { zoom: var(--hud, 1); bottom: calc(var(--sb) + 76px); max-width: calc(100vw / var(--hud, 1) - 20px); max-height: calc((100vh - var(--sb) - var(--st)) / var(--hud, 1) - 110px); }
+    #picker .wp { font-size: 8px; padding: 7px 9px; gap: 9px; } #picker .wp .wi { width: 28px; height: 28px; }
+    .inf { font: 400 22px/0.6 Georgia, 'Times New Roman', serif; font-style: normal; display: inline-block; vertical-align: middle; } #wpn .inf { font-size: 20px; }
     #picker::-webkit-scrollbar { width: 6px; } #picker::-webkit-scrollbar-thumb { background: var(--gold); } #picker::-webkit-scrollbar-track { background: rgba(247,238,221,.12); }
     #picker .wp { touch-action: pan-y; }
     .wp { display: flex; align-items: center; gap: 7px; padding: 5px 7px; background: rgba(247,238,221,.07); border: 2px solid rgba(247,238,221,.3); font-size: 7px; letter-spacing: .04em; white-space: nowrap; }
@@ -89,6 +123,10 @@
     .card h2 { margin: 0 0 8px; font: 400 14px/1.5 'Press Start 2P', monospace; }
     .card p { margin: 6px 0; font-size: 19px; line-height: 1.15; color: var(--mute); }
     .card.wide { width: min(800px, calc(100vw - 24px)); }
+    /* the scoreboards (end of round, and SCORE in play) are set larger, on a wider card */
+    #card-over, #card-score { width: min(1300px, calc(100vw - 24px)); } #card-over h2, #card-score h2 { font-size: clamp(14px, 2.2vw, 30px); } #card-over p, #card-score p { font-size: clamp(19px, 2.4vw, 28px); }
+    #card-over .tbl, #card-score .tbl { font-size: clamp(9px, 1.35vw, 20px); } #card-over .tbl td, #card-over .tbl th, #card-score .tbl td, #card-score .tbl th { padding: .75em .6em; } #card-over .tbl td i, #card-score .tbl td i { width: 1em; height: 1em; margin-right: .7em; }
+    #card-over .btn, #card-score .btn { font-size: clamp(10px, 1.3vw, 17px); }
     #net-off, #net-on { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0; font: 400 8px 'Press Start 2P', monospace; } #net-off[hidden], #net-on[hidden] { display: none; }
     #net-off .btn, #net-on .btn { margin: 0; padding: 9px 10px; font-size: 8px; } #net-on b { color: var(--gold); font-weight: 400; font-size: 14px; letter-spacing: .12em; margin: 0 8px; -webkit-user-select: text; user-select: text; }
     #join-code { width: 96px; padding: 8px 6px; background: rgba(247,238,221,.08); border: 2px solid rgba(247,238,221,.4); color: var(--cream); font: 400 10px 'Press Start 2P', monospace; text-align: center; text-transform: uppercase; letter-spacing: .1em; -webkit-user-select: text; user-select: text; touch-action: manipulation; border-radius: 0; outline: none; } #join-code:focus { border-color: var(--gold); }
@@ -97,6 +135,7 @@
     #slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
     .slotw { display: flex; gap: 3px; min-width: 0; } .slotw .slot { flex: 1; min-width: 0; font-size: 7px; padding: 9px 6px; gap: 5px; flex-wrap: wrap; } .slotw .slot[data-slot] span { flex: 1 0 auto; }   /* the driver name drops to its own line when the card is too narrow for both */ .slotw .side { flex: none; width: 26px; justify-content: center; color: var(--gold); } .slotw .kind { flex: none; width: 46px; padding: 0; justify-content: center; color: var(--mute); font-size: 9px; } .slotw .kind img { width: 40px; margin: -4px 0; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; } .slotw.m0 { opacity: .5; } .slotw.m0 b { color: var(--mute); }
     .tbl { width: 100%; border-collapse: collapse; margin: 6px 0; font: 400 7px/1.4 'Press Start 2P', monospace; } .tbl th { color: var(--mute); font-weight: 400; } .tbl td, .tbl th { padding: 6px 5px; text-align: right; border-bottom: 1px solid rgba(247,238,221,.14); white-space: nowrap; }
+    .tbl th.win { color: var(--gold); } .tbl th.win::after { content: ' \2605'; }   /* the column that decides the war */
     .tbl td:first-child, .tbl th:first-child { text-align: left; } .tbl td i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; } .tbl em { font-style: normal; color: var(--mute); }
     #shop-head { display: flex; align-items: center; gap: 12px; font: 400 8px 'Press Start 2P', monospace; } #shop-head h2 { margin: 0; flex: 1; text-align: left; font-size: 12px; } #shop-head h2 i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; } #shop-round { color: var(--mute); } #shop-cash { color: var(--gold); font-weight: 400; font-size: 12px; }
     #shop-tabs { display: flex; gap: 6px; margin: 8px 0; } #shop-tabs .btn { margin: 0; padding: 9px 10px; font-size: 8px; } #shop-tabs .btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); } #btn-shop-done { margin-left: auto !important; }
@@ -122,6 +161,13 @@
     #load-fill { display: block; width: 0; height: 100%; background: repeating-linear-gradient(90deg, var(--gold) 0 6px, #e0a53c 6px 8px); }
     #load-text { margin: 0 !important; font: 400 8px/1.6 'Press Start 2P', monospace !important; letter-spacing: .12em; color: var(--mute); }
     /* setup dropdowns: every option and tank button opens the shared #dd list */
+    /* the options: one row in its own block, scrolled sideways (drag, wheel or the bar) */
+    #optbox { margin: 8px 0 4px; padding: 6px 6px 4px; background: rgba(247,238,221,.04); border: 2px solid rgba(247,238,221,.22); }
+    #opthead { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 5px; font: 400 7px 'Press Start 2P', monospace; letter-spacing: .12em; color: var(--mute); } #optmore { font-style: normal; color: var(--gold); } #optbox.fits #optmore { visibility: hidden; }
+    #opts { display: flex; grid-template-columns: none; gap: 6px; margin: 0; padding-bottom: 12px; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; scrollbar-width: thin; scrollbar-color: var(--gold) rgba(247,238,221,.12); }
+    #opts::-webkit-scrollbar { height: 6px; } #opts::-webkit-scrollbar-thumb { background: var(--gold); } #opts::-webkit-scrollbar-track { background: rgba(247,238,221,.12); }
+    #opts .slot { flex: 0 0 auto; min-width: 118px; touch-action: pan-x; white-space: nowrap; }
+    #setup-note:empty { display: none; }
     #opts .slot { position: relative; padding-right: 20px; } #opts .slot::after { content: '\25BE'; position: absolute; right: 6px; top: 8px; color: var(--mute); font-size: 9px; }
     #opts .slot.tog { padding-right: 8px; } #opts .slot.tog::after { content: none; }                 /* two-way options flip in place */
     #opts .slot[aria-expanded="true"], .slotw .slot[aria-expanded="true"] { border-color: var(--gold); } #opts .slot[aria-expanded="true"]::after { content: '\25B4'; color: var(--gold); }
@@ -141,6 +187,7 @@
   </style>
 </head>
 <body class="mode-menu">
+  <canvas id="ffe-bg"></canvas>
   <canvas id="ffe-canvas"></canvas>
 
   <div id="top"><div id="tanks"></div><div id="info"></div><div id="env"></div><div id="wind"></div><button id="btn-score">SCORE</button><button id="btn-menu" aria-label="Pause">II</button></div>
@@ -151,7 +198,7 @@
     <div>
       <div class="dial"><span class="lab">ANGLE</span><button data-k="al" aria-label="Swing left">&#9668;</button><b id="v-ang">60</b><button data-k="ar" aria-label="Swing right">&#9658;</button></div>
       <div class="dial"><span class="lab">POWER</span><button data-k="pd" aria-label="Less power">-</button><b id="v-pow">60</b><button data-k="pu" aria-label="More power">+</button></div>
-      <div class="dial"><span class="lab">MOVE &middot; FUEL</span><button data-k="ml" aria-label="Drive left">&#9668;</button><b id="v-fuel">0</b><button data-k="mr" aria-label="Drive right">&#9658;</button></div>
+      <div class="dial shut" id="dial-move"><button id="mv-open" aria-label="Show the drive controls">MOVE<i id="mv-fuel">0</i></button><span class="lab" id="mv-shut">MOVE &middot; FUEL</span><button data-k="ml" aria-label="Drive left">&#9668;</button><b id="v-fuel">0</b><button data-k="mr" aria-label="Drive right">&#9658;</button></div>
     </div>
     <div>
       <button id="itm" aria-label="Shields and kit"><i class="wi" id="i-icon"></i><span>KIT</span></button>
@@ -173,12 +220,12 @@
     <div class="tagline" aria-hidden="true"><i></i>DANGER CLOSE ARTILLERY<i></i></div>
     <p class="tag">Set the angle, set the power, mind the wind. Earn bounties, spend them in the shop between rounds.</p>
     <div id="slots"></div>
-    <div id="opts"></div>
+    <div id="optbox"><div id="opthead"><span>OPTIONS</span><i id="optmore">MORE &#9658;</i></div><div id="opts"></div></div>
     <p id="setup-note">&nbsp;</p>
     <div id="net-off"><button class="btn alt" id="btn-host">HOST ONLINE</button><input id="join-code" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Game code" /><button class="btn alt" id="btn-join">JOIN</button></div>
     <div id="net-on" hidden><span>ONLINE GAME <b id="net-code"></b></span><button class="btn alt" id="btn-link">COPY LINK</button><button class="btn alt" id="btn-leave">LEAVE</button></div>
     <button class="btn" id="btn-start">START</button><button class="btn alt" data-snd>SOUND ON</button>
-    <p class="keys"><span class="desk">Arrows aim and set power, or drag with the mouse: round the tank to turn the gun, away from it for more power. A / D drive. Q / E change weapon. Space fires. M mutes.</span><span class="touch">Drag on the field to aim: round the tank turns the gun, away from the tank adds power, toward it takes power off.</span></p>
+    <p class="keys"><span class="desk">Arrows aim and set power, or drag with the mouse: round the tank to turn the gun, away from it for more power. A / D drive. Q / E change weapon. Space fires. M mutes. Scroll to zoom, right-drag to look around, Home to reset.</span><span class="touch">Drag on the field to aim: sideways swings the gun, up adds power, down takes it off. Two fingers move the view; pinch to zoom.</span></p>
   </div>
   <div class="card wide" id="card-over" hidden>
     <h2 id="over-title">GAME OVER</h2>
@@ -211,7 +258,7 @@
   <div id="dd" role="listbox" hidden></div>
 
   <div id="rotate">TURN YOUR PHONE<br />SIDEWAYS TO PLAY</div>
-  <script src="audio.js?v=84"></script>
-  <script src="game.js?v=84"></script>
+  <script src="audio.js?v=118"></script>
+  <script src="game.js?v=118"></script>
 </body>
 </html>

@@ -27,39 +27,48 @@
   const YARD = { far: ['grass-far-1', 'grass-far-2', 'grass-far-3', 'grass-far-4'], near: ['grass-near-1', 'grass-near-2', 'grass-near-3', 'grass-near-4', 'grass-near-5'], tuft: ['grass-tuft-1', 'grass-tuft-2', 'grass-tuft-3'],
     tall: ['daisy', 'dandelion-clock', 'tulip-red', 'dandelion-yellow', 'buttercup'], low: ['clover', 'mushroom', 'snail', 'buttercup', 'dandelion-yellow'], things: ['gnome', 'watering-can', 'ball', 'flowerpot'],
     anim: { ant: 8, butterfly: 4, bee: 2, ladybird: 2 }, one: ['fence', 'seed'] };
-  let yardArt = null, yardDone = true, yardSpots = [];
+  let yardArt = null, yardDone = true, yardSpots = [], yardLeaf = null;
+  const LEAF = [[122, 128], [130, 126], [140, 125], [150, 125], [158, 130], [165, 136]];   // the top edge of grass-near-2's arching blade, in that sprite's own pixels
   function yardLoad() {
     yardDone = false; if (yardArt) return;
     yardArt = {}; const add = function (n) { const im = new Image(); im.src = 'art/yard/parts/' + n + '.png'; yardArt[n] = im; };
     YARD.far.concat(YARD.near, YARD.tuft, YARD.tall, YARD.low, YARD.things, YARD.one).forEach(add); for (const n in YARD.anim) for (let f = 0; f < YARD.anim[n]; f++) add(n + '-' + f);
   }
+  function yardBase() { return Math.max(VH - 118, Math.min(VH - 40, 240)); }   // where the lawn starts. On a short screen it sits lower, so the fence's top stays in view
   function yardBuild() {                                                  // once the parts are in: paint both layers
     if (yardDone || !yardArt || hills.length < 2) return;
     for (const n in yardArt) if (!yardArt[n].complete) return;
     yardDone = true; yardSpots = [];
-    const A = yardArt, far = hills[0].c.getContext('2d'), near = hills[1].c.getContext('2d'), hw = hills[0].c.width, r = rngOf(4177), base = VH - 118;
+    const A = yardArt, far = hills[0].c.getContext('2d'), near = hills[1].c.getContext('2d'), hw = hills[0].c.width, r = rngOf(4177), base = yardBase();
     const put = function (k, n, x, y) { const im = A[n]; if (im && im.naturalWidth) k.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height)); return im; }, pick = function (a) { return a[(r() * a.length) | 0]; };
     if (A.fence.naturalWidth) for (let x = -20; x < hw; x += A.fence.width) far.drawImage(A.fence, x, base - A.fence.height + 8);
     const th = YARD.things.slice().sort(function () { return r() - 0.5; });
     for (let x = 90 + r() * 80, n = 0; x < hw - 60; x += 250 + r() * 170, n++) put(far, th[n % th.length], x, base + 4);          // garden things, well spaced
     for (let x = 30 + r() * 60; x < hw; x += 120 + r() * 140) { const n = pick(YARD.tall), im = put(far, n, x, base + 6); if (im && n !== 'tulip-red') yardSpots.push([x, base + 6 - im.height + 18]); }   // tall flowers; bees call at their heads
     for (let x = -20 + r() * 40; x < hw + 40; x += 62 + r() * 58) put(far, pick(YARD.far), x, base + 10);
+    near.fillStyle = '#2a7a22'; near.fillRect(0, base + 34, hw, VH);
     for (let x = 20 + r() * 80; x < hw; x += 110 + r() * 150) put(near, pick(YARD.low), x, base + 12);
-    for (let x = -30 + r() * 60; x < hw + 60; x += 230 + r() * 170) put(near, pick(YARD.near), x, base + 22);   // well apart, so the fight is not lost in the lawn
+    { const lx = Math.round(VW * 0.6) + 40, im = put(near, 'grass-near-2', lx, base + 22); yardLeaf = im ? [Math.round(lx - im.width / 2), base + 22 - im.height] : null; }   // one tuft with a big arching blade always stands here: the ladybird lives on it
+    for (let x = -30 + r() * 60; x < hw + 60; x += 230 + r() * 170) { if (Math.abs(x - VW * 0.6 - 40) < 150) continue; put(near, pick(YARD.near), x, base + 22); }   // well apart, so the fight is not lost in the lawn
     for (let x = -10 + r() * 30; x < hw + 40; x += 58 + r() * 50) put(near, pick(YARD.tuft), x, base + 26);
+    for (let y = base + 26; y < VH + 40; y += 26) for (let x = -20 + r() * 40; x < hw + 40; x += 50 + r() * 40) put(near, pick(YARD.tuft), x, y + 30);   // undergrowth, down to the bottom of the layer
+    far.fillStyle = '#3f8a4a'; far.fillRect(0, base + 4, hw, VH); for (let y = base + 30; y < VH + 60; y += 34) for (let x = -20 + r() * 40; x < hw + 40; x += 70 + r() * 50) put(far, pick(YARD.far), x, y + 40);
     far.globalCompositeOperation = 'source-atop'; far.fillStyle = 'rgba(160,205,240,0.30)'; far.fillRect(0, 0, hw, VH); far.globalCompositeOperation = 'source-over';   // a little haze pushes the far layer back
   }
   function yardFrame(n, f) { const im = yardArt && yardArt[n + '-' + f]; return im && im.complete && im.naturalWidth ? im : null; }
   function flip(im, x, y, left) { if (!left) cx.drawImage(im, Math.round(x), Math.round(y)); else { cx.save(); cx.translate(Math.round(x) + im.width, Math.round(y)); cx.scale(-1, 1); cx.drawImage(im, 0, 0); cx.restore(); } }   // sprites face right
   function drawYard(li, ox, oy) {                                         // what moves, drawn after layer li
     if (!yardArt || !yardDone) return;
-    const base = VH - 118;
+    const base = yardBase();
     if (li === 0) {
-      const lb = yardFrame('ladybird', (time * 6 | 0) & 1), span = VW + 300, lx = (time * 5) % span - 30;                 // a ladybird, along the fence's top rail
-      if (lb) flip(lb, ox + 40 + lx, oy + base - 220 + 8 + 46 - lb.height, false);
       const walk = time * 9 + VW * 0.45 + 280, aspan = VW + 620, ax = aspan - (walk % aspan) - 300, am = yardFrame('ant', ((walk * 0.42) | 0) % 8);   // the ant, strolling left between the far grass and the near
       if (am) cx.drawImage(am, Math.round(ax - clamp(camX * 0.2 + 40, 0, 260)), Math.round(base + 8 - am.height - (camY - (H - VH)) * 0.2));
     } else {
+      if (yardLeaf) {                                                      // the ladybird, pottering to and fro along its blade, tilted to the slope under it
+        const u = 0.5 - 0.5 * Math.cos(time * 0.22), going = Math.sin(time * 0.22) > 0, f = u * (LEAF.length - 1), k = Math.min(LEAF.length - 2, f | 0), q = f - k, A0 = LEAF[k], A1 = LEAF[k + 1];
+        const moving = Math.abs(Math.sin(time * 0.22)) > 0.25, lb = yardFrame('ladybird', moving ? (time * 5 | 0) & 1 : 0);
+        if (lb) { cx.save(); cx.translate(Math.round(ox + yardLeaf[0] + A0[0] + (A1[0] - A0[0]) * q), Math.round(oy + yardLeaf[1] + A0[1] + (A1[1] - A0[1]) * q) + 1); cx.rotate(Math.atan2(A1[1] - A0[1], A1[0] - A0[0])); if (!going) cx.scale(-1, 1); cx.drawImage(lb, -13, -lb.height); cx.restore(); }
+      }
       const bt = time * 0.11, bdir = Math.cos(bt * 2 * Math.PI) < 0, bx = (0.5 - 0.5 * Math.sin(bt * 2 * Math.PI)) * (VW + 120) - 60, by = base - 250 + Math.sin(time * 1.7) * 26 + Math.sin(time * 5.3) * 7, bf = yardFrame('butterfly', (time * 9 | 0) % 4);   // a butterfly, back and forth above the grass
       if (bf) flip(bf, bx, oy + by, bdir);
       for (let q = 0; q < 2 && yardSpots.length; q++) {                   // two bees, each working round a flower and moving on
@@ -145,6 +154,7 @@
       row.forEach(function (im) { far.drawImage(im, Math.round(x), ys - im.height); x += im.width + gap; });
       if (ok('shelf')) for (let sx = 0; sx < hw; sx += 64) far.drawImage(A.shelf, sx, ys - 2);
     }
+    if (ok('shelf')) for (let sx = 0; sx < hw; sx += 64) near.drawImage(A.shelf, sx, floor - 2);                         // and the shelf the bowl and the big things stand on
     const room = floor - y1 - 12, side = (R - L) * 0.38;                 // what fits under the bottom shelf, and how far in from each wall the big things may come
     [[FRIDGE_LEFT, 1], [FRIDGE_RIGHT, -1]].forEach(function (S) {
       let x = S[1] > 0 ? L + 14 : R - 14, used = 0;
@@ -153,6 +163,162 @@
         near.drawImage(im, Math.round(S[1] > 0 ? x : x - im.width), floor - im.height); x += S[1] * (im.width + 8); used += im.width + 8;
       });
     });
+  }
+  // ---------- backdrop kits: the land behind the fight, painted as three distant ranges (art/<biome>/parts/far, mid, near .png: strips that
+  // tile to any width), with a few tiny landmarks stood on them and some sky traffic. Biomes with strips: false keep their drawn skyline
+  // rules: [layer (0 far, 1 mid, 2 near), names, shortest gap, spread, sink below the skyline, options]. options: f = frames (name-0..), fps; flat = only on level ground;
+  // on = 'land' or 'water': on a panorama, stand it only where the painting is that (a lighthouse on the shore, a boat on the sea).
+  // A 'visit' mover is something close to the camera that drifts through a top corner of the screen every so often (every, dur in seconds), left and right by turns.
+  // movers: { n, f, fps, k: 'fly' | 'ground' | 'drift' | 'cable' | 'visit', c: how many, s: speed, y: [from, to] share of the sky, l: layer, night / day, wind, left }
+  const KITS = {
+    grass: { rules: [[2, ['landmark-farm', 'landmark-church'], 330, 340, 7], [2, ['landmark-windmill'], 460, 420, 6, { f: 4, fps: 5 }]],
+      movers: [{ n: 'bird', f: 4, fps: 9, k: 'fly', c: 4, s: 26, y: [0.08, 0.3], day: 1 }] },
+    beach: { rules: [[1, ['landmark-sailboat'], 280, 320, 18, { f: 2, fps: 1.2, on: 'water' }], [2, ['landmark-lighthouse'], 640, 420, 4, { f: 2, fps: 0.7, on: 'land' }], [2, ['landmark-huts'], 520, 420, 5, { on: 'land' }]],
+      movers: [{ n: 'gull', f: 4, fps: 8, k: 'fly', c: 4, s: 22, y: [0.08, 0.32] }] },
+    jungle: { rules: [[2, ['landmark-temple'], 560, 460, 8]],
+      movers: [{ n: 'parrot', f: 4, fps: 9, k: 'fly', c: 3, s: 30, y: [0.1, 0.34], day: 1 }, { n: 'firefly', k: 'drift', c: 14, s: 5, y: [0.4, 0.7], night: 1 }] },
+    desert: { rules: [[2, ['landmark-wagon', 'landmark-ranch'], 440, 420, 4], [2, ['landmark-windpump'], 620, 500, 4, { f: 4, fps: 6 }]],
+      movers: [{ n: 'vulture', f: 4, fps: 5, k: 'fly', c: 2, s: 14, y: [0.06, 0.22], day: 1 }, { n: 'tumbleweed', f: 4, fps: 8, k: 'ground', c: 2, s: 26, l: 2, wind: 1 }] },
+    snow: { rules: [[2, ['landmark-church-snow', 'landmark-igloo'], 460, 420, 5], [2, ['landmark-cabin'], 540, 420, 5, { f: 3, fps: 3 }]],
+      movers: [{ n: 'snow-bird', f: 4, fps: 9, k: 'fly', c: 3, s: 24, y: [0.1, 0.32], day: 1 }] },
+    mountain: { rules: [[2, ['landmark-chalet'], 520, 420, 5], [1, ['landmark-summit-cross'], 700, 500, 1]],
+      movers: [{ n: 'eagle', f: 4, fps: 5, k: 'fly', c: 2, s: 18, y: [0.06, 0.24], day: 1 }, { n: 'landmark-gondola', k: 'cable', c: 2, s: 7, l: 2 }] },
+    mars: { rules: [[2, ['landmark-outpost'], 560, 420, 4, { f: 2, fps: 1 }], [2, ['landmark-rover', 'landmark-dish'], 440, 420, 3]],
+      movers: [{ n: 'dust-devil', f: 4, fps: 8, k: 'ground', c: 1, s: 10, l: 2, wind: 1 }, { n: 'satellite', k: 'fly', c: 1, s: 16, y: [0.06, 0.1] }] },
+    moon: { rules: [[2, ['landmark-lander', 'landmark-flag'], 500, 420, 3], [2, ['landmark-buggy'], 620, 500, 3]],
+      movers: [{ n: 'astronaut', f: 4, fps: 3, k: 'ground', c: 1, s: 4, l: 2 }, { n: 'satellite-moon', k: 'fly', c: 1, s: 14, y: [0.08, 0.14] }, { n: 'shooting-star', k: 'fly', c: 1, s: 150, y: [0.04, 0.3] }] },
+    city: { strips: false, movers: [{ n: 'blimp', k: 'fly', c: 1, s: 6, y: [0.1, 0.16] }, { n: 'helicopter', f: 2, fps: 14, k: 'fly', c: 1, s: 34, y: [0.14, 0.3] }, { n: 'pigeon', f: 4, fps: 10, k: 'fly', c: 4, s: 28, y: [0.2, 0.42], day: 1 }, { n: 'plane', k: 'fly', c: 1, s: 50, y: [0.05, 0.1] }] },
+    station: { strips: false, movers: [{ n: 'shuttle-fly', k: 'fly', c: 1, s: 30, y: [0.12, 0.3] }, { n: 'astronaut-eva', f: 2, fps: 1, k: 'fly', c: 1, s: 4, y: [0.3, 0.4] }, { n: 'cargo-drone', f: 2, fps: 6, k: 'fly', c: 2, s: 18, y: [0.2, 0.44] }, { n: 'comet', k: 'fly', c: 1, s: 120, y: [0.03, 0.2] }, { n: 'astronaut-close-0', k: 'visit', every: 58, dur: 30 }] }
+  };
+  const STRIPS = ['far', 'mid', 'near'], STRIP_PAR = [0.07, 0.15, 0.25];
+  // Better than the strips, where a biome has them: two wide panoramas (art/<biome>/pano/far.png and near.png, see
+  // art/_kits/BRIEF-panoramas.md), neither tiled. A screen's width of each is shown, from a place picked afresh each round, the near
+  // one in front and painted right down to the bottom of the screen; they slide apart a little as the view moves.
+  const PANOS = ['far', 'near'], PANO_PAR = [0.07, 0.2], PANO_LIFT = [40, 0];
+  const kitArt = {}; let kit = null, kitDone = true, kitAnims = [];
+  function kitKey() { return ENV.b.like || ENV.key; }
+  function kitLoad() {                                                    // called whenever the backdrop is rebuilt
+    kit = KITS[kitKey()] || null; kitDone = !kit; kitAnims = []; if (!kit) return;
+    const key = kitKey(); if (kitArt[key]) return;
+    const A = kitArt[key] = {}, add = function (n) { if (A[n]) return; const im = new Image(); im.src = 'art/' + key + '/parts/' + n + '.png'; A[n] = im; };
+    if (kit.strips !== false) { PANOS.forEach(function (n) { const im = new Image(); im.src = 'art/' + key + '/pano/' + n + '.png'; A['pano-' + n] = im; }); }   // ground: the land carrying on below the near range, down the screen (optional)
+    (kit.rules || []).forEach(function (R) { const o = R[5] || {}; R[1].forEach(function (n) { if (o.f) for (let f = 0; f < o.f; f++) add(n + '-' + f); else add(n); }); });
+    (kit.movers || []).forEach(function (m) { if (m.f) for (let f = 0; f < m.f; f++) add(m.n + '-' + f); else add(m.n); });
+  }
+  function kitTint() {                                                    // the kits are painted for daylight: this is what the hour and the weather do to them
+    const sk = ENV.sky; return sk === 'night' || sk === 'marsnight' ? 'rgba(10,14,44,0.62)' : sk === 'storm' ? 'rgba(34,40,54,0.5)' : sk === 'dusk' ? 'rgba(74,40,92,0.36)' : sk === 'dawn' ? 'rgba(150,90,96,0.2)' : null;
+  }
+  function kitWash(g, w, h, tint) { if (!tint) return; g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
+  function kitBuild() {                                                   // once the parts are in: lay the ranges out, lowest and nearest last, and stand the landmarks on them
+    if (kitDone || !kit || hills.length < 2) return;
+    const A = kitArt[kitKey()]; for (const n in A) if (!A[n].complete) return;
+    kitDone = true; kitAnims = [];
+    const r = rngOf(9001 + kitKey().length * 37), tint = kitTint(), hw = VW + 260;
+    if (kit.strips !== false && PANOS.every(function (n) { return A['pano-' + n].naturalWidth > 0; })) {
+      if (!ENV.pano) ENV.pano = [Math.random(), Math.random()];           // where along each panorama this round looks: kept for the round, so a resize does not jump it
+      hills = PANOS.map(function (n, li) {
+        const im = A['pano-' + n], c = document.createElement('canvas'), k = c.getContext('2d'), top = VH - PANO_LIFT[li] - im.height; c.width = hw; c.height = VH; k.imageSmoothingEnabled = false;
+        const wide = im.width >= hw, off = wide ? Math.floor(ENV.pano[li] * (im.width - hw)) : 0, sc = wide ? 1 : hw / im.width;   // a screen wider than the painting (not expected) stretches it
+        if (wide) k.drawImage(im, off, 0, hw, im.height, 0, top, hw, im.height); else k.drawImage(im, 0, top, hw, im.height);
+        const probe = document.createElement('canvas'); probe.width = im.width; probe.height = im.height; const pk = probe.getContext('2d'); pk.drawImage(im, 0, 0);
+        const px = pk.getImageData(0, 0, im.width, im.height).data, b = ((im.height - 1) * im.width + (im.width >> 1)) * 4;
+        k.fillStyle = 'rgb(' + px[b] + ',' + px[b + 1] + ',' + px[b + 2] + ')'; k.fillRect(0, top + im.height, hw, VH);   // under the far one, where the near one covers it anyway
+        const tops = new Int16Array(hw); for (let x = 0; x < hw; x++) { const sx = Math.min(im.width - 1, off + Math.floor(x / sc)); let y = 0; while (y < im.height && px[(y * im.width + sx) * 4 + 3] < 128) y++; tops[x] = top + y; }
+        return { c: c, par: PANO_PAR[li], top: tops };
+      });
+    } else if (kit.strips !== false && STRIPS.every(function (n) { return A[n] && A[n].naturalWidth > 0; })) {   // the older tiled strips: no biome ships them now
+      // the nearest ridge shows a little above the battlefield; the others step up behind it. On a tall screen they stay low and the rest is sky
+      const step = clamp(Math.round(VH * 0.16), 36, 70), nearTop = Math.round(Math.max(VH * 0.56, VH - 215));
+      hills = STRIPS.map(function (n, li) {
+        const im = A[n], c = document.createElement('canvas'), k = c.getContext('2d'), top = nearTop - (2 - li) * step; c.width = hw; c.height = VH;
+        const probe = document.createElement('canvas'); probe.width = im.width; probe.height = im.height; const pk = probe.getContext('2d'); pk.drawImage(im, 0, 0);
+        const px = pk.getImageData(0, 0, im.width, im.height).data, sky = new Int16Array(im.width), b = (im.height - 1) * im.width * 4;
+        for (let x = 0; x < im.width; x++) { let y = 0; while (y < im.height && px[(y * im.width + x) * 4 + 3] < 128) y++; sky[x] = y; }
+        for (let x = -((li * 211) % im.width); x < hw; x += im.width) k.drawImage(im, x, top);                 // each range starts its repeat somewhere different
+        k.fillStyle = 'rgb(' + px[b] + ',' + px[b + 1] + ',' + px[b + 2] + ')'; k.fillRect(0, top + im.height, hw, VH);   // and its ground carries on down, for when the view climbs
+        const gr = A.ground;                                             // under the nearest range, the painted ground between it and the fight, so a crater shows land and not a blank
+        if (li === 2 && gr && gr.naturalWidth) {
+          const flat = function (d, w, y, c) { for (let x = 0; x < w; x += 6) { const q = (y * w + x) * 4; if (Math.abs(d[q] - c[0]) + Math.abs(d[q + 1] - c[1]) + Math.abs(d[q + 2] - c[2]) > 9) return false; } return true; };
+          const gp = document.createElement('canvas'); gp.width = gr.width; gp.height = gr.height; const gk = gp.getContext('2d'); gk.drawImage(gr, 0, 0); const gd = gk.getImageData(0, 0, gr.width, gr.height).data, gb = (gr.height - 1) * gr.width * 4;
+          let nf = im.height; while (nf > 20 && flat(px, im.width, nf - 1, [px[b], px[b + 1], px[b + 2]])) nf--;        // where the range's own painting stops and its flat footing begins
+          let gf = 0; while (gf < gr.height - 20 && flat(gd, gr.width, gf, [gd[0], gd[1], gd[2]])) gf++;                // and how much flat lead-in the ground strip has
+          const gy = top + nf - gf;                                        // so the two paintings meet, with no blank band between
+          for (let x = -((5 * 97) % gr.width); x < hw; x += gr.width) k.drawImage(gr, x, gy, gr.width, gr.height);
+          for (let x = -((li * 211) % im.width); x < hw; x += im.width) k.drawImage(im, 0, 0, im.width, nf, x, top, im.width, nf);   // the range again over the join, down to where it stops
+          k.fillStyle = 'rgb(' + gd[gb] + ',' + gd[gb + 1] + ',' + gd[gb + 2] + ')'; k.fillRect(0, gy + gr.height, hw, VH);
+        }
+        const tops = new Int16Array(hw); for (let x = 0; x < hw; x++) tops[x] = top + sky[(((x + (li * 211) % im.width) % im.width) + im.width) % im.width];
+        return { c: c, par: STRIP_PAR[li], top: tops };
+      });
+    }
+    // Landmarks. On the strips they stand on a range's skyline. On the panoramas they stand down in the nearer country instead (how far
+    // down, and how small, by how near the rule says they are), and are washed with the colour of the land they stand on, so they sit
+    // in the haze with it and do not look pasted on.
+    const pano = hills.length === 2 && A['pano-far'] && A['pano-far'].naturalWidth > 0;
+    (kit.rules || []).forEach(function (R) {
+      const li = pano ? (R[0] === 0 ? 0 : 1) : Math.min(R[0], hills.length - 1), h = hills[li], k = h.c.getContext('2d'), o = R[5] || {};
+      for (let x = 40 + r() * (R[2] + R[3]) * 0.6, q = (r() * 9) | 0; x < hw - 20; x += R[2] + r() * R[3], q++) {
+        const n = R[1][q % R[1].length], im = A[o.f ? n + '-0' : n]; if (!im || !im.naturalWidth) continue;
+        const xi = clamp(Math.round(x), 0, hw - 1); let y0 = Math.max(h.top[clamp(xi - (im.width >> 2), 0, hw - 1)], h.top[clamp(xi + (im.width >> 2), 0, hw - 1)]);
+        if (!pano && o.flat && Math.abs(h.top[clamp(xi - (im.width >> 1), 0, hw - 1)] - h.top[clamp(xi + (im.width >> 1), 0, hw - 1)]) > 6) continue;
+        let drop = pano ? (R[0] === 2 ? 66 + r() * 44 : R[0] === 1 ? 36 + r() * 22 : 14 + r() * 8) : R[4];
+        if (pano && o.on) {                                                // look down this column, and those nearby, for a stretch of the right kind to stand on
+          if (!h.px) h.px = k.getImageData(0, 0, hw, VH).data;
+          const wet = function (cx2, cy2) { const q = (cy2 * hw + cx2) * 4, rr = h.px[q], gg = h.px[q + 1], bb = h.px[q + 2]; return bb > rr + 18 && gg > rr; };
+          let found = null;
+          for (let t = 0; t < 13 && !found; t++) {
+            const cx2 = clamp(xi + (t ? (t & 1 ? 1 : -1) * ((t + 1) >> 1) * 22 : 0), 4, hw - 5); let run = 0;
+            for (let cy2 = Math.min(VH - 2, h.top[cx2] + 6), end = Math.min(VH - 8, h.top[cx2] + 150); cy2 < end; cy2++) {
+              const ok = (wet(cx2, cy2) && wet(cx2 - 4, cy2) && wet(cx2 + 4, cy2)) === (o.on === 'water') && (o.on === 'water' || (!wet(cx2 - 4, cy2) && !wet(cx2 + 4, cy2)));
+              run = ok ? run + 1 : 0; if (run >= (o.on === 'water' ? 10 : 7)) { found = [cx2, cy2 - (o.on === 'water' ? 3 : 2)]; break; }
+            }
+          }
+          if (!found) continue;                                            // nowhere suitable near here: leave it out
+          x = found[0]; y0 = h.top[found[0]]; drop = found[1] - y0;
+        }
+        const z = pano ? (o.z ? o.z * 0.8 : 1) * (R[0] === 2 ? 0.68 : R[0] === 1 ? 0.48 : 0.34) : o.z || (li < 2 ? 0.7 : 0.85), w = Math.max(3, Math.round(im.width * z)), hh = Math.max(3, Math.round(im.height * z)), px = Math.round(x - w / 2), py = Math.round(y0 + drop - hh);   // the farther off, the smaller
+        let hz = null; if (pano) { const sp = k.getImageData(clamp(px + (w >> 1), 0, hw - 1), clamp(py + hh + 2, 0, VH - 1), 1, 1).data; if (sp[3] > 0) hz = 'rgba(' + sp[0] + ',' + sp[1] + ',' + sp[2] + ',' + (R[0] === 2 ? 0.32 : R[0] === 1 ? 0.45 : 0.58) + ')'; }
+        k.imageSmoothingEnabled = false;
+        const paint = function (src, wash) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = hh; g.imageSmoothingEnabled = false; if (src && src.naturalWidth) g.drawImage(src, 0, 0, w, hh); kitWash(g, w, hh, hz); if (wash) kitWash(g, w, hh, tint); return c; };
+        if (o.f) { const fr = []; for (let f = 0; f < o.f; f++) fr.push(paint(A[n + '-' + f], true)); kitAnims.push({ fr: fr, fps: o.fps || 6, x: px, y: py, l: li, ph: r() * 9 }); }
+        else if (pano) { k.fillStyle = 'rgba(20,24,30,0.22)'; k.fillRect(px + 1, py + hh - 1, w - 2, 2); k.drawImage(paint(im, false), px, py); }   // a little shadow where it meets the ground
+        else k.drawImage(im, px, py, w, hh);
+      }
+    });
+    if (kit.movers) kit.movers.forEach(function (m) { if (m.k === 'cable') { const h = hills[Math.min(m.l, hills.length - 1)], k = h.c.getContext('2d'); let y = VH; for (let x = 0; x < hw; x += 8) y = Math.min(y, h.top[x]); m.cy = y - 16; k.fillStyle = '#3a3e4c'; k.fillRect(0, m.cy, hw, 1); } });   // the cable the gondolas ride, strung above the range
+    if (kit.strips !== false) hills.forEach(function (h) { kitWash(h.c.getContext('2d'), hw, VH, tint); });
+  }
+  function drawKit(li, ox, oy) {                                          // what moves, drawn after layer li
+    if (!kit || !kitDone) return;
+    const A = kitArt[kitKey()], dark = ENV.time === 'night', last = hills.length - 1, frame = function (m, t) { const im = A[m.f ? m.n + '-' + (((t * (m.fps || 6)) | 0) % m.f) : m.n]; return im && im.naturalWidth ? im : null; };
+    for (let i = 0; i < kitAnims.length; i++) { const a = kitAnims[i]; if (a.l === li) cx.drawImage(a.fr[(((time + a.ph) * a.fps) | 0) % a.fr.length], ox + a.x, oy + a.y); }
+    if (!kit.movers) return;
+    if (kitTint()) cx.globalAlpha = dark ? 0.5 : 0.8;                      // movers are not re-tinted: by night they fade into it instead
+    kit.movers.forEach(function (m, mi) {
+      if ((m.night && !dark) || (m.day && dark)) return;
+      const ml = m.k === 'ground' || m.k === 'cable' ? Math.min(m.l || 0, last) : last; if (ml !== li) return;
+      for (let q = 0; q < (m.c || 1); q++) {
+        const seed = mi * 7.31 + q * 3.17, im = frame(m, time + seed); if (!im) continue;
+        if (m.k === 'visit') {                                              // in at the side, across the corner and out over the top, turning slowly as it goes
+          const cyc = m.every || 60, tt = time + 20 + seed * 9, p = (tt % cyc) / (m.dur || 28); if (p >= 1) continue;
+          const pass = Math.floor(tt / cyc), left = pass & 1, w = im.width, hh = im.height, e = p * p * (3 - 2 * p), xin = -w * 0.5 + (VW * 0.17 + w) * Math.sin(p * Math.PI * 0.62), yy = VH * 0.22 - (VH * 0.22 + hh) * e;
+          const h1 = Math.sin(pass * 127.1 + 3.3) * 43758.5453, h2 = Math.sin(pass * 311.7 + 1.7) * 43758.5453, r1 = h1 - Math.floor(h1), r2 = h2 - Math.floor(h2);   // each pass tumbles its own way: either direction, a third of a turn to a full turn, from any angle
+          cx.save(); cx.translate(left ? xin : VW - xin, yy + hh / 2); cx.rotate(r1 * 6.283 + (r2 < 0.5 ? -1 : 1) * (0.33 + r2 * 1.3) * 6.283 * p); cx.imageSmoothingEnabled = true; cx.drawImage(im, -w / 2, -hh / 2); cx.restore(); cx.imageSmoothingEnabled = false;   // smoothed for this one drawing: turned pixel by pixel it shimmers
+          continue;
+        }
+        if (m.k === 'fly') {
+          const left = (q + mi) & 1, span = VW + 240 + (m.s > 60 ? 1400 : 0), t = (time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) % span, x = (left ? span - t : t) - 120, yb = hills[0].top[0] * (m.y[0] + (m.y[1] - m.y[0]) * ((seed * 0.37) % 1)) / 0.44;
+          flip(im, x, Math.min(yb, VH * 0.6) + Math.sin(time * 0.7 + seed) * 8 + (m.s > 60 ? t * 0.12 : 0) + oy * 0.5, left);
+        } else if (m.k === 'ground' || m.k === 'cable') {
+          const h = hills[ml], hw = h.c.width, dir = m.wind ? (wind < 0 ? -1 : 1) : (q & 1 ? -1 : 1), sp = m.s * (m.wind ? 0.5 + Math.abs(wind) * 0.06 : 1), xx = (((seed * 211 + time * sp * dir) % hw) + hw) % hw, gy = m.k === 'cable' ? m.cy + im.height - 2 : h.top[xx | 0] + 3;
+          flip(im, ox + xx - im.width / 2, oy + gy - im.height, m.left ? dir > 0 : dir < 0);
+        } else {
+          const x = (((seed * 173 + time * m.s * (q & 1 ? 1 : -0.6)) % (VW + 40)) + VW + 40) % (VW + 40) - 20, y = hills[last].top[0] - 80 + ((seed * 0.61) % 1) * 120 + Math.sin(time * 0.8 + seed) * 10;   // low, among the nearer ranges
+          if (Math.sin(time * 1.3 + seed * 2) > -0.3) cx.drawImage(im, Math.round(x), Math.round(y + oy));
+        }
+      }
+    });
+    cx.globalAlpha = 1;
   }
   const SCENES = {
     room: function (k, hw, li, r) {
@@ -174,7 +340,7 @@
         k.fillStyle = '#c8a040'; k.fillRect(px0, py0, 44, 52); k.fillStyle = '#f4ead0'; k.fillRect(px0 + 4, py0 + 4, 36, 44);
         pxEll(k, px0 + 22, py0 + 34, 11, 11, '#e89a4a'); pxEll(k, px0 + 22, py0 + 19, 8, 7, '#e89a4a'); k.fillStyle = '#e89a4a'; k.fillRect(px0 + 14, py0 + 9, 4, 5); k.fillRect(px0 + 26, py0 + 9, 4, 5);
         k.fillStyle = '#3a2a1e'; k.fillRect(px0 + 18, py0 + 18, 2, 2); k.fillRect(px0 + 24, py0 + 18, 2, 2);
-        ROOM.clock = { x: Math.round(40 + VW * 0.78) - 50, y: clamp(VH - 352, 16, 70) };                     // the grandfather clock stands here (drawRoom)
+        ROOM.clock = { x: Math.round(40 + VW * 0.78) - 50, y: Math.max(16, VH - 352) };                     // the grandfather clock stands here (drawRoom)
       } else {                                                            // nearer: a standard lamp, and where granny's recliner goes (drawRoom)
         const gx = Math.round(86 + VW * 0.07), gy = Math.max(18, VH - 276), lx = gx - 18, ly = gy + 80;
         k.fillStyle = '#3a2a1e'; k.fillRect(lx, ly, 3, VH); k.fillStyle = '#c8a040'; k.fillRect(lx - 3, ly - 3, 9, 3);
@@ -182,17 +348,20 @@
         for (let q = -18; q <= 20; q += 5) pxLine(k, lx + 1 + q * 0.4, ly - 33, lx + 1 + q, ly - 4, 1, '#e0c070');
         k.fillStyle = '#c85a5e'; k.fillRect(lx - 22, ly - 3, 47, 2); for (let q = -21; q < 24; q += 3) k.fillRect(lx + q, ly - 1, 1, 3);
         k.fillStyle = '#c8a040'; k.fillRect(lx + 10, ly - 1, 1, 14); k.fillRect(lx + 9, ly + 13, 3, 3);
+        { const fy = gy + 220; k.fillStyle = '#7a5334'; k.fillRect(0, fy, hw, VH); k.fillStyle = '#9a6c44'; k.fillRect(0, fy, hw, 2); k.fillStyle = '#5e3e26'; for (let y = fy + 9; y < VH + 20; y += 9) k.fillRect(0, y, hw, 1); for (let x = 20; x < hw; x += 46) for (let y = fy + ((x / 46) & 1 ? 2 : 11); y < VH; y += 18) k.fillRect(x, y, 1, 8);   // the floor she and the clock stand on, seen when the view climbs
+          k.fillStyle = '#7c3238'; k.fillRect(gx - 30, fy + 3, 270, 7); k.fillStyle = '#c8a040'; k.fillRect(gx - 30, fy + 3, 270, 1); k.fillRect(gx - 30, fy + 9, 270, 1); }                                   // and the edge of her rug
         ROOM.gran = { x: gx, y: gy };
       }
     },
     yard: function () { yardLoad(); },                                      // painted by yardBuild, as soon as its parts have loaded
     fridge: function () { fridgeLoad(); },                                  // painted by fridgeBuild, as soon as its parts have loaded
-    city: function (k, hw, li, r, L) {                                    // a skyline: towers with setbacks, masts, water tanks and lit windows
+    city: function (k, hw, li, r, L, tops) {                                    // a skyline: towers with setbacks, masts, water tanks and lit windows
       const night = ENV.time === 'night' ? 0.45 : ENV.time === 'dusk' || ENV.sky === 'storm' ? 0.28 : ENV.time === 'dawn' ? 0.1 : 0, lit = '#ffd97a', dark = shadeHex(L[0], 0.8);
       let x = -4;
       while (x < hw) {
         const w = (li ? 22 : 14) + (r() * (li ? 40 : 30) | 0), tall = r() < 0.22, t = Math.round(VH * ((li ? 0.62 : 0.48) - r() * (tall ? 0.34 : 0.16)));
         k.fillStyle = L[0]; k.fillRect(x, t, w, VH - t); k.fillStyle = L[1]; k.fillRect(x, t, w, 1); k.fillRect(x, t, 1, VH - t);
+        for (let q = Math.max(0, x); q < Math.min(hw, x + w); q++) tops[q] = t;
         const kind = r();
         if (kind < 0.25 && w > 16) { const sw = w - 8 - (r() * 6 | 0), sh = 6 + (r() * 16 | 0); k.fillStyle = L[0]; k.fillRect(x + ((w - sw) >> 1), t - sh, sw, sh); k.fillStyle = L[1]; k.fillRect(x + ((w - sw) >> 1), t - sh, sw, 1); if (tall) { k.fillRect(x + (w >> 1), t - sh - 14, 1, 14); k.fillStyle = '#e0524a'; k.fillRect(x + (w >> 1), t - sh - 14, 1, 1); } }
         else if (kind < 0.4) { k.fillStyle = L[1]; k.fillRect(x + 3 + (r() * (w - 6) | 0), t - 9 - (r() * 10 | 0), 1, 20); }
@@ -202,11 +371,12 @@
         x += w + (r() < 0.2 ? 2 + (r() * 8 | 0) : 0);
       }
     },
-    orbit: function (k, hw, li, r, L) {                                   // the rest of the station: towers, masts and lit ports against the Earth
+    orbit: function (k, hw, li, r, L, tops) {                                   // the rest of the station: towers, masts and lit ports against the Earth
       let x = 0, top = Math.round(VH * (li ? 0.84 : 0.72));
       while (x < hw) {
         const w = 12 + (r() * (li ? 46 : 30) | 0), t = Math.round(top + (r() - 0.5) * VH * (li ? 0.12 : 0.16));
         k.fillStyle = L[0]; k.fillRect(x, t, w, VH - t); k.fillStyle = L[1]; k.fillRect(x, t, w, 1); k.fillRect(x, t, 1, VH - t);
+        for (let q = Math.max(0, x); q < Math.min(hw, x + w); q++) tops[q] = t;
         k.fillStyle = shadeHex(L[0], 0.78); for (let y = t + 7; y < VH; y += 9) k.fillRect(x + 1, y, w - 1, 1);
         if (r() < 0.3) { const mx = x + 3 + (r() * (w - 6) | 0), mh = 8 + (r() * 22 | 0); k.fillStyle = L[1]; k.fillRect(mx, t - mh, 1, mh); if (r() < 0.5) { k.fillStyle = '#e0524a'; k.fillRect(mx, t - mh, 1, 1); } }
         for (let n = (r() * 4) | 0; n > 0; n--) { k.fillStyle = r() < 0.8 ? '#ffe27a' : '#7cc4ff'; k.fillRect(x + 2 + (r() * (w - 4) | 0), t + 3 + (r() * 30 | 0), 2, 1); }
@@ -229,13 +399,38 @@
     for (let k = 0; k < VW / 5 * K.stars; k++) { const x = (r() * VW) | 0, y = (r() * (K.stars > 2 ? r() * 0.5 + 0.5 : r()) * VH * (K.stars > 2 ? 0.8 : 0.4)) | 0; b[y * VW + x] = k % 3 ? star : dim; }
     c.putImageData(im, 0, 0);
     if (K.dots) K.dots.forEach(function (d) { c.fillStyle = d[3]; c.fillRect(Math.round(VW * d[0]), Math.round(VH * d[1]), d[2], d[2]); });
-    if (K.limb) {                                                         // low orbit: the Earth fills the lower sky
-      const R = VW * 0.95, ex = VW * 0.5, ey = VH * 0.4 + R;
-      for (let y = Math.floor(VH * 0.4) - 3; y < VH; y++) for (let x = 0; x < VW; x++) {
-        const dx = x - ex, dy = y - ey, d = Math.sqrt(dx * dx + dy * dy);
-        if (d <= R) { c.fillStyle = earthPixel(dx / R * 0.9 - 0.15, (dy / R + 1) * 0.9 - 0.2, x, y, 3.2); c.fillRect(x, y, 1, 1); }
-        else if (d <= R + 2.5 && (d <= R + 1.2 || ((x + y) & 1))) { c.fillStyle = '#7cc4ff'; c.fillRect(x, y, 1, 1); }
+    if (K.limb) {                                                         // low orbit: the Earth fills the lower sky. Painted straight into the sky's pixels, shaded smoothly and dithered down
+      const R = VW * 0.95, ex = VW * 0.5, ey = VH * 0.4 + R, y0 = Math.max(0, Math.floor(VH * 0.4) - 12), ib = new Uint32Array(c.getImageData(0, 0, VW, VH).data.buffer), im2 = c.getImageData(0, 0, VW, VH), ob = new Uint32Array(im2.data.buffer);
+      const mix = function (A, B2, t) { t = clamp(t, 0, 1); return [A[0] + (B2[0] - A[0]) * t, A[1] + (B2[1] - A[1]) * t, A[2] + (B2[2] - A[2]) * t]; };
+      const fb = function (x, y) { return vnoise(x, y) * 0.5 + vnoise(x * 2.03 + 7, y * 2.03 + 3) * 0.25 + vnoise(x * 4.1 + 13, y * 4.1 + 9) * 0.13 + vnoise(x * 8.3 + 5, y * 8.3 + 21) * 0.08 + vnoise(x * 16.7 + 31, y * 16.7 + 2) * 0.04; };
+      const DEEP = [8, 32, 96], SEA = [22, 84, 170], SHAL = [70, 168, 214], GRN = [52, 118, 60], FOR = [30, 84, 52], SAND = [196, 168, 104], ROCKC = [128, 104, 80], SNOW = [240, 246, 255], HAZE = [130, 200, 255], NIGHT = [5, 9, 24];
+      for (let y = y0; y < VH; y++) for (let x = 0; x < VW; x++) {
+        const dx = x - ex, dy = y - ey, d = Math.sqrt(dx * dx + dy * dy), o = y * VW + x, bay = (BAYER[(x & 3) + (y & 3) * 4] + 0.5) / 16;
+        if (d > R) {                                                      // the glow of the air above the limb, thinning into space
+          const g = 1 - (d - R) / 11, lt = clamp(0.95 - dx / VW * 1.1, 0.12, 1); if (g <= 0) continue;
+          if (g * g * lt > bay * 0.9) ob[o] = abgr(g > 0.8 ? '#bfe6ff' : g > 0.5 ? '#5aa8ff' : '#2456c8'); continue;
+        }
+        const e = 1 - d / R, v = Math.sqrt(2 * e + e * e), u = Math.atan2(dx, -dy);   // v: how far round the globe from the horizon, so the land bunches up toward the limb as it should
+        const tx = u * 9 + 3.7, ty = v * 13 + 1.3, wx = tx + (fb(tx * 0.7 + 9, ty * 0.7) - 0.5) * 1.6, wy = ty + (fb(tx * 0.7, ty * 0.7 + 4) - 0.5) * 1.6;
+        const land = fb(wx * 0.55, wy * 0.55), rough = fb(wx * 2.2 + 40, wy * 2.2), dry = fb(wx * 0.4 + 17, wy * 0.4 + 8);
+        let col;
+        if (land > 0.53) {                                                // land: forest and grass, desert where it is dry, rock and snow on the heights
+          const h = (land - 0.53) / 0.2; col = mix(GRN, FOR, rough * 1.6 - 0.3);
+          col = mix(col, SAND, (dry - 0.5) * 7); col = mix(col, ROCKC, (h - 0.45) * 3 + (rough - 0.5) * 1.5); col = mix(col, SNOW, (h - 0.85) * 6 + (rough - 0.5));
+          col = mix(col, [0, 0, 0], (fb(wx * 3 + 0.25, wy * 3 + 0.25) - rough) * 1.8);          // relief: slopes facing away from the sun
+        } else { const dp = (0.53 - land) / 0.2; col = mix(SHAL, SEA, dp * 3.2); col = mix(col, DEEP, dp * 1.4 - 0.5 + (rough - 0.5) * 0.3); }
+        const cl = fb(wx * 0.9 + 60 + fb(wy * 0.5, wx * 0.5) * 2.2, wy * 1.5 + 20), cs = fb((wx + 0.22) * 0.9 + 60 + fb((wy + 0.14) * 0.5, (wx + 0.22) * 0.5) * 2.2, (wy + 0.14) * 1.5 + 20);
+        col = mix(col, [0, 0, 0], (cs - 0.55) * 4 * 0.45);                   // cloud shadow, thrown down-sun
+        col = mix(col, [255, 255, 255], (cl - 0.54) * 7);
+        const lt = clamp(0.95 - dx / VW * 1.1 + (v - 0.3) * 0.15, 0, 1);  // the sun is off to the upper left; night comes on at the far right
+        const city = land > 0.53 && lt < 0.22 && vnoise(x * 0.9, y * 0.9) > 0.8 && rough > 0.5;
+        col = mix(NIGHT, col, (lt - 0.12) * 2.6); col = mix(col, [255, 250, 235], Math.pow(clamp(1 - Math.hypot(dx / VW + 0.22, v - 0.42) * 2.6, 0, 1), 3) * (land > 0.53 ? 0.1 : 0.4));   // and glints off the sea
+        col = mix(col, HAZE, Math.pow(1 - clamp(v / 0.5, 0, 1), 2.4) * 0.85 * clamp(lt * 1.6, 0.15, 1));          // air piles up toward the horizon
+        if (city) col = [255, 210, 122];
+        const q = function (n) { const s = 20, f = n / s, k = Math.floor(f); return Math.min(255, (f - k > bay ? k + 1 : k) * s); };
+        ob[o] = 0xff000000 | q(col[2]) << 16 | q(col[1]) << 8 | q(col[0]);
       }
+      c.putImageData(im2, 0, 0);
     }
     if (K.orb) {                                                          // sun, moon or the Earth
       const O = K.orb, sx = Math.round(VW * O.x), sy = Math.round(VH * O.y), sr = Math.round(Math.min(VW, VH) * O.r);
@@ -253,7 +448,8 @@
     hills = [];
     [[K.hills[0][0], K.hills[0][1], 0.44, 0.012, 0.12], [K.hills[1][0], K.hills[1][1], 0.6, 0.02, 0.25]].concat(K.more || []).forEach(function (L, li) {
       const hc = document.createElement('canvas'), hw = VW + 260; hc.width = hw; hc.height = VH;
-      if (K.scene || B.scene) { SCENES[K.scene || B.scene](hc.getContext('2d'), hw, li, r, L); hills.push({ c: hc, par: L[4] }); return; }
+      const tops = new Int16Array(hw).fill(Math.round(VH * (li ? 0.66 : 0.52)));   // where the ground of this layer is, column by column: kit sprites stand on it
+      if (K.scene || B.scene) { SCENES[K.scene || B.scene](hc.getContext('2d'), hw, li, r, L, tops); hills.push({ c: hc, par: L[4], top: tops, col: L[0] }); return; }
       const k = hc.getContext('2d'), ph = [r() * 9, r() * 9, r() * 9], amp = B.peaks ? 1.7 : B.soft === 2 ? 0.35 : B.sea ? 0.3 : 1;
       if (B.sea && li === 1) { k.fillStyle = shadeHex(B.water, 0.8); k.fillRect(0, Math.round(VH * 0.6), hw, VH); k.fillStyle = B.foam; for (let x = 0; x < hw; x += 9) k.fillRect(x + (x * 7) % 5, Math.round(VH * 0.6) + (x * 3) % 14, 4, 1); }
       for (let x = 0; x < hw; x++) {
@@ -263,13 +459,15 @@
         if (B.bumpy) n -= Math.abs(Math.sin(x * 0.35 + li)) * 0.06 + Math.abs(Math.sin(x * 0.13 + ph[2])) * 0.05;
         const jag = B.soft === 2 || B.mesa || B.smooth ? 0 : ((x * 7 + li * 13) % 11 < 3 ? 1 : 0) + ((x >> 2) % 3 === 0 ? 1 : 0);
         const top = Math.round(VH * (L[2] + (B.sea ? 0.12 : 0)) + n * VH * 0.13 * amp + jag);
-        if (B.sea && li === 1) continue;
+        if (B.sea && li === 1) { tops[x] = Math.round(VH * 0.6); continue; }
+        tops[x] = top;
         k.fillStyle = L[0]; k.fillRect(x, top, 1, VH - top);
         k.fillStyle = B.rim || L[1]; k.fillRect(x, top, 1, 2 + ((x * 5) % 7 < 2 ? 3 : 0));   // rim light, or snow on the tops
       }
       if (K.fade && li === 1) { k.globalCompositeOperation = 'source-atop'; const y0 = Math.round(VH * 0.5), n = 10, sh = Math.ceil((VH - y0) / n); for (let q = 1; q <= n; q++) { k.fillStyle = 'rgba(0,0,0,' + (K.fade * q / n).toFixed(3) + ')'; k.fillRect(0, y0 + (q - 1) * sh, hw, sh); } }   // darkens toward the bottom, so a hole reads as depth
-      hills.push({ c: hc, par: L[4] });
+      hills.push({ c: hc, par: L[4], top: tops, col: L[0] });
     });
+    kitLoad();
     clouds = [];
     if (K.cloud) for (let i = 0, nC = K.clouds || 5; i < nC; i++) {
       const w = 34 + (r() * 40 | 0) + (K.clouds ? 30 : 0), h = 9 + (r() * 6 | 0) + (K.clouds ? 5 : 0), cc = document.createElement('canvas'); cc.width = w; cc.height = h;

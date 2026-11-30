@@ -19,7 +19,7 @@
     for (let a = 8; a <= 172; a += 3) for (let p = 20; p <= 100; p += 4) {
       const s = simShot(t, a, p); if (!s) continue;
       const mine = Math.abs(s.x - t.x) < 24 && Math.abs(s.y - t.y) < 24;
-      const d = Math.abs(s.x - foe.x) + Math.abs(s.y - (foe.y - 3)) + (mine ? 500 : 0);
+      const d = Math.abs(s.x - foe.x) + Math.abs(s.y - (foe.y - 6)) + (mine ? 500 : 0);
       if (d < bd) { bd = d; best = { a: a, p: p }; }
       if (d < 14) ok.push({ a: a, p: p });
     }
@@ -52,16 +52,16 @@
   function useItem(t, it) {
     const p = t.pl; if (!it || !(p.items[it.id] > 0)) return false;
     if (it.shield) { if (t.sh) return false; t.sh = { kind: it.shield, hp: it.hp, max: it.hp, col: it.col, flash: 0.4 }; snd('arm'); }
-    else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 12, y: t.y - 4, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
+    else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 24, y: t.y - 8, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
     else return false;
     p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && netAuth(cur)) netSend({ k: 'item', tank: t.id, id: it.id }); return true;
   }
   // driving: a pixel at a time, a pixel of fuel each, up anything short of a wall
   function moveTank(t, dir) {
     if (t.pl.fuel <= 0 || t.vy || tickN - (t.mvT || 0) < 3) return;
-    const nx = t.x + dir; if (nx < 9 || nx > W - 10) return;
+    const nx = t.x + dir; if (nx < 16 || nx > W - 17) return;
     let ny = t.y, up = 0;
-    while (up <= 3 && (solid(cell(nx + dir * 5, ny - 1)) || solid(cell(nx, ny - 1)))) { ny--; up++; }
+    while (up <= 3 && (solid(cell(nx + dir * 9, ny - 1)) || solid(cell(nx, ny - 1)))) { ny--; up++; }
     if (up > 3) return;
     t.x = nx; t.y = ny; t.pl.fuel--; t.mvT = tickN; hudDirty = true; if (tickN % 9 < 3) snd('roll');
   }

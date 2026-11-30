@@ -56,8 +56,9 @@
   }
   function generate(seed) {
     const r = rngOf(seed), B = ENV.b;
+    cityStreet = null; cityBld = null;                                    // last round's street plan must not hold this round's ground up
     SOFT = B.soft || 0; FIRM = !!B.firm; JELLO = !!B.jello;
-    W = clamp(VW, 520, 840); G = new Uint8Array(W * H);
+    W = clamp(VW, 780, 1260); G = new Uint8Array(W * H);   // half as wide again as the screen: the tanks are big now, and the view can be moved
     const n1 = noise1(r, 64), n2 = noise1(r, 64), n3 = noise1(r, 64), n4 = noise1(r, 64), n5 = noise1(r, 64), n6 = noise1(r, 256);
     const surf = new Int16Array(W), rock = new Int16Array(W), tilt = B.sea ? (r() < 0.5 ? 1 : -1) : 0;
     for (let x = 0; x < W; x++) {
@@ -141,5 +142,6 @@
       }
     }
     for (let i = 0; i < (SOFT ? 320 : 160); i++) tick();   // let mud and sand find their slope before anyone sets up on them
+    cityBld = B.city ? bld : null; cityStreet = B.city ? street : null; shocks = []; cityOut = 0; hillsDark = []; blinkT.fill(-99); if (B.city) cityLights(true);
   }
 
