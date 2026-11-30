@@ -6,15 +6,21 @@
   function speedOf(p) { return 60 + p * 2.7; }
   function fire() {
     if (state !== 'aim' || paused) return;
-    const t = tanks[cur], w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p);
+    if (vol) { volReady(); return; }                                      // planning a volley: FIRE means READY (08b-volley.js)
+    const t = tanks[cur];
     if (NET.on) { if (NET.ghost) pot = null; else if (!netAuth(cur)) return; else netSend({ k: 'fire', a: t.a, p: t.p, w: t.w, x: t.x, y: t.y }); }
-    payPot(); blame = t; pot = { by: t, sum: 0, hit: [] }; t.threat += 1 + (w.cost || 0) / 1500; say(t, pick(SAY_FIRE), '');
+    payPot(); blame = t; pot = { by: t, sum: 0, hit: [] };
+    shoot(t);
+  }
+  function shoot(t) {                                                     // t's gun goes off, as it is aimed (fire, and each gun of a volley)
+    const w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p);
+    t.threat += 1 + (w.cost || 0) / 1500; if (!vol || Math.random() * vol.grp.length < 2) say(t, pick(SAY_FIRE), '');   // a volley: a couple of them say something, not the whole line at once
     if (t.ammo[t.w] !== Infinity) t.ammo[t.w]--;
     closePicker();
-    if (w.gun) { if (t.beacon) t.beacon.spent = true; salvo = { t: t, w: w, time: w.gun, acc: 0, n: 0 }; state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
+    if (w.gun) { if (t.beacon) t.beacon.spent = true; salvos.push({ t: t, w: w, time: w.gun, acc: 0, n: 0 }); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
     if (w.salvo) {                                                        // a barrage: shell after shell from the barrel
       if (t.beacon) t.beacon.spent = true;
-      salvo = { t: t, w: w, left: w.salvo, next: 0 }; state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return;
+      salvos.push({ t: t, w: w, left: w.salvo, next: 0 }); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return;
     }
     if (w.pellets || w.ray) { if (t.beacon) t.beacon.spent = true; dfFire(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // shotguns and the mini ion gun (09b-direct-fire)
     if (w.cone) { if (t.beacon) t.beacon.spent = true; plasma(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
@@ -173,10 +179,12 @@
       if (r === 1) { if (s.w.direct || s.w.pball) dfHit(s); else burst(s.x, s.y, s.w, s); }   // pellets, bolts and plasma balls strike in their own way
     }
   }
-  function updateSalvo() {
-    if (!salvo) return;
+  function updateSalvo() {                                                // barrages, rocket salvos, the minigun: as many at once as were fired (a volley)
+    for (let i = salvos.length - 1; i >= 0; i--) if (salvoStep(salvos[i])) salvos.splice(i, 1);
+  }
+  function salvoStep(salvo) {                                             // one tick of one; true when it is done
     const t = salvo.t; salvo.next -= DT;
-    if (!t.alive) { salvo = null; return; }
+    if (!t.alive) return true;
     if (salvo.w.gun) {                                                    // minigun: 48 rounds a second at full power, whatever the power dial says
       salvo.time -= DT; salvo.acc += 48 * DT;
       while (salvo.acc >= 1) {
@@ -187,17 +195,16 @@
         if (salvo.n % 8 === 0) { light(m.x, m.y, 20, 0.08, 0.7); sparks.push({ x: t.x - m.c * 6, y: t.y - 14, vx: -m.c * 30 + (rnd() - 0.5) * 20, vy: -40 - rnd() * 30, life: 0.5, col: '#ffe27a', g: 1 }); }
       }
       shake = Math.max(shake, 0.8);
-      if (salvo.time <= 0) salvo = null;
-      return;
+      return salvo.time <= 0;
     }
-    if (salvo.next > 0) return;
-    if (dfVolley(t, salvo)) return;                                       // rockets, plasma balls and blaster bolts (09b-direct-fire)
+    if (salvo.next > 0) return false;
+    if (dfVolley(t, salvo)) return salvo.left <= 0;                                      // rockets, plasma balls and blaster bolts (09b-direct-fire)
     const m = muzzle(t), v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.02);   // each shell within 2% of the set power
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: salvo.w, own: t, t: 0, wet: false, kid: true });
     for (let i = 0; i < 7; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
     smoke(m.x, m.y, 2 + rnd() * 2, 0.6 + rnd() * 0.5, m.c * 12, -m.s * 12 - 4);
     light(m.x, m.y, 26, 0.12); snd('fire'); t.flash = 0; shake = Math.max(shake, 1.5);
-    salvo.next = 0.13; if (--salvo.left <= 0) salvo = null;
+    salvo.next = 0.13; return --salvo.left <= 0;
   }
   function updateBullets() {
     for (let i = bullets.length - 1; i >= 0; i--) {
@@ -210,7 +217,7 @@
         if (ix < -60 || ix >= W + 60 || iy >= H) { dead = true; break; }
         if (iy < 0 || ix < 0 || ix >= W) continue;
         const tt = hitsTank(b.x, b.y, { own: b.own, t: b.age });
-        if (tt) { damage(tt, 2, b.vy > 150 ? tt.y - 40 : tt.y, false, 1); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
+        if (tt) { if (vol) blame = cred(b); damage(tt, 2, b.vy > 150 ? tt.y - 40 : tt.y, false, 1); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
         const c = G[iy * W + ix], m = c & 7;
         if (solid(c)) { if (m === ROCK && ENV.b.station) snd('clink'); if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (rnd() - 0.5) * 30, vy: -25 - rnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
         else if (m === WATER) { b.life -= 0.05; if (rnd() < 0.1) sparks.push({ x: b.x, y: b.y, vx: 0, vy: -20, life: 0.2, col: '#bfe6ff', g: 1 }); }

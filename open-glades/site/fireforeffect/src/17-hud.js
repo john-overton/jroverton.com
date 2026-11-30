@@ -18,14 +18,15 @@
   function buildTankHud() {
     el('tanks').className = tanks.length > 4 ? 'many' : '';
     el('tanks').innerHTML = tanks.map(function (t, i) {
-      return '<div class="tk" id="tk' + i + '"><i style="background:' + t.team.main + '"></i><span>' + t.team.name + (opts.teams === 'on' ? '<em> ' + 'ABCD'[t.side - 10] + '</em>' : t.cpu ? '<em> CPU</em>' : '') + '</span></div>';
+      return '<div class="tk" id="tk' + i + '"><i style="background:' + t.team.main + '"></i><span>' + esc(tName(t)) + (opts.teams === 'on' ? '<em> ' + 'ABCD'[t.side - 10] + '</em>' : t.cpu ? '<em> CPU</em>' : '') + '</span></div>';
     }).join('');
   }
   function drawHud() {
     if (!hudDirty) return; hudDirty = false;
     document.body.className = 'mode-' + (state === 'shop' ? 'menu' : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '') + (watch ? ' watch' : '');
     if (state === 'menu') return;
-    tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + (i === cur && state !== 'over' ? ' cur' : ''); });
+    tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + ((vol ? (vol.ph === 'plan' ? i === cur : vol.grp.indexOf(t) >= 0) : i === cur) && state !== 'over' ? ' cur' : ''); });   // a volley firing: all its guns
+    volBar();                                                             // the volley strip and the READY button (08b-volley.js)
     const t = tanks[cur]; if (!t) return;
     const mine = state === 'aim' && !locked(t);
     el('ctl').classList.toggle('off', !mine);

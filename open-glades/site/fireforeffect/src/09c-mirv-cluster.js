@@ -22,7 +22,7 @@
     blast(x, y, SFW_POP);                                                 // a light pop and a small hole
     let y0 = y - 4; for (let k = 0; k < 24 && y0 > 6 && solid(cell(x, y0)); k++) y0--;   // up out of whatever it sank into (jello)
     const k = w.dmg / (Object.getPrototypeOf(w).dmg || w.dmg);           // WEAPON SCALE: scaleW hands over a child of the weapon with its damage scaled
-    sfw.push({ k: 'can', x: x, y: y0, y0: y0, t: 0, top: SFW_RISE, x0: x, n: w.skeet, dmg: (w.slug || 12) * k, spin: 0 });
+    sfw.push({ k: 'can', x: x, y: y0, y0: y0, t: 0, top: SFW_RISE, x0: x, n: w.skeet, dmg: (w.slug || 12) * k, spin: 0, own: cred(s) });
     for (let q = 0; q < 6; q++) smoke(x + (rnd() - 0.5) * 6, y0, 2 + rnd() * 2, 0.6 + rnd() * 0.4, (rnd() - 0.5) * 14, -14 - rnd() * 8);
     light(x, y0, 24, 0.15); snd('pop');                              // SOUND: canister pop (a dull kick-charge thump as the canister is thrown up)
   }
@@ -60,7 +60,7 @@
         const T = sfwTargets(o.x0);
         for (let k = 0; k < o.n; k++) {
           const a = (k + 0.5) / o.n * 6.283, v = 62 + rnd() * 24;
-          sfw.push({ k: 'skeet', x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4 - 28, t: 0, fire: 0.38 + k * 0.07, tgt: T.length ? T[k % T.length] : null, x0: o.x0, dmg: o.dmg, spin: a });   // round-robin from the nearest tank out
+          sfw.push({ k: 'skeet', x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4 - 28, t: 0, fire: 0.38 + k * 0.07, tgt: T.length ? T[k % T.length] : null, x0: o.x0, dmg: o.dmg, spin: a, own: o.own });   // round-robin from the nearest tank out
         }
         for (let k = 0; k < 10; k++) sparks.push({ x: o.x, y: o.y, vx: (rnd() - 0.5) * 120, vy: (rnd() - 0.5) * 60, life: 0.3, col: '#d8dce8', g: 0.3 });
         smoke(o.x, o.y, 3, 0.6, 0, -4); light(o.x, o.y, 22, 0.12);
@@ -76,7 +76,7 @@
         sfw.splice(i, 1);
         let t = o.tgt; if (t && !t.alive) { const T = sfwTargets(o.x0); t = T.length ? T[0] : null; }   // its tank is already gone: the next nearest, if any
         const tx = t ? t.x : o.x, ty = t ? t.y - 6 : o.y + 200, dx = tx - o.x, dy = ty - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
-        sfw.push({ k: 'slug', x: o.x, y: o.y, vx: dx / d * SFW_SLUG, vy: dy / d * SFW_SLUG, t: 0, dmg: o.dmg });
+        sfw.push({ k: 'slug', x: o.x, y: o.y, vx: dx / d * SFW_SLUG, vy: dy / d * SFW_SLUG, t: 0, dmg: o.dmg, own: o.own });
         for (let q = 0; q < 4; q++) sparks.push({ x: o.x, y: o.y, vx: -dx / d * 40 + (rnd() - 0.5) * 40, vy: -dy / d * 40 + (rnd() - 0.5) * 40, life: 0.2, col: '#ffe2b0', g: 0 });
         smoke(o.x, o.y, 1.5, 0.4, -dx / d * 10, -dy / d * 10 - 4); light(o.x, o.y, 14, 0.08);
         snd('slug');                                                      // SOUND: slug crack (an explosively formed penetrator: a sharp supersonic crack)
@@ -90,7 +90,7 @@
         if (ix < 0 || ix >= W || iy >= H) { end = true; break; }
         if (iy < 0) continue;
         const tt = hitsTank(o.x, o.y, null);                              // anyone's tank, the firer's too
-        if (tt) { damage(tt, o.dmg, o.y); sfwHit(o.x, o.y); end = true; break; }   // damage(): shields, score and kill credit as for any hit
+        if (tt) { if (vol) blame = o.own || null; damage(tt, o.dmg, o.y); sfwHit(o.x, o.y); end = true; break; }   // damage(): shields, score and kill credit as for any hit
         if (solid(G[iy * W + ix])) { sfwPock(ix, iy); sfwHit(o.x, o.y); end = true; }
       }
       if (!end && (tickN & 1)) sparks.push({ x: o.x, y: o.y, vx: 0, vy: 0, life: 0.1, col: '#e08a4a', g: 0 });   // a short copper wake

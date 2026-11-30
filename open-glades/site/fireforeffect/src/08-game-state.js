@@ -6,7 +6,7 @@
   const AIRLESS = { moon: null, mars: 'drone', station: 'station' };   // next to no air: the fight is muffled (AU.thin), and this is all there is to hear besides
   function amb(off) { if (AU) AU.thin(!off && ENV.key in AIRLESS); const want = off ? null : ENV.key in AIRLESS ? AIRLESS[ENV.key] : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || (ENV.weather === 'dust' && ENV.key !== 'desert') ? 'wind' : ENV.key === 'grass' || ENV.key === 'jungle' || ENV.key === 'yard' || ENV.key === 'city' ? (ENV.key === 'yard' ? 'grass' : ENV.key) + (ENV.time === 'night' || ENV.time === 'dusk' ? '-night' : '-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : ENV.key === 'mountain' || ENV.key === 'beach' || ENV.key === 'desert' ? ENV.key : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
-  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score', hp: '1' };
+  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score', hp: '1', fire: 'seq', clock: 'off' };
   // what wins the war: the option says which tally counts; score breaks a tie
   function warTally(p) { return opts.win === 'wins' ? p.wins : opts.win === 'kills' ? p.kills : p.earned; }
   function warOrder(a, b) { return warTally(b) - warTally(a) || b.earned - a.earned; }
@@ -27,7 +27,7 @@
   function payPot() {
     const p = pot; pot = null; if (!p || !p.sum) return;
     const n = Math.max(1, p.hit.length), got = Math.round(p.sum * n * RATE); earn(p.by.pl, p.sum * n);
-    const text = (n > 1 ? COMBO[Math.min(n, COMBO.length - 1)] + ' x' + n + ' BOUNTY ' : '') + '+$' + fmt(got); NET.lastPay = { id: p.by.id, text: text };
+    const text = (n > 1 ? COMBO[Math.min(n, COMBO.length - 1)] + ' x' + n + ' BOUNTY ' : '') + '+$' + fmt(got); NET.lastPay = { id: p.by.id, text: text }; if (vol) (NET.pays = NET.pays || []).push(NET.lastPay);   // a volley pays several
     say(p.by, text, 'pay'); if (n > 1) snd('win'); hudDirty = true;
   }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
@@ -76,26 +76,27 @@
         burn: 0, trace: null, beacon: null, ammo: pl.ammo });
     });
     tanks.sort(function (a, b) { return a.id - b.id; });
-    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvo = null;
+    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = [];
     wind = Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
-    buildTankHud(); beginTurn(0); camReset(); snd('start'); amb();
+    buildTankHud(); if (volMode()) volStart(); else beginTurn(0); camReset(); snd('start'); amb();   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js)
     el('env').textContent = envLabel();
   }
   function beginTurn(i, fromNet) {
     if (cityOut === 1 && outBack === null) outBack = time + 3;           // the city's power comes back three seconds into the turn after a nuclear burst
     el('dial-move').classList.add('shut'); hits = []; deathFocus = null; camHold = false;                                                      // a new turn: the camera goes to whoever is up, at whatever zoom is set
-    const wasAuth = NET.on && !fromNet && netAuth(cur);                  // whoever ran the turn that just ended tells the others how it came out
+    const wasAuth = NET.on && !fromNet && netAuth(cur); turnClk = -1;                  // whoever ran the turn that just ended tells the others how it came out
     cur = i; state = 'aim'; blame = null; const t = tanks[cur];
     if (t.pd) { t.pd = null; hudDirty = true; }                          // point defence lasts a round: to the tank's own next turn (12c-shields.js)
     if (empTurn(t, wasAuth)) return;                                      // knocked offline by an EMP: this turn passes (11c-emp-portal.js)
     if (t.beacon && t.beacon.spent) t.beacon = null;                     // a beacon lasts for the one shot after the tracer
     if (t.ammo[t.w] <= 0) t.w = 0;
-    banner(t.team.name + (locked(t) ? ' IS AIMING' : ' — YOUR SHOT'), t.team.lite);
-    ai = t.cpu && (!NET.on || NET.host) ? { t: 0, plan: null } : null;
+    banner(tName(t) + (locked(t) ? ' IS AIMING' : ' — YOUR SHOT'), t.team.lite);
+    ai = t.cpu && (!NET.on || NET.host) ? { t: 0, plan: null } : null; seqClock(t);   // FIRE CLOCK: a human's turn here may be timed (08b-volley.js)
     hudDirty = true; snd('turn');
     if (wasAuth) netSync(false);
   }
   function nextTurn() {
+    if (vol) return volNext();                                            // a volley is over: pay them all, plan the next (08b-volley.js)
     payPot();
     if (sidesAlive() <= 1) return endRound();
     let i = cur;
@@ -113,11 +114,11 @@
   function showOver() {
     const alive = tanks.filter(function (t) { return t.alive; }), side = alive.length ? alive[0].side : null, tm = opts.teams === 'on';
     final = round >= +opts.rounds; state = 'over'; hudDirty = true; closePicker();
-    let title = alive.length ? (tm ? 'TEAM ' + 'ABCD'[side - 10] : alive[0].team.name) + ' WINS ROUND ' + round : 'NOBODY WINS ROUND ' + round, col = alive.length ? alive[0].team.lite : '';
+    let title = alive.length ? (tm ? 'TEAM ' + 'ABCD'[side - 10] : tName(alive[0])) + ' WINS ROUND ' + round : 'NOBODY WINS ROUND ' + round, col = alive.length ? alive[0].team.lite : '';
     if (final) {
       const top = players.slice().sort(warOrder)[0];                    // for a team, rounds won are its best member's (they win together); kills and score add up
-      if (tm) { const sum = {}, cash = {}; players.forEach(function (p) { sum[p.side] = opts.win === 'wins' ? Math.max(sum[p.side] || 0, p.wins) : (sum[p.side] || 0) + warTally(p); cash[p.side] = (cash[p.side] || 0) + p.earned; }); let bs = null; for (const k in sum) if (bs === null || sum[k] > sum[bs] || (sum[k] === sum[bs] && cash[k] > cash[bs])) bs = k; const lead = players.slice().sort(warOrder).filter(function (p) { return String(p.side) === String(bs); })[0] || top; title = 'TEAM ' + 'ABCD'[bs - 10] + ' (' + lead.col.name + ') WINS THE WAR'; col = lead.col.lite; }   // named for its best player's colour, and shown in it
-      else { title = top.col.name + ' WINS THE WAR'; col = top.col.lite; }
+      if (tm) { const sum = {}, cash = {}; players.forEach(function (p) { sum[p.side] = opts.win === 'wins' ? Math.max(sum[p.side] || 0, p.wins) : (sum[p.side] || 0) + warTally(p); cash[p.side] = (cash[p.side] || 0) + p.earned; }); let bs = null; for (const k in sum) if (bs === null || sum[k] > sum[bs] || (sum[k] === sum[bs] && cash[k] > cash[bs])) bs = k; const lead = players.slice().sort(warOrder).filter(function (p) { return String(p.side) === String(bs); })[0] || top; title = 'TEAM ' + 'ABCD'[bs - 10] + ' (' + pName(lead) + ') WINS THE WAR'; col = lead.col.lite; }   // named for its best player's colour, and shown in it
+      else { title = pName(top) + ' WINS THE WAR'; col = top.col.lite; }
     }
     el('over-title').textContent = title; el('over-title').style.color = col;
     el('over-sub').textContent = final ? 'Final standings after ' + round + (round > 1 ? ' rounds.' : ' round.') : 'Round ' + round + ' of ' + opts.rounds + '. The shop opens next.';

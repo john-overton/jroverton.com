@@ -14,21 +14,21 @@
   function wrapX(x) { x = Math.round(x) % W; return x < 0 ? x + W : x; }
   // burst() hands these over in place of a blast
   function waterBurst(x, y, w, s) {
-    if (w.storm) { seedStorm(x, y); return; }
+    if (w.storm) { seedStorm(x, y, cred(s)); return; }
     const r = w.r; let n = 0;                                             // the old fill's measure: the open cells of its circle here
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const px = x + dx, py = y + dy; if (dx * dx + dy * dy > r * r || px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; if (G[py * W + px] === 0) n++; }
     geysers.push({ x: clamp(x, 1, W - 2), y: Math.min(y, H - FLOOR - 1), t: 0, n: n, left: n, acc: 0 });
     booms.push({ x: x, y: y, r: Math.max(6, r * 0.6), t: 0, kind: 'water' }); splash(x, y, 30); snd('geyser');   // SOUND: a geyser bursting out of the ground with a roar
     shake = Math.max(shake, 3);
   }
-  function seedStorm(x, y) {
+  function seedStorm(x, y, own) {                                         // own: whose storm it is, for a volley's credit
     const k = +opts.scale || 1, r = Math.max(2, Math.round(14 * k)), n = Math.round(5 * Math.PI * r * r * 0.5);   // five geysers, each the open half of the circle a GEYSER fills at this weapon scale
     const half = Math.round(W / 4), R = Math.random, pc = []; let top = H; for (let q = -half; q <= half; q += 12) top = Math.min(top, groundAt(wrapX(x + q) | 0));
     for (let dx = -half + 30; dx <= half - 30; dx += 62 + R() * 30) pc.push({ k: 't', v: (R() * 3) | 0, dx: dx, flip: R() < 0.5, sc: 0.8 + R() * 0.35, up: R() * 8 });   // the towers, along the span
     pc.sort(function (a, b) { return a.sc - b.sc; });                                                                    // little ones behind
     for (let dx = -half + 60; dx <= half - 40; dx += 110 + R() * 30) pc.push({ k: 'b', v: (R() * 2) | 0, dx: dx, flip: R() < 0.5, sc: 1, up: 0 });   // the dark shelf across their feet
     for (let q = 0; q < 7; q++) pc.push({ k: 'w', v: (R() * 3) | 0, dx: (R() * 2 - 1) * half, flip: R() < 0.5, sc: 1, up: -14 - R() * 16, dr: 6 + R() * 10 });   // scud underneath, drifting
-    storms.push({ x: wrapX(x), half: half, t: -STORM_B, n: n, left: n, acc: 0, bolts: STORM_BOLTS, nextB: 0.3, cv: null, pc: pc, wy: Math.max(-240, Math.min(y - 24, top - 120)) });   // wy: where its flat base hangs, above the burst and well clear of the ground
+    storms.push({ x: wrapX(x), half: half, t: -STORM_B, n: n, left: n, acc: 0, bolts: STORM_BOLTS, nextB: 0.3, cv: null, pc: pc, own: own || null, wy: Math.max(-240, Math.min(y - 24, top - 120)) });   // wy: where its flat base hangs, above the burst and well clear of the ground
     for (let i = 0; i < 18; i++) puff(x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 6, 3 + rnd() * 4, 1 + rnd() * 1.2, (rnd() - 0.5) * 40, -4 - rnd() * 8, rnd() * 0.1, rnd() < 0.5 ? '#3a3f4c' : '#565c6a');
     light(x, y, 40, 0.3); skyFlash = Math.max(skyFlash, 0.4); snd('canister'); snd('thunder', 1);   // SOUND: the canister cracking open into a rolling rumble
     if (state === 'flight' && hits.length < 78) hits.push(wrapX(x), groundAt(wrapX(x)));
@@ -71,7 +71,7 @@
         }
         if (s.bolts > 0 && s.t >= s.nextB) {                              // a dozen strikes, one in each twelfth of the storm
           s.bolts--; const lx = clamp(wrapX(s.x + (rnd() * 2 - 1) * s.half), 2, W - 3);
-          lightning(lx, Math.round(stormBase(s)) + 6); if (state === 'flight' && hits.length < 78) hits.push(lx, groundAt(lx));
+          if (vol) blame = s.own; lightning(lx, Math.round(stormBase(s)) + 6); if (state === 'flight' && hits.length < 78) hits.push(lx, groundAt(lx));
           s.nextB = (STORM_BOLTS - s.bolts + 0.15 + rnd() * 0.7) * STORM_T / STORM_BOLTS;
         }
         if (tickN % 30 === 0) snd('splash');                              // SOUND: a downpour drumming on the ground, five seconds long
@@ -104,7 +104,7 @@
   // every tick, from step()
   function waterStep() {
     if (state === 'aim') meltDone = false;
-    if (state === 'flight') for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; if (s.w.storm && s.vy > 0) { shots.splice(i, 1); seedStorm(s.x, s.y); } }   // the thunder cloud opens at the top of its arc
+    if (state === 'flight') for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; if (s.w.storm && s.vy > 0) { shots.splice(i, 1); seedStorm(s.x, s.y, cred(s)); } }   // the thunder cloud opens at the top of its arc
     if (geysers.length) stepGeysers();
     if (storms.length) stepStorms();
     if (drops.length) stepDrops();

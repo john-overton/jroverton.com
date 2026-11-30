@@ -48,12 +48,14 @@
   document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
   window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
   el('card-menu').addEventListener('scroll', function () { ddClose(); });
-  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats }); } startGame(); }
+  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
   el('btn-start').addEventListener('click', hostStart);
   el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
   el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });
   function joinNow() { const c = el('join-code').value.toUpperCase().replace(/[^0-9A-F]/g, ''); if (c.length !== 6) { NET.note = 'Type the six-character game code.'; drawSetup(); return; } el('join-code').blur(); netOpen({ t: 'join', code: c }); }
   el('btn-join').addEventListener('click', joinNow);
+  el('my-name').addEventListener('input', function () { const b = el('my-name'), v = b.value.toUpperCase().replace(/[^A-Z0-9 \-_.!]/g, '').replace(/^ +/, '').replace(/  +/g, ' ').slice(0, NAME_MAX); if (v !== b.value) b.value = v; myName = cleanName(v); store('ffe-name', myName); if (!NET.on) drawSetup(); });   // cleaned as it is typed (a space may still be wanted next)
+  el('my-name').addEventListener('change', function () { setMyName(el('my-name').value); });
   el('btn-leave').addEventListener('click', function () { netClose(); toMenu(); });
   el('btn-wait-leave').addEventListener('click', quitMatch);
   el('btn-link').addEventListener('click', function () {
@@ -92,7 +94,7 @@
   });
   const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd', a: 'ml', A: 'ml', d: 'mr', D: 'mr' };
   document.addEventListener('keydown', function (e) {
-    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') joinNow(); return; }
+    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') { if (e.target.id === 'join-code') joinNow(); else e.target.blur(); } return; }
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state !== 'menu' && state !== 'over') setPause(!paused); return; }
     if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
     if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled && !(e.target.closest && e.target.closest('#slots, #opts'))) hostStart(); return; }   // Enter on a setup button opens its list

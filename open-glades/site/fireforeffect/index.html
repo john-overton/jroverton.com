@@ -42,6 +42,11 @@
     #banner { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); padding: 9px 12px; font-size: 11px; letter-spacing: .08em; white-space: nowrap; pointer-events: none;
       background: rgba(20,18,38,.85); border: 2px solid currentColor; opacity: 0; transition: opacity .25s; }
     #banner.on { opacity: 1; }
+    #vbar { position: fixed; left: 50%; top: calc(var(--st, 0px) + 54px); transform: translateX(-50%); zoom: var(--hud, 1); padding: 6px 10px; font: 400 9px 'Press Start 2P', monospace; letter-spacing: .08em; white-space: nowrap; pointer-events: none; background: rgba(20,18,38,.85); border: 2px solid currentColor; }
+    #vbar.under { visibility: hidden; } #vbar.hot { animation: vbar-hot .5s steps(1) infinite; } @keyframes vbar-hot { 50% { color: #ff4f4f; } }
+    body:not(.mode-play) #vbar { display: none; }
+    #fire { position: relative; } #fire.rdy::after { content: 'READY'; position: absolute; left: 50%; top: -12px; transform: translateX(-50%); padding: 2px 4px; font: 400 7px 'Press Start 2P', monospace; color: #141226; background: #7dff5a; letter-spacing: .06em; }
+    #ctl.off #fire.rdy::after { display: none; }
     #says { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     .say { position: absolute; transform: translate(-50%, -100%); padding: 7px 10px; font: 400 14px/1.3 'Press Start 2P', monospace; letter-spacing: .04em; white-space: nowrap; background: rgba(20,18,38,.82); border: 2px solid currentColor; }
     .say.die { border-style: dashed; } .say.pay { color: var(--gold); font-size: 16px; background: rgba(20,18,38,.92); }
@@ -117,9 +122,12 @@
     .logo .lf { font-size: .34em; letter-spacing: .12em; padding: .5em .6em .4em; color: #e8e2c0; -webkit-text-fill-color: #e8e2c0; background: #56652e; border: 2px solid #1a2010; box-shadow: 2px 2px 0 #000; transform: rotate(-7deg); }
     .tagline { display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 4px; padding: 5px 22px; font: 400 7px/1 'Press Start 2P', monospace; letter-spacing: .28em; color: #12160a; background: repeating-linear-gradient(90deg, #6f7f3c 0 22px, #66763a 22px 44px); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
     .tagline i { width: 9px; height: 9px; background: #12160a; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+    .card h1.logo.pic { display: block; transform: none; padding: 0; animation: logo-pop .55s cubic-bezier(.2,1.4,.4,1) both; } .logo.pic img { display: block; width: min(100%, 500px, 77vh); height: auto; margin: 0 auto; image-rendering: pixelated; }   /* the painted wordmark (art/ui/logo.png) */
+    @keyframes logo-pop { 0% { opacity: 0; transform: scale(2.2); } 100% { opacity: 1; transform: scale(1); } }
+    #card-load .logo.pic img { width: min(100%, 420px, 77vh); }   /* 77vh wide is 18vh tall: on a phone held sideways the title must not push START off the screen */
     @keyframes logo-slam { 0% { opacity: 0; transform: skewX(-9deg) scale(2.4); } 100% { opacity: 1; transform: skewX(-9deg) scale(1); } }
     @keyframes logo-glow { 0%, 100% { text-shadow: .12em .14em 0 #000, 0 0 .5em rgba(255,110,30,.7); } 50% { text-shadow: .12em .14em 0 #000, 0 0 .9em rgba(255,170,40,.95); } }
-    @media (prefers-reduced-motion: reduce) { .card h1.logo, .logo .lg::before { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .card h1.logo.pic, .card h1.logo, .logo .lg::before { animation: none; } }
     .card h1 { margin: 0 0 4px; font: 400 18px/1.4 'Press Start 2P', monospace; color: var(--gold); letter-spacing: .04em; text-shadow: 3px 3px 0 #8f2a2e; }
     .card h2 { margin: 0 0 8px; font: 400 14px/1.5 'Press Start 2P', monospace; }
     .card p { margin: 6px 0; font-size: 19px; line-height: 1.15; color: var(--mute); }
@@ -130,7 +138,7 @@
     #card-over .btn, #card-score .btn { font-size: clamp(10px, 1.3vw, 17px); }
     #net-off, #net-on { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0; font: 400 8px 'Press Start 2P', monospace; } #net-off[hidden], #net-on[hidden] { display: none; }
     #net-off .btn, #net-on .btn { margin: 0; padding: 9px 10px; font-size: 8px; } #net-on b { color: var(--gold); font-weight: 400; font-size: 14px; letter-spacing: .12em; margin: 0 8px; -webkit-user-select: text; user-select: text; }
-    #join-code { width: 96px; padding: 8px 6px; background: rgba(247,238,221,.08); border: 2px solid rgba(247,238,221,.4); color: var(--cream); font: 400 10px 'Press Start 2P', monospace; text-align: center; text-transform: uppercase; letter-spacing: .1em; -webkit-user-select: text; user-select: text; touch-action: manipulation; border-radius: 0; outline: none; } #join-code:focus { border-color: var(--gold); }
+    #join-code, #my-name { width: 96px; padding: 8px 6px; background: rgba(247,238,221,.08); border: 2px solid rgba(247,238,221,.4); color: var(--cream); font: 400 10px 'Press Start 2P', monospace; text-align: center; text-transform: uppercase; letter-spacing: .1em; -webkit-user-select: text; user-select: text; touch-action: manipulation; border-radius: 0; outline: none; } #join-code:focus, #my-name:focus { border-color: var(--gold); } #my-name { width: 128px; }
     .card.guest #slots button, .card.guest #opts button { pointer-events: none; }
     .card, .card button { touch-action: pan-y; }
     #slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
@@ -193,6 +201,7 @@
 
   <div id="top"><div id="tanks"></div><div id="info"></div><div id="env"></div><div id="wind"></div><button id="btn-score">SCORE</button><button id="btn-menu" aria-label="Pause">II</button></div>
   <div id="banner"></div>
+  <div id="vbar" hidden></div>
   <div id="says"></div>
   <button id="btn-fast"></button>
   <div id="ctl">
@@ -211,19 +220,19 @@
   <div id="picker" hidden></div>
 
   <div class="card" id="card-load">
-    <h1 class="logo" aria-label="Fire for Effect"><span class="lg" data-t="FIRE" aria-hidden="true">FIRE</span><span class="lf" aria-hidden="true">FOR</span><span class="lg" data-t="EFFECT" aria-hidden="true">EFFECT</span></h1>
+    <h1 class="logo pic"><img src="art/ui/logo.png" alt="Fire for Effect" width="640" height="150" /></h1>
     <div class="tagline" aria-hidden="true"><i></i>DANGER CLOSE ARTILLERY<i></i></div>
     <div id="load-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="load-fill"></i></div>
     <p id="load-text">LOADING 0%</p>
   </div>
   <div class="card wide" id="card-menu" hidden>
-    <h1 class="logo" aria-label="Fire for Effect"><span class="lg" data-t="FIRE" aria-hidden="true">FIRE</span><span class="lf" aria-hidden="true">FOR</span><span class="lg" data-t="EFFECT" aria-hidden="true">EFFECT</span></h1>
+    <h1 class="logo pic"><img src="art/ui/logo.png" alt="Fire for Effect" width="640" height="150" /></h1>
     <div class="tagline" aria-hidden="true"><i></i>DANGER CLOSE ARTILLERY<i></i></div>
     <p class="tag">Set the angle, set the power, mind the wind. Earn bounties, spend them in the shop between rounds.</p>
     <div id="slots"></div>
     <div id="optbox"><div id="opthead"><span>OPTIONS</span><i id="optmore">MORE &#9658;</i></div><div id="opts"></div></div>
     <p id="setup-note">&nbsp;</p>
-    <div id="net-off"><button class="btn alt" id="btn-host">HOST ONLINE</button><input id="join-code" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Game code" /><button class="btn alt" id="btn-join">JOIN</button></div>
+    <div id="net-off"><input id="my-name" maxlength="10" placeholder="NAME" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your name" /><button class="btn alt" id="btn-host">HOST ONLINE</button><input id="join-code" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Game code" /><button class="btn alt" id="btn-join">JOIN</button></div>
     <div id="net-on" hidden><span>ONLINE GAME <b id="net-code"></b></span><button class="btn alt" id="btn-link">COPY LINK</button><button class="btn alt" id="btn-leave">LEAVE</button></div>
     <button class="btn" id="btn-start">START</button><button class="btn alt" data-snd>SOUND ON</button>
     <p class="keys"><span class="desk">Arrows aim and set power, or drag with the mouse: round the tank to turn the gun, away from it for more power. A / D drive. Q / E change weapon. Space fires. M mutes. Scroll to zoom, right-drag to look around, Home to reset.</span><span class="touch">Drag on the field to aim: sideways swings the gun, up adds power, down takes it off. Two fingers move the view; pinch to zoom.</span></p>
@@ -259,7 +268,7 @@
   <div id="dd" role="listbox" hidden></div>
 
   <div id="rotate">TURN YOUR PHONE<br />SIDEWAYS TO PLAY</div>
-  <script src="audio.js?v=127"></script>
-  <script src="game.js?v=127"></script>
+  <script src="audio.js?v=128"></script>
+  <script src="game.js?v=128"></script>
 </body>
 </html>

@@ -53,7 +53,7 @@
       P.acc += d;
       while (P.acc >= 7.5) {
         P.acc -= 7.5; const mx = P.x + P.dir * 25, my = P.y + 4, a = Math.atan2(groundAt(ax) - my, ax - mx) + (rnd() - 0.5) * 0.09;
-        bullets.push({ x: mx, y: my, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: null, life: 1.2 }); snd('gun'); P.fl = 0.07;
+        bullets.push({ x: mx, y: my, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: null, by: P.own, life: 1.2 }); snd('gun'); P.fl = 0.07;
       }
     }
     P.fr = s < -160 ? 0 : s > 150 ? 3 : P.fl > 0 ? 2 : 1;

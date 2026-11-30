@@ -304,7 +304,7 @@
       for (let k = 0; k < tr.length; k += 2) if ((k & 2) === 0 || k > tr.length - 8) cx.fillRect(tr[k] - camXi, tr[k + 1] - camYi, 1, 1);
     }
     // aim guide and turn marker
-    if (state === 'aim' && cur >= 0) {
+    if (state === 'aim' && cur >= 0 && (!vol || volMarks())) {           // a volley: ticks over the tanks that are READY, the marker only over whoever is setting a shot here
       const t = tanks[cur], x = t.x - camXi, y = t.y - camYi, bob = Math.round(Math.sin(time * 6));
       cx.save(); cx.translate(x - 6, y - 60 + bob * 2); cx.scale(2, 2);
       cx.fillStyle = '#141226'; cx.fillRect(0, 0, 7, 3); cx.fillRect(1, 3, 5, 2); cx.fillRect(2, 5, 3, 2);

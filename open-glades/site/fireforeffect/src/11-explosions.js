@@ -13,7 +13,8 @@
     return v;
   }
   function burst(x, y, w, s) {
-    x = Math.round(x); y = Math.round(y); w = scaleW(w); shAt(x, y, w, s || null);   // which tank it struck, for the shields (12c-shields.js)
+    x = Math.round(x); y = Math.round(y); w = scaleW(w); if (vol && s) blame = cred(s);   // a volley: whoever's shot this is gets the credit (08b-volley.js)
+    shAt(x, y, w, s || null);   // which tank it struck, for the shields (12c-shields.js)
     if (state === 'flight' && hits.length < 80) hits.push(x, y);          // the camera keeps every place a shell came down in view
     if (ENV.b.station && (solid(cell(x, y)) || solid(cell(x, y + 3)) || solid(cell(x - 3, y)) || solid(cell(x + 3, y)))) snd('clink');
     if (w.air2) { airBurst(x, y, w, s); return; }                        // the laser guided bomb's marker (10c-air.js)
@@ -39,7 +40,7 @@
       const r = w.napalm;
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const px = x + dx, py = y + dy; if (dx * dx + dy * dy > r * r || px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; if (G[py * W + px] === 0) G[py * W + px] = FIRE | 7 << 3; }
       for (let k = 0; k < 70; k++) throwGrain(x + (rnd() - 0.5) * 6, y - 2 - rnd() * 4, FIRE | 7 << 3, x, y + 8, 75);
-      snd('ignite');
+      snd('ignite'); fires.push({ x: x, y: y, own: s ? cred(s) : blame }); if (fires.length > 40) fires.shift();   // whose fire it is, for a volley's credit (fireOwner)
     }
   }
   // Nuclear weapons burst in the air. They leave the ground where it is (scorched), and do their work with
@@ -137,7 +138,7 @@
     if (!raw && t.sh) { n = shSoak(t, n, srcY, how || 0); if (n <= 0) return; }
     { const k = +opts.hp || 1; if (k !== 1) { const q = n / k, f = Math.floor(q); n = f + (rnd() < q - f ? 1 : 0); if (n <= 0) { t.flash = 0.2; return; } } }   // TANK HEALTH: tougher or weaker tanks take a share of every hit; the odd point is a coin toss so small hits still add up
     const took = Math.min(n, t.hp);
-    if (blame) { t.lastHit = blame; if (blame !== t && blame.side !== t.side) { if (pot && pot.by === blame) { pot.sum += took * 20; if (pot.hit.indexOf(t) < 0) pot.hit.push(t); } blame.threat += took / 10; } }
+    if (blame) { t.lastHit = blame; if (vol) t.hitN = vol.n; const P = blame.vpot || pot; if (blame !== t && blame.side !== t.side) { if (P && P.by === blame) { P.sum += took * 20; if (P.hit.indexOf(t) < 0) P.hit.push(t); } blame.threat += took / 10; } }   // vpot: the shooter's own pot in a volley
     t.hp = Math.max(0, t.hp - n); t.flash = 0.35; hudDirty = true; snd('hit', n);
     for (let i = 0; i < floats.length; i++) if (floats[i].tank === t && floats[i].t < 0.5) { floats[i].n += n; floats[i].t = Math.min(floats[i].t, 0.15); return; }
     floats.push({ x: t.x, y: t.y - 30, n: n, t: 0, col: t.team.lite, tank: t });

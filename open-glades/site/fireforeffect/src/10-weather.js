@@ -27,7 +27,7 @@
       ufoT -= DT;
       if (ufoT <= 0) { ufoT = 50 + rnd() * 110; const dir = rnd() < 0.5 ? 1 : -1, sp = 35 + rnd() * 90, a = (rnd() - 0.5) * 0.9; ufos.push({ x: dir > 0 ? -20 : SW + 20, y: SH * (0.06 + rnd() * 0.4), vx: dir * sp * Math.cos(a), vy: sp * Math.sin(a) * 0.6, t: 0, big: rnd() < 0.3 }); snd('ufo'); }
     }
-    if (ENV.b.meteors && wx !== 'meteor') { metT -= DT; if (metT <= 0) { metT = 12 + rnd() * 20; if (!NET.on || netAuth(cur)) spawnMeteor(); } }   // and the odd meteor, whoever's turn it is
+    if (ENV.b.meteors && wx !== 'meteor') { metT -= DT; if (metT <= 0) { metT = 12 + rnd() * 20; if (!NET.on || netCur()) spawnMeteor(); } }   // and the odd meteor, whoever's turn it is
     if (wx === 'rain' || wx === 'storm') {                                // rain really does fill the low ground, slowly
       if (rnd() < (wx === 'storm' ? 0.28 : 0.14)) {
         const x = (rnd() * W) | 0; let y = 0; while (y < H && G[y * W + x] === 0) y++;
@@ -37,8 +37,8 @@
     if (wx !== 'storm' && wx !== 'meteor') return;
     if (wx === 'storm') { farT -= DT; if (farT <= 0) { farT = 5 + Math.random() * 7; skyFlash = Math.max(skyFlash, 0.35); snd('thunder', 1); } }   // sheet lightning far off: looks and sound only, so it stays off the shared dice
     wxT -= DT; if (wxT > 0) return;
-    if (wx === 'storm') { wxT = 9 + rnd() * 13; if (rnd() < 0.35) { skyFlash = 0.7; snd('thunder', 1); } else if (!NET.on || netAuth(cur)) lightning(20 + ((rnd() * (W - 40)) | 0)); }
-    else { wxT = 7 + rnd() * 10; if (!NET.on || netAuth(cur)) spawnMeteor(); }
+    if (wx === 'storm') { wxT = 9 + rnd() * 13; if (rnd() < 0.35) { skyFlash = 0.7; snd('thunder', 1); } else if (!NET.on || netCur()) { if (vol) blame = null; lightning(20 + ((rnd() * (W - 40)) | 0)); } }   // nobody's credit
+    else { wxT = 7 + rnd() * 10; if (!NET.on || netCur()) spawnMeteor(); }
   }
   function drawWeather() {
     const wx = ENV.weather, mod = function (a, n) { return ((a % n) + n) % n; };
@@ -72,7 +72,7 @@
       const m = mines[i]; m.t += DT;
       if (m.y < H - FLOOR - 1 && !solid(cell(m.x, m.y + 1))) m.y++;
       if (m.fuse < 0 && m.t > 1) for (let k = 0; k < tanks.length; k++) { const t = tanks[k]; if (t.alive && Math.abs(t.x - m.x) <= 16 && m.y >= t.y - 18 && m.y <= t.y + 3) { m.fuse = 0.05; snd('arm'); } }
-      if (m.fuse >= 0) { m.fuse -= DT; if (m.fuse <= 0) { mines.splice(i, 1); blast(m.x, m.y, MINE); } }
+      if (m.fuse >= 0) { m.fuse -= DT; if (m.fuse <= 0) { mines.splice(i, 1); if (vol) blame = m.own || null; blast(m.x, m.y, MINE); } }
     }
   }
   function groundAt(x, from) { x = clamp(Math.round(x), 0, W - 1); for (let y = Math.max(0, from || 0); y < H; y++) if (solid(G[y * W + x])) return y; return H - 1; }
@@ -108,7 +108,7 @@
         if (!k.go) { k.go = true; k.gy = groundAt(k.x); k.ry = k.gy - 760; snd('rod'); }
         k.ry += 1250 * DT; k.gy = groundAt(k.x);
         if (k.ry >= k.gy) {                                               // a narrow shaft punched deep, bedrock and all
-          const gy = k.gy, x = Math.round(k.x);
+          const gy = k.gy, x = Math.round(k.x); if (vol) blame = k.own;
           for (let d = -6; d < 84; d++) { const hw = Math.round(7 * (1 - Math.max(0, d) / 84 * 0.65)); for (let dx = -hw; dx <= hw; dx++) { const px = x + dx, py = gy + d; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; const i2 = py * W + px; if (G[i2] !== 0) { if (rnd() < 0.12) throwGrain(px, py, LOOSE | SCORCH << 3, x, gy + 90, 150); G[i2] = 0; } } }
           blast(x, gy + 6, { id: 'rod1', r: 24, dmg: 95, rock: true }); blast(x, Math.min(H - FLOOR - 4, gy + 54), { id: 'rod2', r: 15, dmg: 50, rock: true });
           light(x, gy - 30, 220, 1.2, 1); shake = 16; snd('rodhit');
@@ -134,7 +134,7 @@
         }
         k.gy = gn ? gsum / gn : H / 2;
         if (tickN % 4 === 0) { light(x0, k.gy - 8, 120, 0.14, 1); if (rnd() < 0.6) smoke(x0 + (rnd() - 0.5) * 26, k.gy - 2, 2 + rnd() * 3, 0.8 + rnd(), (rnd() - 0.5) * 14, -20); }
-        shake = Math.max(shake, 2.5);
+        shake = Math.max(shake, 2.5); if (vol) blame = k.own;
         for (let n = 0; n < tanks.length; n++) { const t = tanks[n]; if (!t.alive || Math.abs(t.x - x0) > 20) continue; t.burn += 0.85 * (1 - Math.abs(t.x - x0) / 40); if (t.burn >= 3) { damage(t, t.burn | 0, undefined, false, 6); t.burn -= t.burn | 0; } }
       }
     }

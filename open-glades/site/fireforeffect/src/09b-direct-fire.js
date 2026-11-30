@@ -26,7 +26,7 @@
       for (let i = 0; i < 4; i++) sparks.push({ x: m.x, y: m.y, vx: c * 40 + (DF_R() - 0.5) * 50, vy: -s * 40 + (DF_R() - 0.5) * 50, life: 0.15 + DF_R() * 0.1, col: i & 1 ? '#ff4f4f' : '#ffd0d0', g: 0 });
       light(m.x, m.y, 16, 0.06); snd('blaster');                          // SOUND: blaster bolt ("pew", a little different each shot)
     }
-    t.flash = 0; sv.next = w.cad ? 1 / (w.cad[0] + rnd() * (w.cad[1] - w.cad[0])) : w.gap || 0.13; if (--sv.left <= 0) salvo = null;   // cad: rounds a second, uneven, like a finger on a trigger
+    t.flash = 0; sv.next = w.cad ? 1 / (w.cad[0] + rnd() * (w.cad[1] - w.cad[0])) : w.gap || 0.13; --sv.left;   // the salvo is done at 0 (salvoStep); cad: rounds a second, uneven, like a finger on a trigger
     return true;
   }
   // the shotguns fire all at once; the mini ion gun charges up a beam
@@ -72,6 +72,7 @@
   }
   function dfWet(x, y, r) { for (let dy = -r; dy <= r; dy += 3) for (let dx = -r; dx <= r; dx += 3) if ((cell(Math.round(x) + dx, Math.round(y) + dy) & 7) === WATER) return true; return false; }
   function dfHit(s) {
+    if (vol) blame = cred(s);                                             // a volley: this pellet's firer (08b-volley.js)
     const w = s.w, x = Math.round(s.x), y = Math.round(s.y);
     if (w.pball) {                                                        // a real blast, with a plasma flare on top
       const wet = dfWet(s.x, s.y, w.r + 4), sm0 = smokes.length;
@@ -137,7 +138,7 @@
   }
   function dfStepRays() {
     for (let i = dfRays.length - 1; i >= 0; i--) {
-      const R = dfRays[i], w = R.w; R.t += DT;
+      const R = dfRays[i], w = R.w; R.t += DT; if (vol) blame = R.own;
       if (tanks.indexOf(R.own) < 0 || R.t > DF_CHARGE + DF_BURN + DF_FADE) { dfRays.splice(i, 1); continue; }   // done (or left over from a round that is gone)
       if (R.t < DF_CHARGE) { R.len = dfReach(R, 0); if (tickN % 3 === 0) sparks.push({ x: R.x + (DF_R() - 0.5) * 6, y: R.y + (DF_R() - 0.5) * 6, vx: 0, vy: -10, life: 0.2, col: '#4ff0ff', g: 0 }); continue; }
       if (!R.go) {

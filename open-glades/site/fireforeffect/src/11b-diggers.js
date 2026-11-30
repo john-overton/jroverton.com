@@ -30,14 +30,14 @@
     if (k === 'gnull') {
       const top = Math.max(0, y - 30), bot = Math.min(y + w.deep, H - FLOOR - 1);   // starts a little above the impact so a slope is taken too
       for (let q = 0; q < tanks.length; q++) if (Math.abs(tanks[q].x - x) <= (w.wide >> 1) + 16) tanks[q].soft = tickN + 900;   // G-NULL must not injure: whoever drops into its pit lands unhurt
-      digs.push({ kind: 'gnull', x: x, top: top, f: top, bot: bot, hw: w.wide >> 1, sp: Math.max(1.5, (bot - top) / 70), stop: new Uint8Array((w.wide >> 1) * 2 + 1), t: 0, end: 0 });
+      digs.push({ kind: 'gnull', x: x, top: top, f: top, bot: bot, hw: w.wide >> 1, sp: Math.max(1.5, (bot - top) / 70), stop: new Uint8Array((w.wide >> 1) * 2 + 1), t: 0, end: 0, own: cred(s) });
       digHit(x, bot); light(x, y, 70, 0.5); snd('gnull');                // SOUND: a G-NULL capsule opening: a deep electric hum
       for (let k2 = 0; k2 < 18; k2++) sparks.push({ x: x, y: y - 2, vx: (rnd() - 0.5) * 120, vy: -30 - rnd() * 70, life: 0.4 + rnd() * 0.4, col: DIG_PURPLE[1 + (k2 % 4)], g: 0.3 });
       return;
     }
     const v = s ? Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1 : 1, ux = s ? s.vx / v : 0, uy = s ? s.vy / v : 1;
     if (k === 'hog') {
-      const H0 = { kind: 'hog', x: x, y: y, sx: x, sy: y, ux: ux, uy: uy, left: w.burrow, n: 0, air: 0, acc: 0, w: w, seed: (rnd() * 1e9) | 0 };
+      const H0 = { kind: 'hog', x: x, y: y, sx: x, sy: y, ux: ux, uy: uy, left: w.burrow, n: 0, air: 0, acc: 0, w: w, seed: (rnd() * 1e9) | 0, own: cred(s) };
       if (digMeets(x, y, w.r) || (cell(x, y) & 7) === ROCK) { hogBoom(H0); return; }   // straight onto a tank, or onto rock: it goes off there and then
       digs.push(H0); snd('thud'); for (let q = 0; q < 8; q++) grit(x, y, -ux * 40 + (rnd() - 0.5) * 50, -30 - rnd() * 50, q & 1 ? ENV.b.top : ENV.b.dirt);   // SOUND: a groundhog biting in
       return;
@@ -49,7 +49,7 @@
         const u = (q + 0.15 + rnd() * 0.7) / n * 2 - 1, a = Math.PI / 2 + Math.sign(u) * Math.pow(Math.abs(u), 0.75) * 1.13;   // 25 degrees below level at the flattest
         B.push({ x: x, y: gy + 2, sx: x, sy: gy + 2, a: a, zig: rnd() < 0.5 ? 1 : -1, seg: 4 + rnd() * 10, len: w.burrow * (0.7 + rnd() * 0.3), n: 0, air: 0, live: true });
       }
-      digs.push({ kind: 'quake', b: B, live: n, w: w, seed: (rnd() * 1e9) | 0, t: 0, early: 0, lastSnd: -9 });
+      digs.push({ kind: 'quake', b: B, live: n, w: w, seed: (rnd() * 1e9) | 0, t: 0, early: 0, lastSnd: -9, own: cred(s) });
       booms.push({ x: x, y: gy, r: 14, t: 0, kind: 'dirt' }); snd('thud'); snd('rumble'); shake = Math.max(shake, 5);   // SOUND: a deep ground rumble starting
       if (navigator.vibrate) try { navigator.vibrate([40, 30, 60, 30, 80]); } catch (e) { /* not allowed */ }
       return;
@@ -85,7 +85,7 @@
   }
   // the TUNNELER: a bore 14 px across, drilled out from the muzzle along the barrel over half a second
   function boreStart(t, w, m) {
-    const D = { kind: 'bore', x: m.x, y: m.y, c: m.c, s: m.s, d: 0, L: w.bore, hw: 7, n: 0 };
+    const D = { kind: 'bore', x: m.x, y: m.y, c: m.c, s: m.s, d: 0, L: w.bore, hw: 7, n: 0, own: t };
     digs.push(D); digHit(m.x + m.c * w.bore, m.y - m.s * w.bore); digHit(m.x, m.y);
     for (let i = 0; i < 6; i++) smoke(m.x, m.y, 2 + rnd() * 2, 0.5 + rnd() * 0.4, m.c * 16, -m.s * 16 - 4, i * 0.03);
     light(m.x, m.y, 22, 0.15); snd('drillbit');                              // SOUND: a drill spinning up
@@ -188,7 +188,8 @@
   function updateDigs() {
     for (let i = digs.length - 1; i >= 0; i--) {
       const D = digs[i]; if (!D.g) D.g = G;
-      if (D.g !== G) { digs.splice(i, 1); continue; }                     // left over from a match that was quit mid-flight: a new field means it is gone
+      if (D.g !== G) { digs.splice(i, 1); continue; }
+      if (vol) blame = D.own || null;                                    // a volley: the charges at the end are this dig's firer's                     // left over from a match that was quit mid-flight: a new field means it is gone
       const done = D.kind === 'shaft' ? stepShaft(D) : D.kind === 'bore' ? stepBore(D) : D.kind === 'gnull' ? stepGnull(D) : D.kind === 'hog' ? stepHog(D) : stepQuake(D);
       if (done) digs.splice(i, 1);
     }

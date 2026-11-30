@@ -21,6 +21,7 @@
       for (let i = 0; i < strikes.length; i++) add(strikes[i].x, groundAt(strikes[i].x));
       for (let i = 0; i < planes.length; i++) add(planes[i].x, planes[i].y);
       for (let i = 0; i < hits.length; i += 2) add(hits[i], hits[i + 1]);
+      if (vol && state === 'flight') { add(20, H - 60); add(W - 20, H - 60); }   // a volley: the whole field, not one shell of many (08b-volley.js)
     }
     const one = n < 2;
     if (!n) { if (cur >= 0 && tanks[cur] && state !== 'menu') add(tanks[cur].x, zoom > ZB ? tanks[cur].y - 20 : H); else add(W / 2, H); }

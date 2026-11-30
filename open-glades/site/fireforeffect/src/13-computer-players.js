@@ -71,7 +71,7 @@
     else if (it.pd) { if (!pdArm(t, it)) return false; }                  // point defence, carried beside any shield (12c-shields.js)
     else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 24, y: t.y - 8, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
     else return false;
-    p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && netAuth(cur)) netSend({ k: 'item', tank: t.id, id: it.id }); return true;
+    p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && (vol ? netOwn(t) : netAuth(cur))) netSend({ k: 'item', tank: t.id, id: it.id }); return true;
   }
   // driving: a pixel at a time, a pixel of fuel each, up anything short of a wall
   function moveTank(t, dir) {

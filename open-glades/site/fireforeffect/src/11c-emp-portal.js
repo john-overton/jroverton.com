@@ -22,7 +22,7 @@
     if (!t.emp || !t.alive) return false;
     if (wasAuth) netSync(false);                                          // the others hear of the turn with the stun still on it, so they pass it by as well
     t.emp = 0; state = 'settle'; stT = -0.7; quiet = 0; again = false; ai = null; hudDirty = true;   // the settle hands on to the next tank (nextTurn) once the banner has been read
-    banner(t.team.name + ' IS OFFLINE', '#8ad4ff'); snd('crackle');      // SOUND: a dead tank's systems failing to boot: a fizz and a click
+    banner(tName(t) + ' IS OFFLINE', '#8ad4ff'); snd('crackle');      // SOUND: a dead tank's systems failing to boot: a fizz and a click
     for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 26, y: t.y - 4 - rnd() * 12, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 40, life: 0.3 + rnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 });
     return true;
   }
@@ -83,7 +83,7 @@
   function portalLost(P, s) {                                             // the second charge left the field: the portal takes all it holds with it
     portals.splice(portals.indexOf(P), 1);
     const ins = portalAt(P), by = blame; portalCells(P, false);
-    blame = P.own || blame;                                               // the kill is the firer's (or nobody's, if it was their own tank)
+    blame = P.own || (vol ? null : blame);                                               // the kill is the firer's (or nobody's, if it was their own tank)
     for (let i = 0; i < ins.length; i++) {
       const t = ins[i]; damage(t, t.hp * Math.max(1, +opts.hp || 1) + 1, undefined, true);
       t.x = s.x < 0 ? -40 : s.x >= W ? W + 40 : clamp(Math.round(s.x), 16, W - 17); t.y = s.x < 0 || s.x >= W ? clamp(Math.round(s.y), 20, H - FLOOR) : H + 30;   // off the field: it goes up out of sight
