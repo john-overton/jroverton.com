@@ -1,5 +1,8 @@
   // ---------- shots ----------
-  function muzzle(t) { const a = t.a * Math.PI / 180; return { x: t.x + Math.cos(a) * 18, y: t.y - 10 - Math.sin(a) * 18, c: Math.cos(a), s: Math.sin(a) }; }
+  function muzzle(t) {                                                    // the end of this vehicle's own barrel (or rocket pod), as drawBarrel draws it: pivot px ahead of centre and py up, len long, all doubled on the field
+    const a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], c = Math.cos(a), s = Math.sin(a), L = K.len * 2 + 1;
+    return { x: t.x + (K.px ? (t.a > 90 ? -K.px : K.px) * 2 : 0) + c * L, y: t.y - K.py * 2 - s * L, c: c, s: s };
+  }
   function speedOf(p) { return 60 + p * 2.7; }
   function fire() {
     if (state !== 'aim' || paused) return;
@@ -13,8 +16,11 @@
       if (t.beacon) t.beacon.spent = true;
       salvo = { t: t, w: w, left: w.salvo, next: 0 }; state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return;
     }
+    if (w.pellets || w.ray) { if (t.beacon) t.beacon.spent = true; dfFire(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // shotguns and the mini ion gun (09b-direct-fire)
     if (w.cone) { if (t.beacon) t.beacon.spent = true; plasma(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
+    if (w.bore) { if (t.beacon) t.beacon.spent = true; boreStart(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the tunneler drills from the muzzle (11b-diggers.js)
     if (w.beam) { lance(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
+    if (w.toma || w.lgb) { airFire(t, w, m, v); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the Tomahawk, and the laser guided bomb's marker (10c-air.js)
     if (w.tracer) t.trace = []; else if (t.beacon) t.beacon.spent = true;
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: w, own: t, t: 0, wet: false });
     for (let i = 0; i < 12; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
@@ -32,6 +38,7 @@
     const ix0 = s.x | 0, iy0 = s.y | 0, inW = iy0 >= 0 && iy0 < H && ix0 >= 0 && ix0 < W && (G[iy0 * W + ix0] & 7) === WATER;
     if (!s.jet) s.vy += GRAV * DT;
     if (inW) { s.vx *= 0.9; s.vy *= 0.9; if (real && !s.wet) { s.wet = true; splash(s.x, s.y, 10); snd('splash'); } } else { if (!s.jet && !s.calm) s.vx += wind * WIND_K * DT; if (real) s.wet = false; }
+    if (real) shSteer(s);                                                 // a forcefield bends it away (12c-shields.js)
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(s.vx), Math.abs(s.vy)) * DT)), dy = s.vy * DT / n; let dx = s.vx * DT / n;
     for (let k = 0; k < n; k++) {
       let nx = s.x + dx; const ny = s.y + dy;
@@ -44,6 +51,7 @@
         const o = tanks[q]; if (!o.alive || !o.sh || (o === s.own && s.t < 0.5)) continue;
         if (o.sh.kind === 'spring') { const ex = nx - o.x, ey = ny - (o.y - 8), d2 = ex * ex + ey * ey; if (d2 < 676 && ex * s.vx + ey * s.vy < 0) { const d = Math.sqrt(d2) || 1, ux = ex / d, uy = ey / d, dot = s.vx * ux + s.vy * uy; s.vx = (s.vx - 2 * dot * ux) * 0.9; s.vy = (s.vy - 2 * dot * uy) * 0.9; o.sh.hp -= 12; o.sh.flash = 0.3; snd('spring'); for (let z = 0; z < 6; z++) sparks.push({ x: nx, y: ny, vx: ux * 60 + (rnd() - 0.5) * 50, vy: uy * 60 + (rnd() - 0.5) * 50, life: 0.3, col: '#7dff5a', g: 0.4 }); if (o.sh.hp <= 0) { o.sh = null; hudDirty = true; snd('steam'); } return 0; } }
         else if (o.sh.kind === 'canopy' && s.vy > 0 && Math.abs(nx - o.x) <= 21 && ny >= o.y - 36 && ny <= o.y - 30) return 1;   // bursts on the roof
+        else if (o.sh.kind === 'energy' && shStop(o, s, nx, ny)) return 1;   // an energy weapon stops at an energy dome (12c-shields.js)
       }
       const ix = Math.floor(nx), iy = Math.floor(ny);
       if (ix < -80 || ix >= W + 80 || iy >= H) return 2;
@@ -113,6 +121,7 @@
     return 0;
   }
   function updateShots() {
+    pdStep();                                                             // point defence shoots at what is coming in (12c-shields.js)
     if (AU) AU.whistle(shots.length && !shots[0].roll && !shots[0].dig ? shots[0].vy : null);
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i];
@@ -136,9 +145,10 @@
           const a = Math.atan2(s.vy, s.vx) + (rnd() - 0.5) * 0.07;
           bullets.push({ x: s.x, y: s.y, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: s.own, life: 1.1 }); snd('gun');
         }
-        if (tickN % 7 === 0) snd('buzz');
+        if (tickN % 7 === 0) snd('dronebuzz');                                 // SOUND: small drone motor buzz (shares the helicopter's rotor loop for now)
       }
       const vy0 = s.vy, vx0 = s.vx, r = s.roll ? stepRoll(s) : s.dig ? stepDig(s) : stepShot(s, true);
+      if (r === 0 && s.w.mirv && !s.kid && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { shots.splice(i, 1); mirvSplit(s); continue; }   // MIRV: the warheads go at the top of the arc, not straight out of a flat barrel (09c-mirv-cluster)
       if (r === 0 && s.w.split && !s.kid && vy0 <= 0 && s.vy > 0) {   // a cluster breaks up at the top of its arc
         shots.splice(i, 1); const n = s.w.split + (s.w.mines || 0);
         for (let k = 0; k < n; k++) shots.push({ x: s.x, y: s.y, vx: s.vx * (0.62 + k * 0.76 / (n - 1)), vy: -14 + k * 28 / (n - 1), w: s.w.kidMine || (s.w.mines && k % 3 === 1) ? MINE : s.w, own: s.own, t: 1, kid: true, wet: false });
@@ -158,7 +168,7 @@
         if (s.w.dig) { const v = Math.sqrt(vx0 * vx0 + vy0 * vy0) || 1; s.dig = { ux: vx0 / v, uy: vy0 / v, left: s.w.dig, n: 0, air: 0, acc: 0 }; continue; }
       }
       shots.splice(i, 1); s.dir = vx0 < 0 ? -1 : 1;
-      if (r === 1) burst(s.x, s.y, s.w, s);
+      if (r === 1) { if (s.w.direct || s.w.pball) dfHit(s); else burst(s.x, s.y, s.w, s); }   // pellets, bolts and plasma balls strike in their own way
     }
   }
   function updateSalvo() {
@@ -169,7 +179,7 @@
       salvo.time -= DT; salvo.acc += 48 * DT;
       while (salvo.acc >= 1) {
         salvo.acc--; salvo.n++;
-        const m = muzzle(t), a = Math.atan2(-m.s, m.c) + (rnd() - 0.5) * 0.035, v = speedOf(100) * (0.985 + rnd() * 0.03);
+        const m = muzzle(t), a = Math.atan2(-m.s, m.c) + (rnd() - 0.5) * 0.105, v = speedOf(100) * (0.985 + rnd() * 0.03);
         bullets.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, own: t, life: 7, age: 0, g: 1 });
         if (salvo.n % 3 === 0) { snd('gun'); ember(m.x, m.y, m.c * 60 + (rnd() - 0.5) * 50, -m.s * 60 + (rnd() - 0.5) * 50, 0.15 + rnd() * 0.15, 0.2); }
         if (salvo.n % 8 === 0) { light(m.x, m.y, 20, 0.08, 0.7); sparks.push({ x: t.x - m.c * 6, y: t.y - 14, vx: -m.c * 30 + (rnd() - 0.5) * 20, vy: -40 - rnd() * 30, life: 0.5, col: '#ffe27a', g: 1 }); }
@@ -179,6 +189,7 @@
       return;
     }
     if (salvo.next > 0) return;
+    if (dfVolley(t, salvo)) return;                                       // rockets, plasma balls and blaster bolts (09b-direct-fire)
     const m = muzzle(t), v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.02);   // each shell within 2% of the set power
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: salvo.w, own: t, t: 0, wet: false, kid: true });
     for (let i = 0; i < 7; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
@@ -197,7 +208,7 @@
         if (ix < -60 || ix >= W + 60 || iy >= H) { dead = true; break; }
         if (iy < 0 || ix < 0 || ix >= W) continue;
         const tt = hitsTank(b.x, b.y, { own: b.own, t: b.age });
-        if (tt) { damage(tt, 2, b.vy > 150 ? tt.y - 40 : tt.y); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
+        if (tt) { damage(tt, 2, b.vy > 150 ? tt.y - 40 : tt.y, false, 1); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
         const c = G[iy * W + ix], m = c & 7;
         if (solid(c)) { if (m === ROCK && ENV.b.station) snd('clink'); if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (rnd() - 0.5) * 30, vy: -25 - rnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
         else if (m === WATER) { b.life -= 0.05; if (rnd() < 0.1) sparks.push({ x: b.x, y: b.y, vx: 0, vy: -20, life: 0.2, col: '#bfe6ff', g: 1 }); }

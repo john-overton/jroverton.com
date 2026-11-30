@@ -13,16 +13,23 @@
     return v;
   }
   function burst(x, y, w, s) {
-    x = Math.round(x); y = Math.round(y); w = scaleW(w);
+    x = Math.round(x); y = Math.round(y); w = scaleW(w); shAt(x, y, w, s || null);   // which tank it struck, for the shields (12c-shields.js)
     if (state === 'flight' && hits.length < 80) hits.push(x, y);          // the camera keeps every place a shell came down in view
     if (ENV.b.station && (solid(cell(x, y)) || solid(cell(x, y + 3)) || solid(cell(x - 3, y)) || solid(cell(x + 3, y)))) snd('clink');
+    if (w.air2) { airBurst(x, y, w, s); return; }                        // the laser guided bomb's marker (10c-air.js)
     if (w.tracer) { for (let k = 0; k < 6; k++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 30, vy: -10 - rnd() * 30, life: 0.4, col: '#fff3c4', g: 0.6 }); snd('ping'); if (s && s.own) { s.own.beacon = { x: x, y: y, spent: false }; light(x, y, 30, 0.4); } return; }
     if (w.call) {                                                         // a marker: something much worse is on its way
-      const col = w.call === 'broken' ? '#b06bff' : w.call === 'air' ? '#e0524a' : w.call === 'rod' ? '#ffe14f' : '#4ff0ff';
+      const col = w.call === 'broken' ? '#b06bff' : w.call === 'air' || w.call === 'ac130' ? '#e0524a' : w.call === 'rod' ? '#ffe14f' : '#4ff0ff';
       strikes.push({ kind: w.call, x: clamp(x, 20, W - 20), y: y, dir: s && s.dir ? s.dir : 1, t: 0, own: s ? s.own : null });
       for (let k = 0; k < 16; k++) puff(x + (rnd() - 0.5) * 6, y - 2, 2 + rnd() * 2.5, 1.2 + rnd() * 1.6, (rnd() - 0.5) * 8, -12 - rnd() * 10, k * 0.07, col);
       snd('canister'); return;
     }
+    if (w.skeet) { sfwLand(x, y, w, s); return; }                        // the cluster bomb: a canister of skeets goes up from here (09c-mirv-cluster)
+    if (w.dk) { digLand(x, y, w, s); return; }                          // a digging tool: it works on from here (11b-diggers.js)
+    if (w.emp) { empBurst(x, y, w, s); return; }                          // a pulse, not a blast: knocks tanks offline (11c-emp-portal.js)
+    if (w.portal) { portalBurst(x, y, w, s); return; }                    // opens a portal, or brings one out here (11c-emp-portal.js)
+    if (w.evap) { evaporate(x, y, w); return; }                           // the evaporator: water to steam, nothing else touched (10b-water.js)
+    if (w.geyser || w.storm) { waterBurst(x, y, w, s); return; }          // a geyser, or a storm opened early by striking something (10b-water.js)
     blast(x, y, w);
     const own = s ? s.own : null, dir = s && s.dir ? s.dir : 1;
     if (w.scatter) { const sp = w.disco ? 1.5 : 1; for (let k = 0; k < w.scatter; k++) shots.push({ x: x, y: y - w.r - 2, vx: (rnd() - 0.5) * 170 * sp, vy: (-70 - rnd() * 95) * (w.disco ? 1.25 : 1), w: w.disco ? DISCO : BOMBLET, own: own, t: 1, kid: true, wet: false, hue: k }); if (!w.disco) snd('split'); }
@@ -55,7 +62,7 @@
     if (navigator.vibrate) try { navigator.vibrate(big >= 1 ? [60, 40, 120] : 40); } catch (e) { /* not allowed */ }
   }
   function blast(x, y, w) {
-    const r = w.r;
+    const r = w.r; shAt(x, y, w);                                         // a blast with no burst before it (lightning, a mine): energy or not, for the shields
     if (w.nuke) { nukeBlast(x, y, w); return; }
     if (w.fill) {   // dirt and water charges add material instead of taking it away
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -78,12 +85,14 @@
     for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
       const px = x + dx, py = y + dy, d2 = dx * dx + dy * dy; if (d2 > rr * rr || px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue;
       const i = py * W + px, c = G[i], m = c & 7; if (m === AIR) continue;
-      if (d2 > r2) { if ((m === DIRT || m === LOOSE) && rnd() < 0.75) G[i] = m | SCORCH << 3; continue; }
+      if (d2 > r2) { if ((m === DIRT || m === LOOSE) && rnd() < 0.75) G[i] = JELLO && rnd() < 0.25 ? GOO | (c & 0x38) : m | SCORCH << 3; continue; }   // jello at the crater's edge is marbled with syrup
       if (m === ROCK) { if (d2 < chip) { G[i] = 0; if (rnd() < 0.05) throwGrain(px, py, LOOSE | SCORCH << 3, x, y, r * 6); } else if (rnd() < 0.5) G[i] = ROCK | SCORCH << 3; continue; }
       G[i] = 0;
-      if (FIRM && m !== WATER) {                                          // comes away in lumps, with a few crumbs
+      if (JELLO && m === DIRT && d2 > r2 * 0.55 && rnd() < 0.4) { G[i] = GOO | (c & 0x38); continue; }   // the shaken jello round the hole runs down into it and pools (10b-water.js)
+      if (FIRM && m !== WATER && m !== GOO) {                             // comes away in lumps, with a few crumbs
         const q = rnd();
         if (q < 0.05) throwGrain(px, py, DIRT | (c & 0x38), x, y, 34 + r * 5, 2 + (rnd() * 3 | 0)); else if (q < 0.1) throwGrain(px, py, LOOSE | (c & 0x38), x, y, 30 + r * 5);
+        else if (JELLO && q < 0.2) throwGrain(px, py, GOO | (c & 0x38), x, y, 30 + r * 4);   // and jello splashes
       } else if (rnd() < (m === WATER ? 0.5 : SOFT ? 0.5 + SOFT * 0.1 : 0.14)) throwGrain(px, py, m === DIRT ? LOOSE | (c & 0x38) : c, x, y, (30 + r * 5) * (SOFT ? 0.75 : 1));   // sand and dust are thrown, not destroyed
     }
     if (w.dust) {                                                         // an excavator moves earth without a bang
@@ -118,17 +127,15 @@
     for (let i = 0; i < tanks.length; i++) {
       const t = tanks[i]; if (!t.alive) continue;
       const dx = Math.max(Math.abs(x - t.x) - 12, 0), dy = Math.max(Math.abs(y - (t.y - 6)) - 6, 0), d = Math.sqrt(dx * dx + dy * dy), reach = r * 1.45;
-      if (d < reach) damage(t, dmg * (1 - d / reach) * (d < 2 ? 1.15 : 1), y);
+      if (d < reach) damage(t, dmg * (1 - d / reach) * (d < 2 ? 1.15 : 1), y, false, shHowAt(t, x, y));
     }
   }
   // srcY: where it came from (a canopy only stops what comes from above). raw: nothing soaks it (a fall).
-  function damage(t, n, srcY, raw) {
+  // how: 1 the shot itself struck this tank, 2 an energy weapon, 4 a beam; each kind of shield soaks only some of these (shSoak, 12c-shields.js)
+  function damage(t, n, srcY, raw, how) {
     n = Math.round(n); if (n <= 0 || !t.alive) return;
-    if (!raw && t.sh && (t.sh.kind !== 'canopy' || (srcY !== undefined && srcY < t.y - 16))) {
-      const a = t.sh.kind === 'canopy' ? n : Math.min(n, t.sh.hp); t.sh.hp -= t.sh.kind === 'canopy' ? 1 : a; n -= a;   // a canopy takes one hit from above whole, and is gone t.sh.flash = 0.3; hudDirty = true; snd('ping');
-      if (t.sh.hp <= 0) { t.sh = null; snd('steam'); for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 40, y: t.y - 12 - rnd() * 20, vx: (rnd() - 0.5) * 80, vy: -20 - rnd() * 60, life: 0.4 + rnd() * 0.4, col: '#bfe6ff', g: 0.8 }); }
-      if (n <= 0) return;
-    }
+    if (!raw && t.sh) { n = shSoak(t, n, srcY, how || 0); if (n <= 0) return; }
+    { const k = +opts.hp || 1; if (k !== 1) { const q = n / k, f = Math.floor(q); n = f + (rnd() < q - f ? 1 : 0); if (n <= 0) { t.flash = 0.2; return; } } }   // TANK HEALTH: tougher or weaker tanks take a share of every hit; the odd point is a coin toss so small hits still add up
     const took = Math.min(n, t.hp);
     if (blame) { t.lastHit = blame; if (blame !== t && blame.side !== t.side) { if (pot && pot.by === blame) { pot.sum += took * 20; if (pot.hit.indexOf(t) < 0) pot.hit.push(t); } blame.threat += took / 10; } }
     t.hp = Math.max(0, t.hp - n); t.flash = 0.35; hudDirty = true; snd('hit', n);

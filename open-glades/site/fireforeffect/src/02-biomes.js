@@ -1,4 +1,6 @@
   // ---------- biomes, skies and weather ----------
+  // GOO, the one free material code: what the ground itself melts into. Liquid jello in the jello bowl, molten cheese (always hot) on the cheese board; see 10b-water.js
+  const GOO = 7, MOLTEN = ['#ff8a18', '#ff9c22', '#ffae2e', '#ffbe3a', '#ffcc46', '#ffd854', '#ffe266', '#fff08a'];   // molten cheese, from its deepest orange to the white-hot shine
   // soft: the ground never packs (sand, moon dust). dust: blasts leave a haze. grav: what AUTO gravity means here.
   const BIOMES = {
     grass: { name: 'GRASSLAND', dirt: '#96633a', top: '#6cc04a', mud: '#5e4a3a', rock: '#6a7180', water: '#3f8fdc', foam: '#bfe6ff', topD: 2, amp: 1, waterP: 0.8, mudN: 4, weather: ['clear', 'clear', 'clear', 'rain', 'storm', 'meteor'] },
@@ -54,6 +56,7 @@
       if (B.station && s === 6) PAL[ROCK | s << 3] = abgr('#ffe27a');   // a lit port
       PAL[WATER | s << 3] = abgr(s & 1 ? shadeHex(B.water, 0.94) : B.water, 190);
       PAL[FIRE | s << 3] = abgr(['#7a2430', '#a83232', '#d8483e', '#e8603a', '#ff9a3c', '#ffb04a', '#ffe27a', '#fff3c4'][s]);
+      PAL[GOO | s << 3] = B.jello ? abgr(shadeHex(B.top, 0.9 - (s % 4) * 0.06), 200) : B.holes ? abgr(MOLTEN[s]) : abgr(B.mud);   // runny jello, paler than the set kind; molten cheese (made to shimmer in gooFrame)
     }
     WSURF = abgr(B.foam, 235);
   }

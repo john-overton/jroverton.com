@@ -26,21 +26,42 @@
     minigun: '........................kkkkkkkkk..ykggggggggkyokkkkkkkkk.y.kddddddddkyykkkkkkkkk.y.kggggggggkyokkkkkkkkk..y.kdk.........kdk.........kkk........',
     lance: '..........rw.........rwr........rwr........rwr........rwr........rwr........rwr........rwr........rwr........kkr........kgkk........kkk.........',
     inferno: '.....r..........rr..........ror........roor..r.....royor.r....rroyorrr....royyyoor...rroywyyor...royywwyor...royywwyor....royyyor......rrrrr....',
-    excav: '.........kk.........kmmk.......kmmk.......kmmk.......kmmk.......kmmk.....kkkmmk.....kgggkk......kgwggk......kgggdk.......kgdk.........kk........',
+    excav: '....................................nnnn....nnnnmmt......tmmmt........tmmt........tmmt........tmmmt......tmmmmmtt..ttmmmmmmmmttmmmmmkkkkkkkkkkkk',   // a plain round hole
     dirt: '.................................n..........nnn..........n.......mm.........mmmm.......mmtmmm.....mmmmmtmm...mmtmmmmmmm.mmmmmmtmmmmmkkkkkkkkkkkk',
     mover: '.................mm.........mmmm.......mmtmmm......mmmmmm.....mmmmtmmm....mtmmmmmm...mmmmmtmmmm..mmtmmmmmtm.mmmmmmmmmmmmmmmtmmmmtmmmkkkkkkkkkkkk',
     mother: '.....yy.........ymmy........mmmm.......mmtmmm.....mmmmmmmm....mtmmmtmm...mmmmmmmmmm..mmmtmmmmtm.mmmmmmmtmmmmmmtmmmmmmmmmmmmmmtmmmtmmkkkkkkkkkkkk',
     mud: '................tttt......tttttttt...ttmtttttmt..tttttttttt.tttttmtttttttttttttttttt.tt.ttt.ttt..tt..t..tt....t..t...t.......t..................',
-    rain: '................www.......wwwwwww....wwwwwwwwww.wwwwwwwwwwww.gggggggggg..............b..b..b..b.b..b..b..b................b..b..b....b..b..b....',
+    evap: '....w...w......w...w........w...w.....w..w...w.....w..w.w...............bbb......bbbbcbb....bbcbbbbbk..kbbbbbbbbbkkbbbbbbbcbbbbbbcbbbbbbbbbbbbbb',
+    rain: '.b..w..w..b...b.bwwb.b..b...bwwb...b...bwccwb.......bwwb........bwwb........bcwb........bwcb......bbbwwbbb..mbbbbbbbbbbmmmmmmmmmmmmmkkkkkkkkkkkk',   // a geyser: a jet of water out of the ground
     tracer: '................y.y.......y.....y....y.......y..y.........y...........y......................ryr..........r...........k..........kkk............',
-    sh_light: '................cccc......cc....cc...c........c..c........c.c....kk....cc...kggk...cc..kkkkkk..cc..kggggk..cc..kkkkkk..c........................',
-    sh_med: '................bbbb......bbbbbbbb...bb......bb..b........b.bb...kk...bbb...kggk...bb..kkkkkk..bb..kggggk..bb..kkkkkk..b........................',
+    sh_light: '................c.cc.c....c........c.c....................c.c................kk....cc...kggk......kkkkkk..c.c.kggggk......kkkkkk...cc.c.c..c.c..',   // forcefield: a dotted bubble
+    sh_med: '.............................kk.........kggk......kkkkkkkk...kgdgdgdgdk..kdgdgdgdgk..kkkkkkkkkk..kggggggggk..kddddddddk...kkkkkkkk..............',   // reactive armour: tiles on the hull
     sh_spring: '................nnnn......nn....nn...n..w..w..n..n.w.ww.w.n.n....kk....nn...kggk...nn..kkkkkk..nn..kggggk..nn..kkkkkk..n........................',
-    sh_heavy: '....yyyy......yyyyyyyy...yyy....yyy.yy........yyyy........yyyy...kk...yyyy..kggk..yyyy.kkkkkk.yyyy.kggggk.yyyy.kkkkkk.yy........................',
+    sh_heavy: '....yyyy......yywwwwyy...ywww..wwwy.yww......wwyyw........wyyw...kk...wyyw..kggk..wyyw.kkkkkk.wyyw.kggggk.wyyw.kkkkkk.wyyyyyyyyyyyyy............',   // energy shield: a glowing dome
     canopy: '........................ggggggggggggwwwwwwwwwwww.d........d..d........d..d...kk...d..d..kggk..d..d.kkkkkk.d..d.kggggk.d..d.kkkkkk.d.mmmmmmmmmmmm',
     chute: '...wwwwww.....wrrwwrrw...wrrrwwrrrw.wrrrrwwrrrrww..w.ww.w..w.w..w..w..w...w.w..w.w.....ww..ww.......kkkk.......kggggk......kkkkkk...............',
     health: '.............kkkkkkkkkk..kwwwwwwwwk..kwwwrrwwwk..kwwwrrwwwk..kwrrrrrrwk..kwrrrrrrwk..kwwwrrwwwk..kwwwrrwwwk..kwwwwwwwwk..kkkkkkkkkk.............',
-    fuel: '..............kkkk..kk....krrk.kk....kkkkkkkk....krrrrrrk....krwrrwrk....krrwwrrk....krrwwrrk....krwrrwrk....krrrrrrk....kkkkkkkk...............'
+    fuel: '..............kkkk..kk....krrk.kk....kkkkkkkk....krrrrrrk....krwrrwrk....krrwwrrk....krrwwrrk....krwrrwrk....krrrrrrk....kkkkkkkk...............',
+    rsalvo: '..........r.......r..kwk..r..kwk.kgk.kwk.kgk.kgk.kgk.kgk.kdk.kgk.kdk..y..kdk..y...o...y...o.......o...................o.......o.......o.........',
+    rbarr: '.........r..........krk....r....kwk...krk...kgk...kwk...kgk...kgk..kkgkk..kgk..k.y.k.kkgkk...o...k.y.k...y.....o...........y....................',
+    pcannon: '.....................pp.........pwwp........pwwp....pp...pp....pwwp........pwwp.....kk..pp......kgkk........kggggk......kgggggk.....kkkkkkk.....',
+    buck: '.g...g...g.....g...g...g.g..g.g..g......kkkk.......krrrrk......krwrrk......krwrrk......krrrrk......krrrrk......kyyyyk.....kyoyyyyk....kkkkkkkk..',
+    flech: '.............d..........ddggggggw....d..............d..........ddggggggw....d........d..........ddggggggw....d..................................',
+    blaster: '..........r..........rwr........rwr........rwr..........r...............kkkkkkkkkk..kdgdgdddddk.kkkkddkkkkk....kddk........kddk........kkkk.....',
+    hog: '...............kk..kk.....kmmkkmmk....kmmmmmmk...kmkmmmmkmk..kmmmwwmmmk..kmmmdwmmmk.nnnmmwwmmnnnmmmmmmmmmmmmmmtmmmmmtmmmmmmmmtmmmmmtkkkkkkkkkkkk',
+    quake: '.................y..........y.y.....yy.y...y.yy...y.....y..y............nnnnn.nnnnnnmmmmmk.mmmmmmmmmk.kmmmmmmtmmmk.kmmtmmmmmk.kmmmmmkkkkkkkkkkkk',
+    tomahawk: '..........................k..........kgk.........kgkkkkkkk..okgwwwwwwgk.yogggggggggrokddddddddk....kkdk.........kdk..........k..................',
+    lgb: '.kkk.......r.kdk......r.kgggk....r..kwggk...r...kwggk..r....kwggk.r......kgk.r........k.r..........rrr.........rrr......mmmmmmmmmmmmkkkkkkkkkkkk',
+    ac130: '.k...........kk......k..kgkkkkkkkkk.kggggggggwgk.kkkkdgkkkk......kdk.........y..........o.y........y..o.......o..y.......y..o..........y........',
+    mion: '..............................................c..kkk.....cwckgggkc.ccwwckgcgkwwwwwwwkgggkc.ccwwc.kkk.....cwc..dd......c..dddd...................',   // a small gun throwing a straight ion beam
+    emp: '....cccc......cc....cc...c....yy..c..c...yy...c.c...yy.....cc..yyyyyy..cc.....yy...cc....yy....c.c..yy....c..c..y.....c...cc....cc......cccc....',
+    excav2: 'nnnn....nnnnmmmmt..tmmmmmmmmt..tmmmmmtmmt..tmmmmmmmmt..tmmtmmmmmt..tmmmmmmmmt..tmmmmmmmmmkkmmmmmmmmmkrrkmmmmmmmmmkkmmmtmmtmmmmmmmmmmkkkkkkkkkkkk',   // a small charge, a narrow shaft cleared upward
+    excav3: 'n..........nmt........tmmmt......tmmmmmt....tmmmmmmmt..tmmmmmmmkkkkkkmmmmmkrrrrrrkmmmmkrrwrrrkmmmmkrrrrrrkmmmmmkkkkkkmmmmtmmmmmmmmtmkkkkkkkkkkkk',   // a bigger charge, a wide cone cleared upward
+    tunnel: 'nnnnnnnnnnnnmmmmmmmmmtmmmtmmmmmmmmmmtttttttkkmmm......kgdkkm......kdgwwk......kgdkkmtttttttkkmmmmmmmmmmmmmmmmmmtmmmmmmtmmmmmmmmmmmmmkkkkkkkkkkkk',
+    gnull: '..y......y...yyy....yyy.y.y.y..y.y.y..y.uuuu.y....yuppppu......upwwppu.....uppwppu.....upppppu......uppuu........uu.......u.u..u.u.....u....u...',
+    tcloud: '....gggg......ggwwwwgg...gwwwwwwwgg.gggwwwggggggkddddddddddk.kkkkkkkkkk...b..yy..b......yy....b..b.yyyy..........yy..b....b.yy..........y...b...',
+    portal: '...w.w.w......w......w...w........w..bbb....ooo.bcccb..oyyyobc.cb..oy.yobc.cb..oy.yobc.cb..oy.yobc.cb..oy.yobcccb..oyyyo.bbb....ooo.............',
+    pdef: '.........o..........oyo........y.o........y..........gd........kgd........kgggk......kgwggdk.....kgggggk......kdddk......kkkkkkk....kdddddddk...'   // point defence: a little turret shooting down a shell
   };
   const ICON = {};
   (function () {

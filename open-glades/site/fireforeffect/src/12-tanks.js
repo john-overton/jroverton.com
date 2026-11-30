@@ -19,7 +19,7 @@
         t.vy = Math.min(t.vy + GRAV * DT, t.chute ? 26 : 200); t.fy = (t.fy || 0) + t.vy * DT;
         while (t.fy >= 1 && support(t) < 6 && t.y < H - FLOOR) { t.y++; t.fy--; t.fall++; }
       } else if (t.vy) {
-        if (t.fall > 12 && !t.chute) damage(t, (t.fall - 12) * 1.4, undefined, true); if (t.fall > 3) snd('thud');
+        if (t.fall > 12 && !t.chute && !(t.soft > tickN)) damage(t, (t.fall - 12) * 1.4, undefined, true); if (t.fall > 3) snd('thud');
         t.vy = 0; t.fy = 0; t.fall = 0; t.chute = false;
       }
     }

@@ -6,7 +6,7 @@
   const AIRLESS = { moon: null, mars: 'drone', station: 'station' };   // next to no air: the fight is muffled (AU.thin), and this is all there is to hear besides
   function amb(off) { if (AU) AU.thin(!off && ENV.key in AIRLESS); const want = off ? null : ENV.key in AIRLESS ? AIRLESS[ENV.key] : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || (ENV.weather === 'dust' && ENV.key !== 'desert') ? 'wind' : ENV.key === 'grass' || ENV.key === 'jungle' || ENV.key === 'yard' || ENV.key === 'city' ? (ENV.key === 'yard' ? 'grass' : ENV.key) + (ENV.time === 'night' || ENV.time === 'dusk' ? '-night' : '-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : ENV.key === 'mountain' || ENV.key === 'beach' || ENV.key === 'desert' ? ENV.key : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
-  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score' };
+  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score', hp: '1' };
   // what wins the war: the option says which tally counts; score breaks a tie
   function warTally(p) { return opts.win === 'wins' ? p.wins : opts.win === 'kills' ? p.kills : p.earned; }
   function warOrder(a, b) { return warTally(b) - warTally(a) || b.earned - a.earned; }
@@ -88,6 +88,8 @@
     el('dial-move').classList.add('shut'); hits = []; deathFocus = null; camHold = false;                                                      // a new turn: the camera goes to whoever is up, at whatever zoom is set
     const wasAuth = NET.on && !fromNet && netAuth(cur);                  // whoever ran the turn that just ended tells the others how it came out
     cur = i; state = 'aim'; blame = null; const t = tanks[cur];
+    if (t.pd) { t.pd = null; hudDirty = true; }                          // point defence lasts a round: to the tank's own next turn (12c-shields.js)
+    if (empTurn(t, wasAuth)) return;                                      // knocked offline by an EMP: this turn passes (11c-emp-portal.js)
     if (t.beacon && t.beacon.spent) t.beacon = null;                     // a beacon lasts for the one shot after the tracer
     if (t.ammo[t.w] <= 0) t.w = 0;
     banner(t.team.name + (locked(t) ? ' IS AIMING' : ' — YOUR SHOT'), t.team.lite);

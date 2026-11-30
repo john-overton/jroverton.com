@@ -28,7 +28,7 @@
           }
           if (!went && !SOFT) {   // at rest: pack down, or turn to mud where it is wet
             const wet = (x > 0 && (G[i - 1] & 7) === WATER) || (x < W - 1 && (G[i + 1] & 7) === WATER) || (y > 0 && (G[i - W] & 7) === WATER);
-            G[i] = (c & 0x38) | (wet ? MUD : DIRT);
+            G[i] = (c & 0x38) | (wet ? MUD : JELLO && rnd() < 0.45 ? GOO : DIRT);   // a loosened crumb of jello as often as not runs
           }
         } else if (m === MUD) {
           if (cb === 0) { G[b] = c; G[i] = 0; mv++; continue; }
@@ -46,10 +46,22 @@
         } else if (m === WATER) {
           if (cb === 0) { G[b] = c; G[i] = 0; mv++; continue; }
           let d = rnd() < 0.5 ? 1 : -1, went = false;
-          for (let t = 0; t < 2 && !went; t++, d = -d) for (let n = 1; n <= 40; n++) {
+          for (let t = 0; t < 2 && !went; t++, d = -d) for (let n = 1; n <= 240; n++) {   // looks a long way along its own level for somewhere lower: a pond finds its level in a second or two
             const nx = x + d * n; if (nx < 0 || nx >= W) break;
             if (G[i + d * n] !== 0) break;
-            if (G[b + d * n] === 0) { if (n <= 5) G[b + d * n] = c; else G[i + d * 5] = c; G[i] = 0; mv++; went = true; break; }
+            if (G[b + d * n] === 0) { if (n <= 5) G[b + d * n] = c; else G[i + d * Math.min(n - 1, 36)] = c; G[i] = 0; mv++; went = true; break; }   // down a slope it still runs a few cells a tick; across open, level water it skims up to 36
+          }
+        } else if (m === GOO) {                                            // runny jello or molten cheese: water's ways, only thick and slow (10b-water.js)
+          if (cb === 0) { if (rnd() < 0.75) { G[b] = c; G[i] = 0; } mv++; continue; }
+          if (mb === WATER) { if (rnd() < 0.3) { G[b] = c; G[i] = cb; } mv++; continue; }   // heavier than water: sinks through it
+          if (!JELLO && y > 0) { const up = G[i - W]; if ((up & 7) === WATER) { if (rnd() < 0.06) { G[i - W] = 0; if (rnd() < 0.4) steam(x, y - 1); } } else if (up === 0 && rnd() < 0.0012) gooWisp(x, y); }   // molten cheese boils off water and gives off a little heat
+          if (rnd() < (JELLO ? 0.35 : 0.22)) {
+            let d = rnd() < 0.5 ? 1 : -1, went = false;
+            for (let t = 0; t < 2 && !went; t++, d = -d) for (let n = 1; n <= 3; n++) {
+              const nx = x + d * n; if (nx < 0 || nx >= W) break;
+              if (G[i + d * n] !== 0) break;
+              if (G[b + d * n] === 0) { if (n === 1) G[b + d] = c; else G[i + d] = c; G[i] = 0; mv++; went = true; break; }
+            }
           }
         } else if (m === FIRE) {
           fn++;
@@ -57,6 +69,7 @@
           let f = c;
           if (rnd() < 0.034) { const left = (c >> 3) - 1; if (left < 0) { G[i] = 0; continue; } f = FIRE | left << 3; G[i] = f; }
           if (cb === 0) { G[b] = f; G[i] = 0; mv++; continue; }
+          if (FIRM && rnd() < (JELLO ? 0.12 : 0.05)) melt(i, x);              // napalm runs jello in a moment, and slowly melts cheese
           if (rnd() < 0.03) { if (mb === DIRT || mb === LOOSE) G[b] = mb | SCORCH << 3; else if (mb === MUD) G[b] = DIRT | SCORCH << 3; }   // scorches earth, bakes mud dry
           if (y > 0 && G[i - W] === 0 && rnd() < 0.02) flame(x, y);
           let d = rnd() < 0.5 ? 1 : -1, went = false;

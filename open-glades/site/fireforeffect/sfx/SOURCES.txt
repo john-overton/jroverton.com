@@ -42,3 +42,361 @@ horn-2                a short beep                                          http
 horn-3                a double horn                                         https://freesound.org/s/705723/  Double car horn, mudflea2 (CC0)
 horn-4                beeps                                                 https://freesound.org/s/254678/  Car Horn Beeps, hsaunier10 (CC0)
 horn-5                several cars: beep, beep-beep, beeeeep (a mix)        the three above, plus https://freesound.org/s/517673/ Car Horn, danlucaz and https://freesound.org/s/569613/ Car Horn_Irritated driver, wanaki (both CC0)
+
+
+# Weapon sounds added in v119
+# Shipped as sfx/w-<name>.mp3 (the first-pick candidates from the list below; the rest stay in sfx/review/weapons/).
+
+Fire for Effect - weapon sound candidates for review (draft, nothing here ships until picked by ear).
+All files: 44.1 kHz MP3, mono 96 kb/s (stereo 128 kb/s for big booms, rumble, geyser and AC-130 engine loop),
+tight start, levelled to the RMS shown, then limited to about -2 dBFS peak. Loops are crossfaded end-into-start.
+Freesound sources are all Creative Commons 0 (public domain), licence checked on each sound page before download.
+Generated clips: ElevenLabs sound generation (model eleven_text_to_sound_v2), 2026-11-30.
+
+ac130-105-1.mp3  (2.3 s)
+   Freesound 239137 "Artillery Gunfire" by qubodup  https://freesound.org/s/239137/  licence CC0
+   edits: fade-in 4ms, fade-out 800ms; gain -4.8 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+ac130-105-2.mp3  (0.79 s)
+   Freesound 175430 "Excalibur Howitzer Shot" by qubodup  https://freesound.org/s/175430/  licence CC0
+   edits: fade-in 4ms, fade-out 250ms; gain -1.2 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+ac130-105-3.mp3  (0.51 s)
+   Freesound 441373 "Heavy Artillery Shot" by LilMati  https://freesound.org/s/441373/  licence CC0
+   edits: fade-in 4ms, fade-out 150ms; gain +4.0 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+ac130-25-1.mp3  (1.0 s)
+   Freesound 611449 "M61A2 Minigun" by Seidhepriest  https://freesound.org/s/611449/  licence CC0
+   edits: fade-in 4ms, fade-out 150ms; gain -3.8 dB to ~-14 dB RMS, limited to -2 dBFS peak
+
+ac130-25-2.mp3  (1.0 s)
+   Freesound 557595 "Minigun" by Breviceps  https://freesound.org/s/557595/  licence CC0 [from 0.25 s]
+   edits: fade-in 4ms, fade-out 150ms; gain +0.7 dB to ~-14 dB RMS, limited to -2 dBFS peak
+
+ac130-25-3.mp3  (1.0 s)
+   Freesound 500304 "Minigun Fire" by Bratish  https://freesound.org/s/500304/  licence CC0
+   edits: fade-in 4ms, fade-out 300ms; gain -6.9 dB to ~-14 dB RMS, limited to -2 dBFS peak
+
+ac130-40-1.mp3  (0.6 s)
+   Freesound 854186 "Autocannon Three Shot Burst" by qubodup  https://freesound.org/s/854186/  licence CC0 [from 0.55 s]
+   edits: fade-in 4ms, fade-out 250ms; gain +6.6 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+ac130-40-2.mp3  (0.26 s)
+   Freesound 854186 "Autocannon Three Shot Burst" by qubodup  https://freesound.org/s/854186/  licence CC0
+   edits: fade-in 4ms, fade-out 70ms; gain +3.5 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+ac130-40-3.mp3  (0.55 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.0, prompt_influence 0.6), prompt: "Single shot from a heavy 40mm autocannon heard from a distance, deep punchy thump, one shot only"
+   edits: fade-in 4ms, fade-out 200ms; gain +18.2 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+ac130-drone-1.mp3  (7.0 s)
+   Freesound 330816 "Hercules C130.WAV" by Sandermotions  https://freesound.org/s/330816/  licence CC0 [from 6.0 s, 7.5 s taken]
+   edits: made loopable (0.5s crossfade end into start); gain -6.4 dB to ~-19 dB RMS, limited to -2 dBFS peak
+
+ac130-drone-2.mp3  (7.0 s)
+   Freesound 464893 "Lockheed Electra turboprop flyover" by HootOwl  https://freesound.org/s/464893/  licence CC0 [from 10.0 s, 7.5 s taken]
+   edits: made loopable (0.5s crossfade end into start); gain -1.6 dB to ~-19 dB RMS, limited to -2 dBFS peak
+
+ac130-drone-3.mp3  (7.0 s)
+   Freesound 239918 "C130TurboPropFlyBy.wav" by Sclolex  https://freesound.org/s/239918/  licence CC0 [from 16.0 s, 7.5 s taken]
+   edits: made loopable (0.5s crossfade end into start); gain -1.6 dB to ~-19 dB RMS, limited to -2 dBFS peak
+
+armor-1.mp3  (0.52 s)
+   Freesound 812592 "Clang" by qubodup  https://freesound.org/s/812592/  licence CC0
+   edits: fade-in 4ms, fade-out 150ms; gain +3.8 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+armor-2.mp3  (0.42 s)
+   Freesound 650573 "Metal Canister Impact Hard" by h2p34  https://freesound.org/s/650573/  licence CC0
+   edits: fade-in 4ms, fade-out 100ms; gain -3.7 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+armor-3.mp3  (0.63 s)
+   Freesound 842171 "Basic Metal Clang Free" by AardsReal  https://freesound.org/s/842171/  licence CC0
+   edits: trimmed 0.06s lead-in; fade-in 4ms, fade-out 200ms; gain +12.0 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+blaster-1.mp3  (0.42 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.6), prompt: "Retro sci-fi laser gun shot, single short bright synthetic pew with a fast downward pitch sweep, punchy, clean, no music, no reverb tail"
+   edits: fade-in 4ms, fade-out 120ms; gain -11.3 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+blaster-2.mp3  (0.42 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.6), prompt: "Original retro arcade sci-fi blaster zap, short bright synthetic pew with a quick pitch drop, single shot, dry, no reverb"
+   edits: fade-in 4ms, fade-out 120ms; gain -7.8 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+blaster-3.mp3  (0.42 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.6), prompt: "Short futuristic toy ray gun shot, warm analog synth laser pew with a slight metallic ring, single shot, dry"
+   edits: fade-in 4ms, fade-out 120ms; gain +0.6 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+bomb-whistle-1.mp3  (1.6 s)
+   Freesound 506313 "Falling Bomb.wav" by Daleonfire  https://freesound.org/s/506313/  licence CC0
+   edits: fade-in 4ms, fade-out 150ms; gain -2.9 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+bomb-whistle-2.mp3  (1.52 s)
+   Freesound 393006 "Silbido bomba cayendo.wav" by josecruz98  https://freesound.org/s/393006/  licence CC0 [from 0.2 s, 1.7 s taken]
+   edits: trimmed 0.18s lead-in; fade-in 4ms, fade-out 150ms; gain -2.5 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+bomb-whistle-3.mp3  (1.8 s)
+   Freesound 882286 "Bomb Falling Whistle" by Qvantor  https://freesound.org/s/882286/  licence CC0 [from 1.5 s]
+   edits: fade-in 200ms, fade-out 150ms; gain -0.0 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+boom-buried-1.mp3  (2.2 s)
+   Freesound 191697 "Muffled Boom" by UnderlinedDesigns  https://freesound.org/s/191697/  licence CC0
+   edits: fade-in 4ms, fade-out 700ms; gain +1.5 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+boom-buried-2.mp3  (2.5 s)
+   Freesound 826213 "DEEP UNDERGROUND PROFOUND PUNCH" by ROHHSADOTCOM  https://freesound.org/s/826213/  licence CC0
+   edits: fade-in 4ms, fade-out 800ms; gain +1.0 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+boom-buried-3.mp3  (2.5 s)
+   Freesound 149966 "Muffled Distant Explosion" by NenadSimic  https://freesound.org/s/149966/  licence CC0
+   edits: trimmed 0.01s lead-in; fade-in 4ms, fade-out 800ms; gain +1.9 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+burrow-1.mp3  (0.97 s)
+   Freesound 787925 "Digging dirt (and grass) loop" by modusmogulus  https://freesound.org/s/787925/  licence CC0 [1.0 s taken, filter lowpass=f=700,lowpass=f=700]
+   edits: trimmed 0.03s lead-in; fade-in 4ms, fade-out 200ms; gain +12.5 dB to ~-19 dB RMS, limited to -2 dBFS peak
+
+burrow-2.mp3  (1.01 s)
+   Freesound 849840 "shoveling-dirt" by JeffPearson  https://freesound.org/s/849840/  licence CC0 [filter lowpass=f=600,lowpass=f=600, layer peak 0 dB]
+   Freesound 787925 "Digging dirt (and grass) loop" by modusmogulus  https://freesound.org/s/787925/  licence CC0 [from 2.0 s, 0.8 s taken, placed at +0.25 s, filter lowpass=f=600,lowpass=f=600, layer peak -3 dB]
+   edits: trimmed 0.04s lead-in; fade-in 4ms, fade-out 250ms; gain -4.4 dB to ~-19 dB RMS, limited to -2 dBFS peak
+
+cruise-1.mp3  (2.2 s)
+   Freesound 623015 "Whoosh_Passby_Jet_Long_Stereo.wav" by Nox_Sound  https://freesound.org/s/623015/  licence CC0 [from 1.6 s, 2.2 s taken]
+   edits: fade-in 300ms, fade-out 600ms; gain -3.9 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+cruise-2.mp3  (2.2 s)
+   Freesound 805169 "Jet Flyby 02" by mrspivey  https://freesound.org/s/805169/  licence CC0 [from 0.5 s, 2.2 s taken]
+   edits: fade-in 300ms, fade-out 600ms; gain +5.8 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+cruise-3.mp3  (2.2 s)
+   generated with ElevenLabs sound effects (duration_seconds 2.5, prompt_influence 0.5), prompt: "Small cruise missile flying past, turbojet engine whine with doppler shift, fast flyby"
+   edits: fade-in 150ms, fade-out 700ms; gain -6.3 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+drill-1.mp3  (1.0 s)
+   Freesound 414833 "Drilling down.mp3" by Link-Boy  https://freesound.org/s/414833/  licence CC0 [from 0.1 s, 1.2 s taken]
+   edits: made loopable (0.2s crossfade end into start); gain -6.3 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+drill-2.mp3  (1.0 s)
+   Freesound 703567 "deconstruction noise stone-drill" by y.t.  https://freesound.org/s/703567/  licence CC0 [from 2.0 s, 1.2 s taken]
+   edits: made loopable (0.2s crossfade end into start); gain -9.7 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+drill-3.mp3  (1.0 s)
+   Freesound 328764 "sinking drill.wav" by aerror  https://freesound.org/s/328764/  licence CC0 [from 3.0 s, 1.2 s taken]
+   edits: made loopable (0.2s crossfade end into start); gain -6.9 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+drone-buzz-1.mp3  (2.97 s)
+   Freesound 383852 "Mini Quadcopter Flying Loop" by simeonradivoev  https://freesound.org/s/383852/  licence CC0
+   edits: made loopable (0.05s crossfade end into start); gain -6.6 dB to ~-19 dB RMS, limited to -2 dBFS peak
+
+drone-buzz-2.mp3  (3.5 s)
+   Freesound 854466 "FPV Drone Flight 3" by qubodup  https://freesound.org/s/854466/  licence CC0 [from 4.0 s, 3.8 s taken]
+   edits: made loopable (0.3s crossfade end into start); gain -7.9 dB to ~-19 dB RMS, limited to -2 dBFS peak
+
+emp-charge-1.mp3  (1.0 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.2, prompt_influence 0.6), prompt: "Electric capacitor charging up, rising high-pitched electronic whine with crackling static, builds quickly then stops"
+   edits: fade-in 250ms, fade-out 80ms; gain -0.7 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+emp-charge-2.mp3  (1.05 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.2, prompt_influence 0.6), prompt: "Sci-fi electromagnetic pulse device powering up, rising electrical hum and whine with small sparks"
+   edits: fade-in 200ms, fade-out 100ms; gain -2.0 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+emp-charge-3.mp3  (1.05 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.2, prompt_influence 0.7), prompt: "Electric charge-up sound, whine sweeping steadily upward in pitch and getting louder, sci-fi energy capacitor, ends at peak"
+   edits: fade-in 50ms, fade-out 100ms; gain -6.2 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+emp-snap-1.mp3  (0.6 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Sharp electric discharge snap, loud high-voltage zap with crackle, very short"
+   edits: fade-in 4ms, fade-out 200ms; gain -3.9 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+emp-snap-2.mp3  (0.6 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Powerful electromagnetic pulse release, electric zap with a low thump and fizzing crackle, short"
+   edits: fade-in 4ms, fade-out 200ms; gain -0.6 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+energy-shield-hit-1.mp3  (0.6 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.7, prompt_influence 0.6), prompt: "Electric energy shield struck, sharp electrical zap with a buzzing shimmer, sci-fi"
+   edits: fade-in 4ms, fade-out 200ms; gain -2.1 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+energy-shield-hit-2.mp3  (0.6 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.7, prompt_influence 0.6), prompt: "Sci-fi energy barrier hit, crackling electric zap and short humming ring"
+   edits: fade-in 4ms, fade-out 200ms; gain -4.4 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+excav-1.mp3  (1.0 s)
+   Freesound 569510 "Stone Impact Rubble Debris 14" by Sheyvan  https://freesound.org/s/569510/  licence CC0
+   edits: fade-in 4ms, fade-out 300ms; gain +8.2 dB to ~-20 dB RMS, limited to -2 dBFS peak
+
+excav-2.mp3  (1.59 s)
+   Freesound 849840 "shoveling-dirt" by JeffPearson  https://freesound.org/s/849840/  licence CC0 [0.4 s taken, filter lowpass=f=300,lowpass=f=300, layer peak 0 dB]
+   Freesound 567249 "Bricks/Stones/Rocks/Gravel Falling" by iwanPlays  https://freesound.org/s/567249/  licence CC0 [1.6 s taken, placed at +0.03 s, filter lowpass=f=5000, layer peak -3 dB]
+   edits: trimmed 0.04s lead-in; fade-in 4ms, fade-out 500ms; gain +0.8 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+flechette-1.mp3  (0.41 s)
+   Freesound 323489 "gun crack 1.wav" by mpallcock  https://freesound.org/s/323489/  licence CC0 [layer peak 0 dB]
+   Freesound 547447 "Wosch!-Luftzisch-3.wav" by meisterleise  https://freesound.org/s/547447/  licence CC0 [placed at +0.02 s, filter highpass=f=1500, layer peak -7 dB]
+   edits: fade-in 4ms, fade-out 200ms; gain -1.4 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+flechette-2.mp3  (0.53 s)
+   Freesound 855608 "Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR)" by qubodup  https://freesound.org/s/855608/  licence CC0 [0.3 s taken, layer peak 0 dB]
+   Freesound 367125 "Air Hiss" by Jofae  https://freesound.org/s/367125/  licence CC0 [0.5 s taken, placed at +0.03 s, filter highpass=f=2000, layer peak -9 dB]
+   edits: trimmed 0.00s lead-in; fade-in 4ms, fade-out 300ms; gain +0.9 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+forcefield-1.mp3  (0.7 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Soft energy shield deflecting a hit, low resonant whomp with a short shimmering hum, sci-fi"
+   edits: fade-in 4ms, fade-out 250ms; gain +5.7 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+forcefield-2.mp3  (0.7 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Sci-fi force field bounce, muffled bassy whoomp with a gentle electric shimmer"
+   edits: fade-in 4ms, fade-out 250ms; gain +1.4 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+geyser-1.mp3  (2.5 s)
+   Freesound 222642 "Spouting Horn Kauai.wav" by tec_studio  https://freesound.org/s/222642/  licence CC0 [from 0.6 s, 2.5 s taken]
+   edits: fade-in 80ms, fade-out 600ms; gain -1.5 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+geyser-2.mp3  (2.39 s)
+   Freesound 532492 "CO2 Water Jet" by unfa  https://freesound.org/s/532492/  licence CC0 [from 0.45 s, 2.5 s taken]
+   edits: trimmed 0.11s lead-in; fade-in 20ms, fade-out 600ms; gain +13.6 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+geyser-3.mp3  (2.5 s)
+   Freesound 532823 "Hidrolavadora.wav" by valeulloam97  https://freesound.org/s/532823/  licence CC0 [from 0.3 s, 2.5 s taken]
+   edits: fade-in 50ms, fade-out 600ms; gain -4.4 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+gnull-1.mp3  (1.55 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.8, prompt_influence 0.6), prompt: "Low ominous sci-fi energy hum with electric crackling, a strange device dissolving soil, gritty rumble"
+   edits: fade-in 100ms, fade-out 400ms; gain +3.8 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+gnull-2.mp3  (1.55 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.8, prompt_influence 0.6), prompt: "Deep pulsing energy drone with crackling static and crumbling dirt, sci-fi digging beam"
+   edits: fade-in 100ms, fade-out 400ms; gain +0.9 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+plasma-ball-1.mp3  (0.65 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Deep sci-fi plasma cannon shot, heavy warm energy thump with a low whoosh, single shot"
+   edits: fade-in 4ms, fade-out 200ms; gain -3.7 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+plasma-ball-2.mp3  (0.65 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Large glowing plasma ball launched, deep bassy energy whoomp with a short fizzing whoosh, sci-fi"
+   edits: fade-in 4ms, fade-out 200ms; gain -4.8 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+pop-1.mp3  (0.6 s)
+   Freesound 882264 "Cork Pop" by Qvantor  https://freesound.org/s/882264/  licence CC0
+   edits: fade-in 4ms, fade-out 150ms; gain +4.8 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+pop-2.mp3  (0.24 s)
+   Freesound 622150 "Popping Cork" by milcahrawr  https://freesound.org/s/622150/  licence CC0
+   edits: trimmed 0.12s lead-in; fade-in 4ms, fade-out 100ms; gain +8.2 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+portal-open-1.mp3  (1.25 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.5, prompt_influence 0.6), prompt: "Sci-fi portal opening, swirling rising energy hum with a shimmering whoosh"
+   edits: fade-in 100ms, fade-out 350ms; gain -1.0 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+portal-open-2.mp3  (1.25 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.5, prompt_influence 0.6), prompt: "Swirling vortex gateway opening, sci-fi energy hum rising and spinning, smooth"
+   edits: fade-in 100ms, fade-out 350ms; gain +6.1 dB to ~-17 dB RMS, limited to -2 dBFS peak
+
+portal-pop-1.mp3  (0.45 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.6, prompt_influence 0.6), prompt: "Teleport arrival pop, short bright sci-fi energy pop with a soft whoosh"
+   edits: fade-in 4ms, fade-out 150ms; gain +4.9 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+portal-pop-2.mp3  (0.45 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.6, prompt_influence 0.6), prompt: "Quick sci-fi materialize sound, airy energy pop with a small sparkle"
+   edits: fade-in 4ms, fade-out 150ms; gain +10.4 dB to ~-16 dB RMS, limited to -2 dBFS peak
+
+rocket-l-1.mp3  (1.2 s)
+   Freesound 854473 "M142 HIMARS Rocket Launch 5" by qubodup  https://freesound.org/s/854473/  licence CC0
+   edits: fade-in 4ms, fade-out 450ms; gain -2.6 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rocket-l-2.mp3  (1.2 s)
+   Freesound 857959 "Rocket Launch" by gracenew  https://freesound.org/s/857959/  licence CC0
+   edits: fade-in 4ms, fade-out 450ms; gain +2.1 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rocket-l-3.mp3  (1.2 s)
+   Freesound 675749 "S33-09 Small rocket launch.wav" by craigsmith  https://freesound.org/s/675749/  licence CC0
+   edits: trimmed 0.02s lead-in; fade-in 4ms, fade-out 400ms; gain +1.2 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rocket-s-1.mp3  (0.51 s)
+   Freesound 699823 "Hydra 70 rocket pod launching sound" by hijongpark  https://freesound.org/s/699823/  licence CC0
+   edits: fade-in 4ms, fade-out 120ms; gain -5.7 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rocket-s-2.mp3  (0.75 s)
+   Freesound 398213 "CAS Missile Launching.wav" by morganpurkis  https://freesound.org/s/398213/  licence CC0
+   edits: fade-in 4ms, fade-out 300ms; gain -8.2 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rocket-s-3.mp3  (0.8 s)
+   Freesound 521377 "Rocket Launch" by Jarusca  https://freesound.org/s/521377/  licence CC0
+   edits: fade-in 4ms, fade-out 300ms; gain +1.5 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rod-1.mp3  (2.0 s)
+   Freesound 816114 "FPS Sniper Shot" by qubodup  https://freesound.org/s/816114/  licence CC0 [0.25 s taken, layer peak 0 dB]
+   Freesound 191697 "Muffled Boom" by UnderlinedDesigns  https://freesound.org/s/191697/  licence CC0 [placed at +0.06 s, layer peak 0 dB]
+   edits: fade-in 4ms, fade-out 700ms; gain -1.4 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rod-2.mp3  (2.2 s)
+   Freesound 323489 "gun crack 1.wav" by mpallcock  https://freesound.org/s/323489/  licence CC0 [layer peak -1 dB]
+   Freesound 785927 "Cinema "Sonic Boom"" by modusmogulus  https://freesound.org/s/785927/  licence CC0 [placed at +0.04 s, layer peak 0 dB]
+   edits: fade-in 4ms, fade-out 800ms; gain -0.7 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rod-3.mp3  (1.15 s)
+   generated with ElevenLabs sound effects (duration_seconds 2.5, prompt_influence 0.6), prompt: "Hypersonic kinetic projectile impact, sharp supersonic crack followed by a heavy deep ground thud and short debris rumble" [0.45 s taken]
+   generated with ElevenLabs sound effects (duration_seconds 2.5, prompt_influence 0.6), prompt: "Hypersonic kinetic projectile impact, sharp supersonic crack followed by a heavy deep ground thud and short debris rumble" [from 1.43 s, placed at +0.12 s]
+   edits: fade-in 4ms, fade-out 450ms; gain -5.7 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+rumble-1.mp3  (4.0 s)
+   Freesound 529244 "FX - Earthquake" by bolkmar  https://freesound.org/s/529244/  licence CC0 [from 4.0 s, 4.0 s taken]
+   edits: fade-in 300ms, fade-out 1000ms; gain -8.6 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+rumble-2.mp3  (4.0 s)
+   Freesound 719865 "Rumble 1" by _--Q--_  https://freesound.org/s/719865/  licence CC0
+   edits: fade-in 100ms, fade-out 1000ms; gain +3.6 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+shotgun-1.mp3  (0.72 s)
+   Freesound 668353 "shotgun-one-shot.wav" by DeltaCode  https://freesound.org/s/668353/  licence CC0
+   edits: fade-in 4ms, fade-out 150ms; gain +0.3 dB to ~-14 dB RMS, limited to -2 dBFS peak
+
+shotgun-2.mp3  (1.1 s)
+   Freesound 473846 "Shotgun Shot 03.wav" by LilMati  https://freesound.org/s/473846/  licence CC0
+   edits: fade-in 4ms, fade-out 450ms; gain -0.7 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+shotgun-3.mp3  (0.68 s)
+   Freesound 163455 "Shotgun Shot" by LeMudCrab  https://freesound.org/s/163455/  licence CC0
+   edits: trimmed 0.01s lead-in; fade-in 4ms, fade-out 150ms; gain +5.6 dB to ~-14 dB RMS, limited to -2 dBFS peak
+
+sizzle-1.mp3  (2.0 s)
+   Freesound 620441 "frying_pan_sizzle.WAV" by beehawk5  https://freesound.org/s/620441/  licence CC0 [from 1.0 s, 2.3 s taken]
+   edits: made loopable (0.3s crossfade end into start); gain +1.7 dB to ~-22 dB RMS, limited to -2 dBFS peak
+
+sizzle-2.mp3  (2.0 s)
+   Freesound 478655 "frying.loop.ogg" by xUMR  https://freesound.org/s/478655/  licence CC0 [from 1.0 s, 2.3 s taken]
+   edits: made loopable (0.3s crossfade end into start); gain +14.4 dB to ~-22 dB RMS, limited to -2 dBFS peak
+
+slug-1.mp3  (0.8 s)
+   Freesound 855608 "Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR)" by qubodup  https://freesound.org/s/855608/  licence CC0
+   edits: trimmed 0.00s lead-in; fade-in 4ms, fade-out 300ms; gain +5.8 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+slug-2.mp3  (0.9 s)
+   Freesound 816114 "FPS Sniper Shot" by qubodup  https://freesound.org/s/816114/  licence CC0
+   edits: fade-in 4ms, fade-out 350ms; gain -2.7 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+slug-3.mp3  (1.2 s)
+   Freesound 881261 "Railgun Shot" by Qvantor  https://freesound.org/s/881261/  licence CC0
+   edits: fade-in 4ms, fade-out 400ms; gain +7.1 dB to ~-15 dB RMS, limited to -2 dBFS peak
+
+whirr-1.mp3  (0.6 s)
+   Freesound 148957 "Whirr_industrial_2.WAV" by deleted_user_2104797  https://freesound.org/s/148957/  licence CC0 [from 0.3 s, 0.6 s taken]
+   edits: fade-in 50ms, fade-out 150ms; gain +9.1 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+whirr-2.mp3  (0.32 s)
+   Freesound 712916 "spinning a crank, fast" by greyfeather  https://freesound.org/s/712916/  licence CC0
+   edits: trimmed 0.04s lead-in; fade-in 4ms, fade-out 80ms; gain +8.3 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+whirr-3.mp3  (0.65 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.5), prompt: "Short mechanical spinning whirr, small motor spinning up and winding down quickly"
+   edits: fade-in 4ms, fade-out 150ms; gain +1.1 dB to ~-18 dB RMS, limited to -2 dBFS peak
+
+# v121 replacements (generated with ElevenLabs sound effects; prompts in the session's gen2.py, summarised here)
+w-blaster-n1..5.mp3   original retro laser-blaster shots in the struck-steel-wire style (five prompt variations); trimmed, faded, normalised
+w-gnull-thwomp-1..3.mp3  deep resonant bass "thwomp" for G-NULL; trimmed, faded, normalised
+w-plasma-boom-1..2.mp3   plasma explosion with an electric-shock layer; trimmed, faded, normalised
+w-ac130-drone-2.mp3   second CC0 turboprop candidate (see ac130-drone-2 above), used loud for the gunship's arrival
+
+# v122
+w-blaster.mp3            supplied by John (sfx/review/weapons/blaster.mp3); trimmed to 1.35 s, faded, normalised, mono
+w-gnull-thwomp-boom.mp3  gnull-thwomp-2 (generated, above) with boom-l-1 laid over its first second
+w-geyser-soda-1..3.mp3   generated with ElevenLabs sound effects: a bar soda gun / shaken soda bottle erupting; trimmed, faded, normalised
+(review only) geyser-soda-4: Freesound 207562 "open 24oz soda bottle outdoors long fizz explode" by jwsoundfoley, CC0; geyser-soda-5: Freesound 581096 "Fizzy Fill" by magnuswaker, CC0
+w-boil-1..2.mp3          generated with ElevenLabs sound effects: water flash-boiling violently with a burst of steam (Evaporator); trimmed, faded, normalised

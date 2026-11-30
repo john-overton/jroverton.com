@@ -52,19 +52,20 @@
     if (shake > 0) shake = Math.max(0, shake - DT * 22);
     if (bannerT > 0) { bannerT -= DT; if (bannerT <= 0) el('banner').classList.remove('on'); }
     updateWeather();
+    waterStep();                                                          // geysers, thunder clouds, drops of water in the air, molten cheese (10b-water.js)
     if (NET.on) netTick();
     if (state === 'aim' && (!NET.on || netAuth(cur))) for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { state = 'settle'; stT = 0; quiet = 0; again = true; ai = null; closePicker(); break; }   // weather or a mine got someone mid-turn
     if (state === 'aim' && ai) updateAI();
     updateMines();
     for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
     if (shocks.length) updateShocks();
-    if (state === 'flight') { updateCooks(); updateSalvo(); updateShots(); updateBullets(); updateStrikes(); if (!salvo && !cooks.length && !shocks.length && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
+    if (state === 'flight') { updateCooks(); updateSalvo(); dfStep(); updateShots(); updateBullets(); updateStrikes(); if (digs.length) updateDigs(); if (shots.length || portals.length) empPortalStep();if (sfw.length) updateSfw(); if (!salvo && !cooks.length && !shocks.length && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length && !digs.length && !portals.length &&!dfRays.length && !sfw.length &&!waterBusy()) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
     else if (state === 'settle') {
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
       const calm = !falling && !fused;   // only what decides the turn: tanks at rest and no mine about to go off. Debris, smoke, water and fire carry on into the next turn.
       if (calm && stT > 0.9 && NET.on && !netAuth(cur)) { killDead(true); NET.ready = true; }   // watching someone else's turn: wait to be told how it ended
-      else if (calm && stT > 0.9) { const kd = killDead(); if (kd) { stT = kd === 1 ? 0.45 : 0.15; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; payPot(); beginTurn(cur); } else { again = false; nextTurn(); } }
+      else if (calm && stT > 0.9) { const kd = meltTurn() ? -1 : killDead(); if (kd === -1) stT = 0.4; else if (kd) { stT = kd === 1 ? 0.45 : 0.15; quiet = 0; } else if (again && tanks[cur].alive && sidesAlive() > 1) { again = false; payPot(); beginTurn(cur); } else { again = false; nextTurn(); } }   // molten cheese burns whoever sits in it first (meltTurn, 10b-water.js)
     }
     followCam();
   }

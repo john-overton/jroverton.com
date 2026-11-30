@@ -285,20 +285,26 @@
         else k.drawImage(im, px, py, w, hh);
       }
     });
-    if (kit.movers) kit.movers.forEach(function (m) { if (m.k === 'cable') { const h = hills[Math.min(m.l, hills.length - 1)], k = h.c.getContext('2d'); let y = VH; for (let x = 0; x < hw; x += 8) y = Math.min(y, h.top[x]); m.cy = y - 16; k.fillStyle = '#3a3e4c'; k.fillRect(0, m.cy, hw, 1); } });   // the cable the gondolas ride, strung above the range
+    if (kit.movers) kit.movers.forEach(function (m) { if (m.k === 'cable') { const h = hills[Math.min(m.l, hills.length - 1)], k = h.c.getContext('2d'); let y = VH, xp = 0; for (let x = 0; x < hw; x += 8) if (h.top[x] < y) { y = h.top[x]; xp = x; }
+      const span = Math.round(hw * 0.42), side = xp - span < 8 ? 1 : xp + span > hw - 8 ? -1 : Math.random() < 0.5 ? 1 : -1, xv = clamp(xp + side * span, 4, hw - 5);   // from a station down in the valley, to one side or the other, up to the highest summit
+      m.x0 = Math.min(xp, xv); m.x1 = Math.max(xp, xv); m.y0 = (m.x0 === xp ? y : Math.max(y + 64, h.top[xv])) - 10; m.y1 = (m.x1 === xp ? y : Math.max(y + 64, h.top[xv])) - 10; m.sag = (m.x1 - m.x0) * 0.035;
+      k.fillStyle = '#3a3e4c'; for (let x = m.x0; x <= m.x1; x++) k.fillRect(x, Math.round(cableY(m, x)), 1, 1);
+      k.fillRect(m.x0 - 1, Math.round(m.y0), 2, 12); k.fillRect(m.x1 - 1, Math.round(m.y1), 2, 12); } });   // the cable the gondolas ride: it climbs to the summit and hangs in a shallow curve, with a mast at each end
     if (kit.strips !== false) hills.forEach(function (h) { kitWash(h.c.getContext('2d'), hw, VH, tint); });
   }
+  function cableY(m, x) { const u = (x - m.x0) / Math.max(1, m.x1 - m.x0); return m.y0 + (m.y1 - m.y0) * u + m.sag * 4 * u * (1 - u); }   // a straight run from station to station, plus the sag of its own weight
   function drawKit(li, ox, oy) {                                          // what moves, drawn after layer li
     if (!kit || !kitDone) return;
     const A = kitArt[kitKey()], dark = ENV.time === 'night', last = hills.length - 1, frame = function (m, t) { const im = A[m.f ? m.n + '-' + (((t * (m.fps || 6)) | 0) % m.f) : m.n]; return im && im.naturalWidth ? im : null; };
     for (let i = 0; i < kitAnims.length; i++) { const a = kitAnims[i]; if (a.l === li) cx.drawImage(a.fr[(((time + a.ph) * a.fps) | 0) % a.fr.length], ox + a.x, oy + a.y); }
     if (!kit.movers) return;
-    if (kitTint()) cx.globalAlpha = dark ? 0.5 : 0.8;                      // movers are not re-tinted: by night they fade into it instead
+    const tint = kitTint(), shade = function (im, m) {                   // by night or in a storm a mover is darkened like the ranges, not faded: a see-through helicopter looks like a ghost
+      if (!tint || m.night) return im; const c = im._sh || (im._sh = {}); if (!c[tint]) { const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const g = k.getContext('2d'); g.drawImage(im, 0, 0); kitWash(g, k.width, k.height, tint); c[tint] = k; } return c[tint]; };
     kit.movers.forEach(function (m, mi) {
       if ((m.night && !dark) || (m.day && dark)) return;
       const ml = m.k === 'ground' || m.k === 'cable' ? Math.min(m.l || 0, last) : last; if (ml !== li) return;
       for (let q = 0; q < (m.c || 1); q++) {
-        const seed = mi * 7.31 + q * 3.17, im = frame(m, time + seed); if (!im) continue;
+        const seed = mi * 7.31 + q * 3.17, im0 = frame(m, time + seed); if (!im0) continue; const im = shade(im0, m);
         if (m.k === 'visit') {                                              // in at the side, across the corner and out over the top, turning slowly as it goes
           const cyc = m.every || 60, tt = time + 20 + seed * 9, p = (tt % cyc) / (m.dur || 28); if (p >= 1) continue;
           const pass = Math.floor(tt / cyc), left = pass & 1, w = im.width, hh = im.height, e = p * p * (3 - 2 * p), xin = -w * 0.5 + (VW * 0.17 + w) * Math.sin(p * Math.PI * 0.62), yy = VH * 0.22 - (VH * 0.22 + hh) * e;
@@ -310,7 +316,7 @@
           const left = (q + mi) & 1, span = VW + 240 + (m.s > 60 ? 1400 : 0), t = (time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) % span, x = (left ? span - t : t) - 120, yb = hills[0].top[0] * (m.y[0] + (m.y[1] - m.y[0]) * ((seed * 0.37) % 1)) / 0.44;
           flip(im, x, Math.min(yb, VH * 0.6) + Math.sin(time * 0.7 + seed) * 8 + (m.s > 60 ? t * 0.12 : 0) + oy * 0.5, left);
         } else if (m.k === 'ground' || m.k === 'cable') {
-          const h = hills[ml], hw = h.c.width, dir = m.wind ? (wind < 0 ? -1 : 1) : (q & 1 ? -1 : 1), sp = m.s * (m.wind ? 0.5 + Math.abs(wind) * 0.06 : 1), xx = (((seed * 211 + time * sp * dir) % hw) + hw) % hw, gy = m.k === 'cable' ? m.cy + im.height - 2 : h.top[xx | 0] + 3;
+          const h = hills[ml], hw = h.c.width, dir = m.wind ? (wind < 0 ? -1 : 1) : (q & 1 ? -1 : 1), sp = m.s * (m.wind ? 0.5 + Math.abs(wind) * 0.06 : 1), cs = m.k === 'cable' ? m.x1 - m.x0 : hw, xx = (m.k === 'cable' ? m.x0 : 0) + (((seed * 211 + time * sp * dir) % cs) + cs) % cs, gy = m.k === 'cable' ? cableY(m, xx) + im.height - 2 : h.top[xx | 0] + 3;
           flip(im, ox + xx - im.width / 2, oy + gy - im.height, m.left ? dir > 0 : dir < 0);
         } else {
           const x = (((seed * 173 + time * m.s * (q & 1 ? 1 : -0.6)) % (VW + 40)) + VW + 40) % (VW + 40) - 20, y = hills[last].top[0] - 80 + ((seed * 0.61) % 1) * 120 + Math.sin(time * 0.8 + seed) * 10;   // low, among the nearer ranges
