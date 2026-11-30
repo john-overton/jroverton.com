@@ -410,7 +410,7 @@
     jungle: { rules: [[2, ['landmark-temple'], 560, 460, 8]],
       movers: [{ n: 'parrot', f: 4, fps: 9, k: 'fly', c: 3, s: 30, y: [0.1, 0.34], day: 1 }, { n: 'firefly', k: 'drift', c: 14, s: 5, y: [0.4, 0.7], night: 1 }] },
     desert: { rules: [[2, ['landmark-wagon', 'landmark-ranch'], 440, 420, 4], [2, ['landmark-windpump'], 620, 500, 4, { f: 4, fps: 6 }]],
-      movers: [{ n: 'vulture', f: 4, fps: 5, k: 'fly', c: 2, s: 14, y: [0.06, 0.22], day: 1 }, { n: 'tumbleweed', f: 4, fps: 8, k: 'ground', c: 2, s: 26, l: 2, wind: 1 }] },
+      movers: [{ n: 'vulture', f: 4, fps: 5, k: 'fly', c: 2, s: 14, y: [0.06, 0.22], day: 1 }] },   // the tumbleweeds blow along the battlefield itself now (16c-tumbleweeds.js)
     snow: { rules: [[2, ['landmark-church-snow', 'landmark-igloo'], 460, 420, 5], [2, ['landmark-cabin'], 540, 420, 5, { f: 3, fps: 3 }]],
       movers: [{ n: 'snow-bird', f: 4, fps: 9, k: 'fly', c: 3, s: 24, y: [0.1, 0.32], day: 1 }] },
     mountain: { rules: [[2, ['landmark-chalet'], 520, 420, 5], [1, ['landmark-summit-cross'], 700, 500, 1]],
@@ -418,9 +418,9 @@
     mars: { rules: [[2, ['landmark-outpost'], 560, 420, 4, { f: 2, fps: 1 }], [2, ['landmark-rover', 'landmark-dish'], 440, 420, 3]],
       movers: [{ n: 'dust-devil', f: 4, fps: 8, k: 'ground', c: 1, s: 10, l: 2, wind: 1 }, { n: 'satellite', k: 'fly', c: 1, s: 16, y: [0.06, 0.1] }] },
     moon: { rules: [[2, ['landmark-lander', 'landmark-flag'], 500, 420, 3], [2, ['landmark-buggy'], 620, 500, 3]],
-      movers: [{ n: 'astronaut', f: 4, fps: 3, k: 'ground', c: 1, s: 4, l: 2 }, { n: 'satellite-moon', k: 'fly', c: 1, s: 14, y: [0.08, 0.14] }, { n: 'shooting-star', k: 'fly', c: 1, s: 150, y: [0.04, 0.3] }] },
+      movers: [{ n: 'astronaut', f: 4, fps: 3, k: 'ground', c: 1, s: 4, l: 2 }, { n: 'satellite-moon', k: 'fly', c: 1, s: 14, y: [0.08, 0.14] }, { n: 'comet', v: 4, k: 'fly', c: 1, s: 130, y: [0.04, 0.3] }] },
     city: { strips: false, movers: [{ n: 'blimp', k: 'fly', c: 1, s: 6, y: [0.1, 0.16] }, { n: 'helicopter', f: 2, fps: 14, k: 'fly', c: 1, s: 34, y: [0.14, 0.3] }, { n: 'pigeon', f: 4, fps: 10, k: 'fly', c: 4, s: 28, y: [0.2, 0.42], day: 1 }, { n: 'plane', k: 'fly', c: 1, s: 50, y: [0.05, 0.1] }] },
-    station: { strips: false, movers: [{ n: 'shuttle-fly', k: 'fly', c: 1, s: 30, y: [0.12, 0.3] }, { n: 'astronaut-eva', f: 2, fps: 1, k: 'fly', c: 1, s: 4, y: [0.3, 0.4] }, { n: 'cargo-drone', f: 2, fps: 6, k: 'fly', c: 2, s: 18, y: [0.2, 0.44] }, { n: 'comet', k: 'fly', c: 1, s: 120, y: [0.03, 0.2] }, { n: 'astronaut-close-0', k: 'visit', every: 58, dur: 30 }] }
+    station: { strips: false, movers: [{ n: 'shuttle-fly', k: 'fly', c: 1, s: 30, y: [0.12, 0.3] }, { n: 'astronaut-eva', f: 2, fps: 1, k: 'fly', c: 1, s: 4, y: [0.3, 0.4] }, { n: 'cargo-drone', f: 2, fps: 6, k: 'fly', c: 2, s: 18, y: [0.2, 0.44] }, { n: 'comet', v: 4, k: 'fly', c: 1, s: 120, y: [0.03, 0.2] }, { n: 'astronaut-close-0', k: 'visit', every: 58, dur: 30 }] }
   };
   const STRIPS = ['far', 'mid', 'near'], STRIP_PAR = [0.07, 0.15, 0.25];
   // Better than the strips, where a biome has them: two wide panoramas (art/<biome>/pano/far.png and near.png, see
@@ -435,7 +435,7 @@
     const A = kitArt[key] = {}, add = function (n) { if (A[n]) return; const im = new Image(); im.src = 'art/' + key + '/parts/' + n + '.png'; A[n] = im; };
     if (kit.strips !== false) { PANOS.forEach(function (n) { const im = new Image(); im.src = 'art/' + key + '/pano/' + n + '.png'; A['pano-' + n] = im; }); }   // ground: the land carrying on below the near range, down the screen (optional)
     (kit.rules || []).forEach(function (R) { const o = R[5] || {}; R[1].forEach(function (n) { if (o.f) for (let f = 0; f < o.f; f++) add(n + '-' + f); else add(n); }); });
-    (kit.movers || []).forEach(function (m) { if (m.f) for (let f = 0; f < m.f; f++) add(m.n + '-' + f); else add(m.n); });
+    (kit.movers || []).forEach(function (m) { if (m.f || m.v) for (let f = 0; f < (m.f || m.v); f++) add(m.n + '-' + f); else add(m.n); });   // f: frames of one animation; v: variants, one picked for each pass
   }
   function kitTint() {                                                    // the kits are painted for daylight: this is what the hour and the weather do to them
     const sk = ENV.sky; return sk === 'night' || sk === 'marsnight' ? 'rgba(10,14,44,0.62)' : sk === 'storm' ? 'rgba(34,40,54,0.5)' : sk === 'dusk' ? 'rgba(74,40,92,0.36)' : sk === 'dawn' ? 'rgba(150,90,96,0.2)' : null;
@@ -536,7 +536,7 @@
       if ((m.night && !dark) || (m.day && dark)) return;
       const ml = m.k === 'ground' || m.k === 'cable' ? Math.min(m.l || 0, last) : last; if (ml !== li) return;
       for (let q = 0; q < (m.c || 1); q++) {
-        const seed = mi * 7.31 + q * 3.17, im0 = frame(m, time + seed); if (!im0) continue; const im = shade(im0, m);
+        const seed = mi * 7.31 + q * 3.17, pass = m.v ? Math.floor((time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) / (VW + 240 + (m.s > 60 ? 1400 : 0))) : 0, vi = m.v ? A[m.n + '-' + ((pass * 7 + mi) % m.v)] : null, im0 = m.v ? (vi && vi.naturalWidth ? vi : null) : frame(m, time + seed); if (!im0) continue; const im = shade(im0, m);   // a mover with variants (the comets) is a different one each time it crosses
         if (m.k === 'visit') {                                              // in at the side, across the corner and out over the top, turning slowly as it goes
           const cyc = m.every || 60, tt = time + 20 + seed * 9, p = (tt % cyc) / (m.dur || 28); if (p >= 1) continue;
           const pass = Math.floor(tt / cyc), left = pass & 1, w = im.width, hh = im.height, e = p * p * (3 - 2 * p), xin = -w * 0.5 + (VW * 0.17 + w) * Math.sin(p * Math.PI * 0.62), yy = VH * 0.22 - (VH * 0.22 + hh) * e;
@@ -545,7 +545,7 @@
           continue;
         }
         if (m.k === 'fly') {
-          const left = (q + mi) & 1, span = VW + 240 + (m.s > 60 ? 1400 : 0), t = (time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) % span, x = (left ? span - t : t) - 120, yb = hills[0].top[0] * (m.y[0] + (m.y[1] - m.y[0]) * ((seed * 0.37) % 1)) / 0.44;
+          const left = (q + mi + pass) & 1, span = VW + 240 + (m.s > 60 ? 1400 : 0), t = (time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) % span, x = (left ? span - t : t) - 120, yb = hills[0].top[0] * (m.y[0] + (m.y[1] - m.y[0]) * ((seed * 0.37) % 1)) / 0.44;
           flip(im, x, Math.min(yb, VH * 0.6) + Math.sin(time * 0.7 + seed) * 8 + (m.s > 60 ? t * 0.12 : 0) + oy * 0.5, left);
         } else if (m.k === 'ground' || m.k === 'cable') {
           const h = hills[ml], hw = h.c.width, dir = m.wind ? (wind < 0 ? -1 : 1) : (q & 1 ? -1 : 1), sp = m.s * (m.wind ? 0.5 + Math.abs(wind) * 0.06 : 1), cs = m.k === 'cable' ? m.x1 - m.x0 : hw, xx = (m.k === 'cable' ? m.x0 : 0) + (((seed * 211 + time * sp * dir) % cs) + cs) % cs, gy = m.k === 'cable' ? cableY(m, xx) + im.height - 2 : h.top[xx | 0] + 3;
@@ -1082,6 +1082,9 @@
   function puff(x, y, r, life, vx, vy, wait, col) { smoke(x, y, r, life, vx, vy, wait); if (smokes.length) smokes[smokes.length - 1].col = col; }
   const HEAT = ['#5a4660', '#d8483e', '#ff9a3c', '#ffe27a', '#ffffff'];
 
+  // GENERATED by build.sh from lines-fire.txt and lines-death.txt: edit those, not this file
+  const SAY_FIRE = ["FIRE IN THE HOLE!", "EAT THIS!", "SPECIAL DELIVERY!", "INCOMING!", "HOLD STILL!", "SAY CHEESE!", "KNOCK KNOCK!", "CATCH!", "THIS ONE HAS YOUR NAME ON IT", "RETURN TO SENDER", "DUCK!", "HEADS UP!", "WITH LOVE", "NOTHING PERSONAL", "SURPRISE!", "FORE!", "FETCH!", "RING RING. IT'S FOR YOU", "HOPE YOU PACKED A HELMET", "DINNER IS SERVED", "SIGNED, SEALED, DELIVERED", "YOU MIGHT FEEL A PINCH", "SMILE FOR THE CAMERA", "GOING UP!", "MAIL CALL!", "TRY DODGING THIS", "I NEVER MISS. MOSTLY", "WINDAGE? WHAT WINDAGE", "GRAVITY, DO YOUR THING", "LOOK OUT BELOW!", "BOMBS AWAY!", "HAVE A NICE DAY", "SORRY IN ADVANCE", "SORRY, NOT SORRY", "THIS WILL ONLY HURT A LOT", "OPEN WIDE!", "PULL!", "HERE COMES THE BOOM", "RANGE: PERFECT. PROBABLY", "ONE SHELL, EXTRA CRISPY", "TRUST THE MATH", "I DID THE MATH", "I DID NOT DO THE MATH", "CLOSE YOUR EYES", "YOU'LL LOVE THIS ONE", "TAG, YOU'RE IT", "STEADY... STEADY...", "ADJUST FIRE!", "FIRE FOR EFFECT!", "SPLASH, OVER", "DANGER CLOSE!", "ON THE WAY!", "SHOT, OVER", "SEND IT!", "FULL SEND!", "LET IT RIP!", "LIGHT 'EM UP!", "ROUNDS COMPLETE", "TIME ON TARGET", "GOOD NIGHT!", "LIGHTS OUT!", "SWEET DREAMS", "DON'T BLINK", "WATCH THE BIRDIE", "PARDON MY REACH", "LONG DISTANCE CALL", "THINKING OF YOU", "MISSED ME? I WON'T", "MY TURN", "PAYBACK TIME", "THAT'S FOR LAST ROUND", "NOW IT'S PERSONAL", "FOR SCIENCE!", "FOR GLORY!", "FOR THE HIGH GROUND!", "AIM IS A SUGGESTION", "HOPE THIS LANDS", "PLEASE HIT SOMETHING", "WHO NEEDS A RANGEFINDER", "HIGH AND MIGHTY", "LOW AND FAST", "OVER THE HILL IT GOES", "UP, UP AND AWAY", "WHAT GOES UP...", "SAY HELLO TO MY SHELL", "KEEP THE CHANGE", "PAID IN FULL", "NO REFUNDS", "ONE WAY TICKET", "EXPRESS SHIPPING", "HANDLE WITH CARE", "FRAGILE: THIS SIDE BOOM", "BATTERIES INCLUDED", "SOME ASSEMBLY REQUIRED", "YOU ORDERED THE BOOM?", "TASTE THE RAINBOW", "HOT POTATO!", "IT'S RAINING STEEL", "ARTILLERY SAYS HI", "THE KING OF BATTLE CALLS", "FEELING LUCKY?", "HERE GOES NOTHING", "WATCH THIS", "HOLD MY FUEL CAN", "BOOM TIME", "MAY THE SHELL BE WITH YOU", "USE THE FORCE? I BROUGHT ARTILLERY", "THAT'S NO MOON. THAT'S MY SHELL", "YOUR SHIELD CAN'T REPEL THIS PUN", "UNLIMITED FIREPOWER!", "DO OR DO NOT. THERE IS NO COVER", "HASTA LA VISTA, TANKY", "COME WITH ME IF YOU WANT TO MISS", "GET TO THE CRATER!", "IF IT HAS TREADS, WE CAN HIT IT", "I LOVE THE SMELL OF SHELLS AT DAWN", "YOU CAN'T HANDLE THE BOOM!", "GO AHEAD, MAKE MY CRATER", "THIS IS MY BOOM TUBE!", "WITNESS MY WINDAGE!", "WHAT A LOVELY DAY FOR ARTILLERY", "ROAD? I'LL MAKE YOU A ROAD", "WHERE WE'RE GOING, WE NEED SHELLS", "YOU SHALL NOT PARK!", "ONE SHELL TO RULE THEM ALL", "AND MY TANK!", "FLY, YOU LITTLE SHELL!", "MY NAME IS INIGO MONTANKA", "INCONCEIVABLE WINDAGE!", "AS YOU WISH. WITH ARTILLERY", "RELEASE THE KRA-TANK!", "TO INFINITY AND YOUR TANK!", "YOU'VE GOT A SHELL IN ME", "WITH GREAT POWER COMES BIG RECOIL", "I CAN DO THIS ALL ROUND", "TANK SMASH!", "I AM GROOT. THIS IS BOOM", "YOU WOULDN'T LIKE ME WHEN I AIM", "ENGAGE! THE OTHER KIND", "SET PHASERS TO CRATER", "RESISTANCE IS EXPENSIVE", "EXTERMI-TANK!", "WHO YA GONNA CALL? FIRE SUPPORT!", "YABBA DABBA BOOM!", "IT'S DANGEROUS TO GO ALONE. CATCH!", "FINISH HIM! AFTER THE RELOAD", "HADOUKEN! WITH A FUSE", "ALL YOUR HILL ARE BELONG TO US", "LEEROY TANKINS!", "THE FLOOR IS LAVA. SHORTLY", "PARRY THIS, TANK WIZARD!", "TEAM ROCKET'S BLASTING YOU OFF!", "BATTERY, FIRE AT WILL!", "GRID SQUARE REMOVAL SERVICE", "TO WHOM IT MAY CONCERN: BOOM", "DEAR GRID COORDINATES...", "REQUEST DENIED. SHELL APPROVED", "RECON BY EXPLOSION", "SUPPRESSING FIRE! PROBABLY!", "WARNING SHOT. CENTER MASS", "ACCURACY THROUGH VOLUME", "CORRECTION: ALL OF THAT HILL", "FIRE MISSION: RUIN YOUR AFTERNOON", "DELIVERING TACTICAL DISAGREEMENT", "WHO SIGNED FOR THIS AMMO?", "PER MY LAST BARRAGE", "YIPPEE-KI-YAY, TIN CAN!", "WELCOME TO THE PARTY, TANK!", "I FEEL THE NEED... FOR RECOIL", "TALK TO ME, GUNNER", "NEGATIVE, GHOST RIDER. HILL'S FULL", "SHAKEN, NOT ARMOURED", "THE NAME'S BOOM. BIG BOOM", "LICENSE TO SHELL", "I'M MAKING YOU AN OFFERING OF LEAD", "LEAVE THE TANK. TAKE THE CANNOLI", "KEEP YOUR FRIENDS CLOSE. AIM FAR", "THIS BELONGS IN A CRATER!", "YOU CALL THAT A CANNON?", "THAT'LL DO, TANK. THAT'LL DO", "I VOLUNTEER AS ARTILLERY!", "MAY THE ODDS IGNORE THE WIND", "WELCOME TO JURASSIC SPARK", "HOLD ON TO YOUR TURRETS", "WE CAME. WE SAW. WE RELOADED", "DON'T CROSS THE TRAJECTORIES", "GREAT SCOTT! THAT'S A BIG SHELL", "FLUX CAPACITOR? NAH, GUNPOWDER", "BY THE POWER OF GUNPOWDER!", "AUTOTANKS, ROLL OUT!", "MORE THAN MEETS THE RANGEFINDER", "TURTLE POWER? TURRET POWER!", "COWABUNGA, TIN CAN!", "GO GO GADGET ARTILLERY!", "THUNDER! THUNDER! THUNDER-TANKS!", "BEHOLD! MY CRATER-INATOR!", "HEY, FERB! I KNOW WHAT TO FIRE", "OH YEAH! THERE GOES YOUR COVER", "WAKA WAKA. BOOM BOOM", "POCKET MONSTER? POCKET MORTAR!", "I CHOOSE YOU, HIGH EXPLOSIVE!", "IT'S SUPER EFFECTIVE! I HOPE", "FUS RO BOOM!", "HEY! LISTEN! INCOMING!", "THE SHELL IS A TRIUMPH", "NOW YOU'RE THINKING WITH MORTARS", "WOULD YOU KINDLY HOLD STILL?", "ROLL FOR INITIATIVE. I'LL FIRE", "I CAST HIGH EXPLOSIVE", "NATURAL TWENTY! MAYBE!", "THAT'S A LOT OF DAMAGE! PENDING", "BUT WAIT, THERE'S MORTAR!", "YOUR FREE TRIAL OF COVER IS OVER", "ACCEPT ALL COOKIES AND ONE SHELL", "ARTILLERY HAS ENTERED THE CHAT", "UNSUBSCRIBE FROM THIS!", "TOUCH GRASS. I'LL REMOVE IT", "CHECK YOUR SIX. AND YOUR ROOF", "STEEL RAIN, CLEAR FORECAST", "FIRE MISSION RECEIVED. GRINNING", "GUNNER, RUIN THAT ZIP CODE", "RANGE CONFIRMED BY PURE OPTIMISM", "ROGER THAT. REMOVING THAT", "ONE LESS HILL TO MARCH OVER", "ENGINEERS REQUESTED A SHORTCUT", "SENDING A STRONGLY WORDED SHELL", "THIS BRIEFING HAS A FUSE", "PLEASE ACKNOWLEDGE WITH A CRATER", "ALL CALLSIGNS, WATCH THIS ONE", "AMMO BUDGET EXPIRES TODAY", "THIS COUNTS AS FIELD TRAINING"];
+  const SAY_DIE = ["TELL MY CREW I LOVE THEM", "I REGRET NOTHING", "I REGRET EVERYTHING", "WORTH IT", "NOT LIKE THIS", "OH NO", "WELL, THAT HAPPENED", "RUDE", "I JUST WASHED THIS TANK", "THAT'LL BUFF OUT", "TIS BUT A SCRATCH", "OUCH", "I'M OKAY! NO I'M NOT", "WHO PUT THAT THERE", "LUCKY SHOT", "I WAS LAGGING", "MY ARMOUR WAS A LIE", "SHOULD HAVE BOUGHT A SHIELD", "SHOULD HAVE MOVED", "I KNEW I SHOULD HAVE MOVED", "WHERE WAS MY PARACHUTE", "INSURANCE WON'T COVER THIS", "THE WARRANTY JUST EXPIRED", "I WANT A REFUND", "AVENGE ME!", "REMEMBER ME", "DELETE MY BROWSER HISTORY", "TELL MOM I TRIED", "SEE YOU NEXT ROUND", "I'LL BE BACK", "THIS ISN'T OVER", "GG", "GG, I GUESS", "NICE SHOT. I HATE IT", "GOOD SHOT, SADLY", "OKAY, THAT WAS GOOD", "I FELT THAT ONE", "IS IT HOT IN HERE?", "DO YOU SMELL SMOKE?", "THAT'S GOING TO LEAVE A MARK", "MAYDAY! MAYDAY!", "ABANDON TANK!", "EJECT! EJECT!", "THERE IS NO EJECT BUTTON", "MEDIC!", "MECHANIC!", "WHO'S DRIVING THIS THING", "I BLAME THE WIND", "I BLAME THE GUNNER", "I BLAME GRAVITY", "BLAME THE TERRAIN", "THE GROUND BETRAYED ME", "IT WAS THE MUD", "I SAW THAT COMING", "I DID NOT SEE THAT COMING", "FROM WHERE?!", "HOW?!", "WHY ME", "WHY IS IT ALWAYS ME", "EVERY TIME", "NOT AGAIN", "ONE MORE TURN, PLEASE", "I HAD A PLAN", "IT WAS A GOOD PLAN", "PLAN B, THEN", "SO CLOSE", "I WAS WINNING", "I HAD SO MUCH MONEY", "SPEND MY BOUNTY WISELY", "MY NUKE! I NEVER USED IT", "I WAS SAVING THAT SHELL", "TAKE CARE OF MY FUEL", "TELL THE SHOP I'M SORRY", "LIGHTS OUT FOR ME", "BEDTIME", "TIME FOR A NAP", "JUST RESTING", "I'LL WALK IT OFF", "I CAN'T FEEL MY TREADS", "THERE GO THE TREADS", "TURRET DOWN", "SCRAP METAL NOW", "RUST IN PEACE", "REST IN PIECES", "TANKS FOR NOTHING", "TANKS FOR THE MEMORIES", "TANK YOU VERY MUCH", "IT'S BEEN A BLAST", "GOING OUT WITH A BANG", "BOOM. THAT WAS ME", "WHAT A WAY TO GO", "AT LEAST IT WAS QUICK", "CURSE YOU!", "YOU'LL PAY FOR THAT", "I'LL HAUNT YOU", "MY GHOST WILL AIM BETTER", "SEE YOU IN THE SHOP", "CHEAP SHOT", "THAT'S CHEATING", "REPORTED", "UNINSTALLING", "NERF THAT WEAPON", "WORKING AS INTENDED", "I'M TOO OLD FOR THIS", "NOT THE FACE", "I LEFT THE OVEN ON", "WAS THAT YOUR BEST? ...YES", "I HAVE A BAD FEELING ABOUT THIS", "SO MUCH FOR THE HIGH GROUND", "THE FORCE WAS ON COOLDOWN", "THESE WERE THE TREADS YOU WANTED", "I FIND MY LACK OF ARMOUR DISTURBING", "HASTA LA VISTA... ME?", "I NEED YOUR BOOTS. MINE MELTED", "GAME OVER, TANK! GAME OVER!", "IT'S ONLY A FLESH WOUND", "WE'LL CALL IT A DRAW", "NOBODY EXPECTS THE ARMOUR FAILURE", "YOU'RE GONNA NEED A SMALLER COFFIN", "CLEVER GUNNER", "LIFE FINDS A WAY. I DIDN'T", "SPARED EVERY EXPENSE", "I CHOSE... POORLY", "WHY DID IT HAVE TO BE SHELLS?", "THERE'S NO PLACE LIKE THE GARAGE", "PAY NO ATTENTION TO THE BURNING TANK", "IF ONLY I HAD A SHIELD", "I DON'T FEEL SO ARMOURED", "I AM INEVITABLY SCRAP", "SO LONG, AND TANKS FOR ALL THE FISH", "MOSTLY HARMED", "DON'T PANIC? BIT LATE", "THIS IS FINE. THIS IS FIRE", "MY PLOT ARMOUR EXPIRED", "WORST. PARKING SPOT. EVER.", "D'OH! MY TANK!", "JINKIES! MY TREADS!", "ZOINKS! DIRECT HIT!", "MY OTHER TANK IS A DELOREAN", "SHOULD HAVE SET IT TO WUMBO", "RESPAWN ME UP, SCOTTY", "RED SHIRT. GREEN TANK. SAME PROBLEM", "THE CAKE WAS A LIE. SO WAS COVER", "ACHIEVEMENT UNLOCKED: CRATER", "PRESS F TO PAY FOR REPAIRS", "YOU DIED. YES, I NOTICED", "TASK FAILED EXPLOSIVELY", "MY FINAL FORM IS A CRATER", "I USED TO BE A TANK LIKE YOU", "HQ, REQUESTING A NEW EVERYTHING", "COMMAND, WE HAVE BECOME TERRAIN", "TACTICAL NAP COMMENCING", "RETREATING IN SEVERAL DIRECTIONS", "ARMOUR TEST COMPLETE. FAILED", "THAT WAS NOT A SMOKE SCREEN", "REQUESTING IMMEDIATE SPARE PARTS", "CREW STATUS: EXTRA CRISPY", "THE BRIEFING LEFT THIS PART OUT", "PROMOTED TO LANDMARK", "SOMEONE CANCEL MY AIR SUPPORT", "DOES THIS COUNT AS DIGGING IN?", "OH SH-... THERE GOES THE RADIO", "SON OF A BISCUIT!", "ROSEBUD... WAS MY CALLSIGN", "I SEE SCRAP PEOPLE", "HOUSTON, WE HAVE A CRATER", "FAILURE WAS APPARENTLY AN OPTION", "YOU HAD ME AT DIRECT HIT", "I'M THE KING OF THE... RUBBLE", "THERE WAS ROOM ON THAT HILL!", "ET PHONE ROADSIDE ASSISTANCE", "YOU'RE TEARING ME APART, TURRET!", "MY PRECIOUS... PAINT JOB", "ONE DOES NOT SIMPLY TANK THAT", "SECOND BREAKFAST IS CANCELLED", "SO THIS IS HOW MY WARRANTY DIES", "HELP ME, ROADSIDE KENOBI", "I WAS TWO DAYS FROM RETIREMENT", "THE DUDE DOES NOT SURVIVE", "THAT REALLY TIED THE WRECK TOGETHER", "I PICKED THE WRONG WEEK TO ENLIST", "STOP CALLING ME SHIRLEY", "THAT'S ALL, TANKS!", "TH-TH-THAT'S ALL MY ARMOUR!", "I KNEW I TOOK A WRONG TURN", "ACME ARMOUR. OF COURSE", "WHERE'S A GIANT UMBRELLA?", "CURSE YOU, PERRY THE ARTILLERY!", "MY CABBAGES! AND MY TANK!", "NOT VERY SUPER OF ME", "GUESS I WAS THE WEAKEST LINK", "AND FOR THAT REASON, I'M OUT", "WE WERE ON A CEASEFIRE!", "COULD I BE ANY MORE ON FIRE?", "NO RESPAWNS? IN THIS ECONOMY?", "THE SAVE POINT WAS WHERE?", "I FORGOT TO EQUIP THE ARMOUR", "MY DODGE ROLL WAS ON COOLDOWN", "THAT WAS A LOAD-BEARING TURRET", "STEALTH CHECK: NATURAL ONE", "I FAILED THE VIBE CHECK", "EMOTIONAL AND STRUCTURAL DAMAGE", "UNEXPECTED ITEM IN BLAST AREA", "PLEASE RATE YOUR DESTRUCTION", "EXTENDED WARRANTY? YES, PLEASE", "HQ, DEFINE MINOR DAMAGE", "REQUESTING PERMISSION TO FALL APART", "MARK MY POSITION. IT'S SMOKING", "THE ENEMY FOUND OUR WEAK SPOT: ME", "SEND A WRECKER. AND A BROOM", "MY TRANSFER JUST GOT APPROVED", "MISSION STATUS: DECORATIVE", "COMBAT INEFFECTIVE. VERY INEFFECTIVE", "THIS WILL REQUIRE A LOT OF FORMS", "I BECAME THE AFTER-ACTION REPORT", "THE SAFETY BRIEF WAS ABOUT ME", "SARGE IS GOING TO NOTICE THIS", "THAT WAS GOVERNMENT PROPERTY!"];
   // ---------- game state ----------
   let state = 'menu';              // menu | aim | flight | settle | over
   let hpShow = null, cooks = [];                                          // the tank whose health bar is up (tapped); what is still to go off in a dead tank
@@ -1103,8 +1106,6 @@
   // a game is several rounds; players carry money, weapons and kit from one to the next
   let players = [], round = 0, RATE = 1, blame = null, final = false, shopQ = [], shopPl = null, shopTab = 'w';
   // what tanks shout: when they fire, when they die, and when a shot pays out
-  const SAY_FIRE = ["FIRE IN THE HOLE!", "EAT THIS!", "SPECIAL DELIVERY!", "INCOMING!", "HOLD STILL!", "SAY CHEESE!", "KNOCK KNOCK!", "CATCH!", "THIS ONE HAS YOUR NAME ON IT", "RETURN TO SENDER", "DUCK!", "HEADS UP!", "WITH LOVE", "NOTHING PERSONAL", "SURPRISE!", "FORE!", "FETCH!", "RING RING. IT'S FOR YOU", "HOPE YOU PACKED A HELMET", "DINNER IS SERVED", "SIGNED, SEALED, DELIVERED", "YOU MIGHT FEEL A PINCH", "SMILE FOR THE CAMERA", "GOING UP!", "MAIL CALL!", "TRY DODGING THIS", "I NEVER MISS. MOSTLY", "WINDAGE? WHAT WINDAGE", "GRAVITY, DO YOUR THING", "LOOK OUT BELOW!", "BOMBS AWAY!", "HAVE A NICE DAY", "SORRY IN ADVANCE", "SORRY, NOT SORRY", "THIS WILL ONLY HURT A LOT", "OPEN WIDE!", "PULL!", "HERE COMES THE BOOM", "RANGE: PERFECT. PROBABLY", "ONE SHELL, EXTRA CRISPY", "TRUST THE MATH", "I DID THE MATH", "I DID NOT DO THE MATH", "CLOSE YOUR EYES", "YOU'LL LOVE THIS ONE", "TAG, YOU'RE IT", "STEADY... STEADY...", "ADJUST FIRE!", "FIRE FOR EFFECT!", "SPLASH, OVER", "DANGER CLOSE!", "ON THE WAY!", "SHOT, OVER", "SEND IT!", "FULL SEND!", "LET IT RIP!", "LIGHT 'EM UP!", "ROUNDS COMPLETE", "TIME ON TARGET", "GOOD NIGHT!", "LIGHTS OUT!", "SWEET DREAMS", "DON'T BLINK", "WATCH THE BIRDIE", "PARDON MY REACH", "LONG DISTANCE CALL", "THINKING OF YOU", "MISSED ME? I WON'T", "MY TURN", "PAYBACK TIME", "THAT'S FOR LAST ROUND", "NOW IT'S PERSONAL", "FOR SCIENCE!", "FOR GLORY!", "FOR THE HIGH GROUND!", "AIM IS A SUGGESTION", "HOPE THIS LANDS", "PLEASE HIT SOMETHING", "WHO NEEDS A RANGEFINDER", "HIGH AND MIGHTY", "LOW AND FAST", "OVER THE HILL IT GOES", "UP, UP AND AWAY", "WHAT GOES UP...", "SAY HELLO TO MY SHELL", "KEEP THE CHANGE", "PAID IN FULL", "NO REFUNDS", "ONE WAY TICKET", "EXPRESS SHIPPING", "HANDLE WITH CARE", "FRAGILE: THIS SIDE BOOM", "BATTERIES INCLUDED", "SOME ASSEMBLY REQUIRED", "YOU ORDERED THE BOOM?", "TASTE THE RAINBOW", "HOT POTATO!", "IT'S RAINING STEEL", "ARTILLERY SAYS HI", "THE KING OF BATTLE CALLS", "FEELING LUCKY?", "HERE GOES NOTHING", "WATCH THIS", "HOLD MY FUEL CAN", "BOOM TIME"];
-  const SAY_DIE = ["TELL MY CREW I LOVE THEM", "I REGRET NOTHING", "I REGRET EVERYTHING", "WORTH IT", "NOT LIKE THIS", "OH NO", "WELL, THAT HAPPENED", "RUDE", "I JUST WASHED THIS TANK", "THAT'LL BUFF OUT", "TIS BUT A SCRATCH", "OUCH", "I'M OKAY! NO I'M NOT", "WHO PUT THAT THERE", "LUCKY SHOT", "I WAS LAGGING", "MY ARMOUR WAS A LIE", "SHOULD HAVE BOUGHT A SHIELD", "SHOULD HAVE MOVED", "I KNEW I SHOULD HAVE MOVED", "WHERE WAS MY PARACHUTE", "INSURANCE WON'T COVER THIS", "THE WARRANTY JUST EXPIRED", "I WANT A REFUND", "AVENGE ME!", "REMEMBER ME", "DELETE MY BROWSER HISTORY", "TELL MOM I TRIED", "SEE YOU NEXT ROUND", "I'LL BE BACK", "THIS ISN'T OVER", "GG", "GG, I GUESS", "NICE SHOT. I HATE IT", "GOOD SHOT, SADLY", "OKAY, THAT WAS GOOD", "I FELT THAT ONE", "IS IT HOT IN HERE?", "DO YOU SMELL SMOKE?", "THAT'S GOING TO LEAVE A MARK", "MAYDAY! MAYDAY!", "ABANDON TANK!", "EJECT! EJECT!", "THERE IS NO EJECT BUTTON", "MEDIC!", "MECHANIC!", "WHO'S DRIVING THIS THING", "I BLAME THE WIND", "I BLAME THE GUNNER", "I BLAME GRAVITY", "BLAME THE TERRAIN", "THE GROUND BETRAYED ME", "IT WAS THE MUD", "I SAW THAT COMING", "I DID NOT SEE THAT COMING", "FROM WHERE?!", "HOW?!", "WHY ME", "WHY IS IT ALWAYS ME", "EVERY TIME", "NOT AGAIN", "ONE MORE TURN, PLEASE", "I HAD A PLAN", "IT WAS A GOOD PLAN", "PLAN B, THEN", "SO CLOSE", "I WAS WINNING", "I HAD SO MUCH MONEY", "SPEND MY BOUNTY WISELY", "MY NUKE! I NEVER USED IT", "I WAS SAVING THAT SHELL", "TAKE CARE OF MY FUEL", "TELL THE SHOP I'M SORRY", "LIGHTS OUT FOR ME", "BEDTIME", "TIME FOR A NAP", "JUST RESTING", "I'LL WALK IT OFF", "I CAN'T FEEL MY TREADS", "THERE GO THE TREADS", "TURRET DOWN", "SCRAP METAL NOW", "RUST IN PEACE", "REST IN PIECES", "TANKS FOR NOTHING", "TANKS FOR THE MEMORIES", "TANK YOU VERY MUCH", "IT'S BEEN A BLAST", "GOING OUT WITH A BANG", "BOOM. THAT WAS ME", "WHAT A WAY TO GO", "AT LEAST IT WAS QUICK", "CURSE YOU!", "YOU'LL PAY FOR THAT", "I'LL HAUNT YOU", "MY GHOST WILL AIM BETTER", "SEE YOU IN THE SHOP", "CHEAP SHOT", "THAT'S CHEATING", "REPORTED", "UNINSTALLING", "NERF THAT WEAPON", "WORKING AS INTENDED", "I'M TOO OLD FOR THIS", "NOT THE FACE", "I LEFT THE OVEN ON", "WAS THAT YOUR BEST? ...YES"];
   const COMBO = ['', '', 'DOUBLE TAP!', 'TRIPLE THREAT!', 'QUAD DAMAGE!', 'FIVE-FINGER DISCOUNT!', 'SIX PACK!', 'LUCKY SEVEN!'];
   let says = [], pot = null;
   function say(t, text, kind) { for (let i = says.length - 1; i >= 0; i--) if (says[i].tank === t && says[i].kind === kind) says.splice(i, 1); says.push({ tank: t, x: t.x, y: t.y, text: text, kind: kind || '', col: kind === 'pay' ? '' : t.team.lite, t: 0, dur: kind === 'pay' ? 3 : 2.4 }); }
@@ -1202,7 +1203,7 @@
     let title = alive.length ? (tm ? 'TEAM ' + 'ABCD'[side - 10] : alive[0].team.name) + ' WINS ROUND ' + round : 'NOBODY WINS ROUND ' + round, col = alive.length ? alive[0].team.lite : '';
     if (final) {
       const top = players.slice().sort(warOrder)[0];                    // for a team, rounds won are its best member's (they win together); kills and score add up
-      if (tm) { const sum = {}, cash = {}; players.forEach(function (p) { sum[p.side] = opts.win === 'wins' ? Math.max(sum[p.side] || 0, p.wins) : (sum[p.side] || 0) + warTally(p); cash[p.side] = (cash[p.side] || 0) + p.earned; }); let bs = null; for (const k in sum) if (bs === null || sum[k] > sum[bs] || (sum[k] === sum[bs] && cash[k] > cash[bs])) bs = k; title = 'TEAM ' + 'ABCD'[bs - 10] + ' WINS THE WAR'; col = top.col.lite; }
+      if (tm) { const sum = {}, cash = {}; players.forEach(function (p) { sum[p.side] = opts.win === 'wins' ? Math.max(sum[p.side] || 0, p.wins) : (sum[p.side] || 0) + warTally(p); cash[p.side] = (cash[p.side] || 0) + p.earned; }); let bs = null; for (const k in sum) if (bs === null || sum[k] > sum[bs] || (sum[k] === sum[bs] && cash[k] > cash[bs])) bs = k; const lead = players.slice().sort(warOrder).filter(function (p) { return String(p.side) === String(bs); })[0] || top; title = 'TEAM ' + 'ABCD'[bs - 10] + ' (' + lead.col.name + ') WINS THE WAR'; col = lead.col.lite; }   // named for its best player's colour, and shown in it
       else { title = top.col.name + ' WINS THE WAR'; col = top.col.lite; }
     }
     el('over-title').textContent = title; el('over-title').style.color = col;
@@ -1762,7 +1763,8 @@
   // downpour of real water, five geysers' worth. The turn waits for all of it.
   // GOO (02-biomes.js), the ground melted: jello runs where it is blasted loose or burnt; napalm melts cheese into molten cheese,
   // hot for the rest of the round, that burns any tank sitting in it at the end of each turn. It lives in G, so it syncs online.
-  const GEY_T = 2, STORM_T = 5, STORM_BOLTS = 12, DROP_MAX = 1400;
+  const GEY_T = 2, STORM_T = 5, STORM_B = 1.4, STORM_BOLTS = 12, DROP_MAX = 1400;   // STORM_B: seconds the cloud takes to build before it breaks (a storm's t runs from -STORM_B)
+  const stormArt = { t: [0, 1, 2], b: [0, 1], w: [0, 1, 2] }; ['t', 'b', 'w'].forEach(function (k) { stormArt[k] = stormArt[k].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/cb-' + { t: 'tower', b: 'base', w: 'wisp' }[k] + '-' + n + '.png'; return im; }); });
   let geysers = [], storms = [], drops = [], meltDone = false, gooPh = 0;   // drops: water in the air that becomes a cell where it lands
   const GOO_GLOW = new Uint32Array(8);
   function waterBusy() { if (geysers.length || drops.length) return true; for (let i = 0; i < storms.length; i++) if (storms[i].t < STORM_T) return true; return false; }
@@ -1778,7 +1780,12 @@
   }
   function seedStorm(x, y) {
     const k = +opts.scale || 1, r = Math.max(2, Math.round(14 * k)), n = Math.round(5 * Math.PI * r * r * 0.5);   // five geysers, each the open half of the circle a GEYSER fills at this weapon scale
-    storms.push({ x: wrapX(x), half: Math.round(W / 4), t: 0, n: n, left: n, acc: 0, bolts: STORM_BOLTS, nextB: 0.3, cv: null });
+    const half = Math.round(W / 4), R = Math.random, pc = []; let top = H; for (let q = -half; q <= half; q += 12) top = Math.min(top, groundAt(wrapX(x + q) | 0));
+    for (let dx = -half + 30; dx <= half - 30; dx += 62 + R() * 30) pc.push({ k: 't', v: (R() * 3) | 0, dx: dx, flip: R() < 0.5, sc: 0.8 + R() * 0.35, up: R() * 8 });   // the towers, along the span
+    pc.sort(function (a, b) { return a.sc - b.sc; });                                                                    // little ones behind
+    for (let dx = -half + 60; dx <= half - 40; dx += 110 + R() * 30) pc.push({ k: 'b', v: (R() * 2) | 0, dx: dx, flip: R() < 0.5, sc: 1, up: 0 });   // the dark shelf across their feet
+    for (let q = 0; q < 7; q++) pc.push({ k: 'w', v: (R() * 3) | 0, dx: (R() * 2 - 1) * half, flip: R() < 0.5, sc: 1, up: -14 - R() * 16, dr: 6 + R() * 10 });   // scud underneath, drifting
+    storms.push({ x: wrapX(x), half: half, t: -STORM_B, n: n, left: n, acc: 0, bolts: STORM_BOLTS, nextB: 0.3, cv: null, pc: pc, wy: Math.max(-240, Math.min(y - 24, top - 120)) });   // wy: where its flat base hangs, above the burst and well clear of the ground
     for (let i = 0; i < 18; i++) puff(x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 6, 3 + rnd() * 4, 1 + rnd() * 1.2, (rnd() - 0.5) * 40, -4 - rnd() * 8, rnd() * 0.1, rnd() < 0.5 ? '#3a3f4c' : '#565c6a');
     light(x, y, 40, 0.3); skyFlash = Math.max(skyFlash, 0.4); snd('canister'); snd('thunder', 1);   // SOUND: the canister cracking open into a rolling rumble
     if (state === 'flight' && hits.length < 78) hits.push(wrapX(x), groundAt(wrapX(x)));
@@ -1807,8 +1814,13 @@
   function stepStorms() {
     for (let i = storms.length - 1; i >= 0; i--) {
       const s = storms[i]; s.t += DT;
+      if (s.t < 0) {                                                      // building: dark vapour boiling up and out from where the canister opened
+        const g = 1 + s.t / STORM_B; if ((tickN & 1) === 0) { const q = (Math.random() * 2 - 1) * s.half * g; puff(wrapX(s.x + q), stormBase(s) - 6 - Math.random() * 30 * g, 3 + Math.random() * 5, 0.6 + Math.random() * 0.6, q * 0.3, -6 - Math.random() * 10, 0, Math.random() < 0.5 ? '#323745' : '#454b5a'); }
+        if (s.t > -0.25 && !s.rumbled) { s.rumbled = 1; snd('thunder', 1); skyFlash = Math.max(skyFlash, 0.5); }   // and a first flicker inside it as it breaks
+        continue;
+      }
       if (s.t < STORM_T) {
-        const top = camY + camOY + 30;                                    // the underside of the cloud bank, near the top of the view
+        const top = stormBase(s) - 4;                                     // the underside of the cloud
         s.acc += s.n / STORM_T * DT;
         while (s.acc >= 1 && s.left > 0) {
           s.acc--; s.left--; if (drops.length >= DROP_MAX) continue;
@@ -1816,7 +1828,7 @@
         }
         if (s.bolts > 0 && s.t >= s.nextB) {                              // a dozen strikes, one in each twelfth of the storm
           s.bolts--; const lx = clamp(wrapX(s.x + (rnd() * 2 - 1) * s.half), 2, W - 3);
-          lightning(lx); if (state === 'flight' && hits.length < 78) hits.push(lx, groundAt(lx));
+          lightning(lx, Math.round(stormBase(s)) + 6); if (state === 'flight' && hits.length < 78) hits.push(lx, groundAt(lx));
           s.nextB = (STORM_BOLTS - s.bolts + 0.15 + rnd() * 0.7) * STORM_T / STORM_BOLTS;
         }
         if (tickN % 30 === 0) snd('splash');                              // SOUND: a downpour drumming on the ground, five seconds long
@@ -1886,21 +1898,32 @@
     blame = by; if (any) snd('sizzle');                                    // SOUND: a sizzle, metal in hot cheese
     return any;
   }
+  // the world height of a storm's flat base: where it formed, but never out of sight above the view
+  function stormBase(s) { return Math.max(s.wy, camY + camOY + 50); }
   // drawn after the sparks: the cloud bank and its rain, and every drop in the air
   function drawWater() {
     for (let i = 0; i < storms.length; i++) {
-      const s = storms[i], a = Math.min(1, s.t / 0.4) * (s.t > STORM_T ? Math.max(0, 1 - (s.t - STORM_T) / 0.8) : 1); if (a <= 0) continue;
-      if (!s.cv) s.cv = cloudBank(s.half * 2 + 40);
-      const y = Math.round(camOY), flash = skyFlash > 0.45;
-      cx.globalAlpha = a;
+      const s = storms[i], tb = s.t + STORM_B, out = s.t > STORM_T ? Math.max(0, 1 - (s.t - STORM_T) / 0.8) : 1, a = Math.min(1, tb / 0.5) * out; if (a <= 0) continue;
+      const art = stormArt.t[0].naturalWidth && stormArt.b[0].naturalWidth; if (!art && !s.cv) s.cv = cloudBank(s.half * 2 + 40);
+      const yb = Math.round(stormBase(s)) - camYi, y = yb - 30, flash = skyFlash > 0.45, sw = s.half * 2 + 40;
       for (let c = -1; c <= 1; c++) {                                     // the span, and its copies at the far side where it wraps
-        const x = s.x - s.half - 20 + c * W - camXi; if (x > VW || x + s.cv.width < 0) continue;
-        cx.fillStyle = 'rgba(16,20,32,.16)'; cx.fillRect(x + 12, y + 30, s.cv.width - 24, VH - y - 30);   // the storm's shadow on everything under it
-        cx.drawImage(s.cv, x, y);
-        if (flash) { cx.fillStyle = 'rgba(220,230,255,.25)'; cx.fillRect(x + 20, y + 6, s.cv.width - 40, 14); }
+        const x = s.x - s.half - 20 + c * W - camXi; if (x > VW || x + sw < 0) continue;
+        cx.globalAlpha = a * Math.min(1, Math.max(0, tb / STORM_B));
+        cx.fillStyle = 'rgba(16,20,32,.16)'; cx.fillRect(x + 12, y + 30, sw - 24, VH - y - 30);   // the storm's shadow on everything under it
+        if (!art) { cx.globalAlpha = a; cx.drawImage(s.cv, x, y); }
+        else for (let q = 0; q < s.pc.length; q++) {                      // towers boil up from the middle outward, the shelf closes in under them, scud drifts below
+          const P = s.pc[q], im = stormArt[P.k][P.v]; if (!im.naturalWidth) continue;
+          const g0 = Math.min(1, Math.max(0, (tb - Math.abs(P.dx) / s.half * 0.75 - (P.k === 'b' ? 0.25 : P.k === 'w' ? 0.6 : 0)) / 0.7)), g = g0 * g0 * (3 - 2 * g0); if (g <= 0) continue;
+          const w2 = Math.round(im.width * P.sc * (0.7 + 0.3 * g)), h2 = Math.max(2, Math.round(im.height * P.sc * (P.k === 't' ? 0.25 + 0.75 * g : 1)));
+          let px = x + 20 + s.half + P.dx + (P.k === 'w' ? ((time * P.dr * (wind < 0 ? -1 : 1)) % 40) : 0), py = yb + (P.k === 't' ? 6 - h2 - P.up : P.k === 'b' ? 14 - h2 : -P.up);
+          cx.globalAlpha = a * g * (P.k === 'w' ? 0.85 : 1);
+          if (P.flip) { cx.save(); cx.translate(Math.round(px), 0); cx.scale(-1, 1); cx.drawImage(im, -Math.round(w2 / 2), Math.round(py), w2, h2); cx.restore(); } else cx.drawImage(im, Math.round(px - w2 / 2), Math.round(py), w2, h2);
+        }
+        cx.globalAlpha = a;
+        if (flash) { cx.fillStyle = 'rgba(220,230,255,.22)'; cx.fillRect(x + 20, yb - 70, sw - 40, 82); }   // lightning lights it from inside
         if (s.t < STORM_T) {                                              // a sheet of rain under it, besides the real drops
           cx.fillStyle = 'rgba(170,200,235,.5)';
-          for (let k = 0, n = (s.half / 3) | 0; k < n; k++) { const rx = x + 20 + ((k * 53.7 + time * wind * 9) % (s.half * 2) + s.half * 2) % (s.half * 2), ry = y + 30 + ((k * 91.3 + time * (420 + (k % 7) * 34)) % (VH - y)); cx.fillRect(rx | 0, ry | 0, 1, 3 + (k % 3)); }
+          for (let k = 0, n = s.t < 0 ? 0 : (s.half / 3) | 0; k < n; k++) { const rx = x + 20 + ((k * 53.7 + time * wind * 9) % (s.half * 2) + s.half * 2) % (s.half * 2), ry = y + 30 + ((k * 91.3 + time * (420 + (k % 7) * 34)) % (VH - y)); cx.fillRect(rx | 0, ry | 0, 1, 3 + (k % 3)); }
         }
       }
       cx.globalAlpha = 1;
@@ -2172,9 +2195,9 @@
     if (x0 < 5 || x0 > W - 5) { vx = -vx; x0 = tx - vx * t; } if (x0 < 5 || x0 > W - 5) { vx *= 0.2; x0 = tx - vx * t; }
     meteors.push({ x: x0, y: y0, vx: vx, vy: vy, w: METEOR, own: null, t: 1, kid: true, wet: false, calm: true, jet: true }); snd('drop');
   }
-  function lightning(x) {
-    const gy = groundAt(x), pts = []; let px = x + (rnd() - 0.5) * 60;
-    for (let y = Math.min(-20, camY - 10); y < gy; y += 7) { px += (x - px) * 0.18 + (rnd() - 0.5) * 12; pts.push(Math.round(px), y); }
+  function lightning(x, fromY) {                                          // fromY: where it starts (the underside of a thunder cloud); left out, it comes down from above the view
+    const gy = groundAt(x), pts = []; let px = x + (rnd() - 0.5) * (fromY === undefined ? 60 : 36);
+    for (let y = fromY === undefined ? Math.min(-20, camY - 10) : Math.min(fromY, gy - 14); y < gy; y += 7) { px += (x - px) * 0.18 + (rnd() - 0.5) * 12; pts.push(Math.round(px), y); }
     pts.push(x, gy); bolts.push({ pts: pts, t: 0 });
     blast(x, gy, BOLT); light(x, gy - 24, 230, 0.7, 1.5); lights[lights.length - 1].pen = 22; skyFlash = 1; shake = Math.max(shake, 6); snd('thunder');
   }
@@ -3534,6 +3557,38 @@
     const c = projSprite(kind, d); g.drawImage(c, px - c.h, py - c.h);
   }
 
+  // ---------- tumbleweeds: the Desert's own, blown along the battlefield itself ----------
+  // Looks only: they roll and hop over the ground the tanks stand on, the way the wind is going, and touch nothing. Not part of the
+  // shared game (their dice are Math.random), so each player sees their own.
+  const weedArt = [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/desert/parts/tumbleweed-' + n + '.png'; return im; });
+  let weeds = [], weedG = null;
+  function weedNew(w, anywhere) {
+    const R = Math.random, dir = wind < 0 ? -1 : 1;
+    w.x = anywhere ? R() * W : dir > 0 ? -12 : W + 12; w.y = groundAt(clamp(Math.round(w.x), 0, W - 1)) - 8; w.vx = 0; w.vy = 0; w.rot = R() * 4; w.wait = anywhere ? 0 : 2 + R() * 9; w.k = 0.7 + R() * 0.6;
+    return w;
+  }
+  function stepWeeds() {
+    if (!ENV || ENV.key !== 'desert') { weeds.length = 0; weedG = null; return; }
+    if (weedG !== G) { weedG = G; weeds = []; for (let i = 0; i < 3; i++) weeds.push(weedNew({}, true)); }
+    const R = Math.random;
+    for (let i = 0; i < weeds.length; i++) {
+      const w = weeds[i]; if (w.wait > 0) { w.wait -= DT; continue; }
+      const want = wind * 8 * w.k; w.vx += (want - w.vx) * DT * 1.6; w.vy += GRAV * 0.45 * DT;   // light: it takes the wind's speed and falls slowly
+      const nx = w.x + w.vx * DT; let ny = w.y + w.vy * DT;
+      if (nx < -14 || nx > W + 14) { weedNew(w, false); continue; }                              // off the end: another comes in at the windward side in a while
+      const ix = clamp(Math.round(nx), 0, W - 1), gy = groundAt(ix);
+      if ((cell(ix, Math.round(ny) + 6) & 7) === WATER) { weedNew(w, false); continue; }         // into the water: gone
+      if (gy - 8 < w.y - 9) { w.vx = -w.vx * 0.3; w.vy = -55 - R() * 30; w.y += w.vy * DT; continue; }   // a bank too tall to roll up: it bumps, hops and tries again
+      if (ny >= gy - 8) { ny = gy - 8; const sp = Math.abs(w.vx); w.vy = sp > 6 ? -(14 + R() * 46) * Math.min(1, sp / 30) : 0; }   // touches down and bounces on, higher the faster it is going
+      w.x = nx; w.y = ny; w.rot += w.vx * DT / 6;
+    }
+  }
+  function drawWeeds() {
+    for (let i = 0; i < weeds.length; i++) {
+      const w = weeds[i]; if (w.wait > 0) continue; const im = weedArt[((Math.floor(w.rot) % 4) + 4) % 4]; if (!im.naturalWidth) continue;
+      cx.drawImage(im, Math.round(w.x) - 9 - camXi, Math.round(w.y) - 9 - camYi);
+    }
+  }
   // ---------- drawing ----------
   const planeSpr = {};
   const heliSpr = {};
@@ -3723,6 +3778,7 @@
     });
     for (let i = 0; i < tanks.length; i++) if (tanks[i].alive) drawTank(tanks[i]);
     drawTerrain();
+    if (!paused) stepWeeds(); if (weeds.length) drawWeeds();                  // the Desert's tumbleweeds, over the ground (16c-tumbleweeds.js)
     for (let i = 0; i < tanks.length; i++) if (tanks[i].alive) drawBuried(tanks[i]);   // a tank under dirt shows through it (12b-buried.js)
     if (VW > W) { cx.fillStyle = 'rgba(12,10,30,.55)'; cx.fillRect(0, 0, -camXi, VH); cx.fillRect(W - camXi, 0, VW - (W - camXi), VH); }
     for (let i = 0; i < smokes.length; i++) {

@@ -178,7 +178,7 @@
     jungle: { rules: [[2, ['landmark-temple'], 560, 460, 8]],
       movers: [{ n: 'parrot', f: 4, fps: 9, k: 'fly', c: 3, s: 30, y: [0.1, 0.34], day: 1 }, { n: 'firefly', k: 'drift', c: 14, s: 5, y: [0.4, 0.7], night: 1 }] },
     desert: { rules: [[2, ['landmark-wagon', 'landmark-ranch'], 440, 420, 4], [2, ['landmark-windpump'], 620, 500, 4, { f: 4, fps: 6 }]],
-      movers: [{ n: 'vulture', f: 4, fps: 5, k: 'fly', c: 2, s: 14, y: [0.06, 0.22], day: 1 }, { n: 'tumbleweed', f: 4, fps: 8, k: 'ground', c: 2, s: 26, l: 2, wind: 1 }] },
+      movers: [{ n: 'vulture', f: 4, fps: 5, k: 'fly', c: 2, s: 14, y: [0.06, 0.22], day: 1 }] },   // the tumbleweeds blow along the battlefield itself now (16c-tumbleweeds.js)
     snow: { rules: [[2, ['landmark-church-snow', 'landmark-igloo'], 460, 420, 5], [2, ['landmark-cabin'], 540, 420, 5, { f: 3, fps: 3 }]],
       movers: [{ n: 'snow-bird', f: 4, fps: 9, k: 'fly', c: 3, s: 24, y: [0.1, 0.32], day: 1 }] },
     mountain: { rules: [[2, ['landmark-chalet'], 520, 420, 5], [1, ['landmark-summit-cross'], 700, 500, 1]],
@@ -186,9 +186,9 @@
     mars: { rules: [[2, ['landmark-outpost'], 560, 420, 4, { f: 2, fps: 1 }], [2, ['landmark-rover', 'landmark-dish'], 440, 420, 3]],
       movers: [{ n: 'dust-devil', f: 4, fps: 8, k: 'ground', c: 1, s: 10, l: 2, wind: 1 }, { n: 'satellite', k: 'fly', c: 1, s: 16, y: [0.06, 0.1] }] },
     moon: { rules: [[2, ['landmark-lander', 'landmark-flag'], 500, 420, 3], [2, ['landmark-buggy'], 620, 500, 3]],
-      movers: [{ n: 'astronaut', f: 4, fps: 3, k: 'ground', c: 1, s: 4, l: 2 }, { n: 'satellite-moon', k: 'fly', c: 1, s: 14, y: [0.08, 0.14] }, { n: 'shooting-star', k: 'fly', c: 1, s: 150, y: [0.04, 0.3] }] },
+      movers: [{ n: 'astronaut', f: 4, fps: 3, k: 'ground', c: 1, s: 4, l: 2 }, { n: 'satellite-moon', k: 'fly', c: 1, s: 14, y: [0.08, 0.14] }, { n: 'comet', v: 4, k: 'fly', c: 1, s: 130, y: [0.04, 0.3] }] },
     city: { strips: false, movers: [{ n: 'blimp', k: 'fly', c: 1, s: 6, y: [0.1, 0.16] }, { n: 'helicopter', f: 2, fps: 14, k: 'fly', c: 1, s: 34, y: [0.14, 0.3] }, { n: 'pigeon', f: 4, fps: 10, k: 'fly', c: 4, s: 28, y: [0.2, 0.42], day: 1 }, { n: 'plane', k: 'fly', c: 1, s: 50, y: [0.05, 0.1] }] },
-    station: { strips: false, movers: [{ n: 'shuttle-fly', k: 'fly', c: 1, s: 30, y: [0.12, 0.3] }, { n: 'astronaut-eva', f: 2, fps: 1, k: 'fly', c: 1, s: 4, y: [0.3, 0.4] }, { n: 'cargo-drone', f: 2, fps: 6, k: 'fly', c: 2, s: 18, y: [0.2, 0.44] }, { n: 'comet', k: 'fly', c: 1, s: 120, y: [0.03, 0.2] }, { n: 'astronaut-close-0', k: 'visit', every: 58, dur: 30 }] }
+    station: { strips: false, movers: [{ n: 'shuttle-fly', k: 'fly', c: 1, s: 30, y: [0.12, 0.3] }, { n: 'astronaut-eva', f: 2, fps: 1, k: 'fly', c: 1, s: 4, y: [0.3, 0.4] }, { n: 'cargo-drone', f: 2, fps: 6, k: 'fly', c: 2, s: 18, y: [0.2, 0.44] }, { n: 'comet', v: 4, k: 'fly', c: 1, s: 120, y: [0.03, 0.2] }, { n: 'astronaut-close-0', k: 'visit', every: 58, dur: 30 }] }
   };
   const STRIPS = ['far', 'mid', 'near'], STRIP_PAR = [0.07, 0.15, 0.25];
   // Better than the strips, where a biome has them: two wide panoramas (art/<biome>/pano/far.png and near.png, see
@@ -203,7 +203,7 @@
     const A = kitArt[key] = {}, add = function (n) { if (A[n]) return; const im = new Image(); im.src = 'art/' + key + '/parts/' + n + '.png'; A[n] = im; };
     if (kit.strips !== false) { PANOS.forEach(function (n) { const im = new Image(); im.src = 'art/' + key + '/pano/' + n + '.png'; A['pano-' + n] = im; }); }   // ground: the land carrying on below the near range, down the screen (optional)
     (kit.rules || []).forEach(function (R) { const o = R[5] || {}; R[1].forEach(function (n) { if (o.f) for (let f = 0; f < o.f; f++) add(n + '-' + f); else add(n); }); });
-    (kit.movers || []).forEach(function (m) { if (m.f) for (let f = 0; f < m.f; f++) add(m.n + '-' + f); else add(m.n); });
+    (kit.movers || []).forEach(function (m) { if (m.f || m.v) for (let f = 0; f < (m.f || m.v); f++) add(m.n + '-' + f); else add(m.n); });   // f: frames of one animation; v: variants, one picked for each pass
   }
   function kitTint() {                                                    // the kits are painted for daylight: this is what the hour and the weather do to them
     const sk = ENV.sky; return sk === 'night' || sk === 'marsnight' ? 'rgba(10,14,44,0.62)' : sk === 'storm' ? 'rgba(34,40,54,0.5)' : sk === 'dusk' ? 'rgba(74,40,92,0.36)' : sk === 'dawn' ? 'rgba(150,90,96,0.2)' : null;
@@ -304,7 +304,7 @@
       if ((m.night && !dark) || (m.day && dark)) return;
       const ml = m.k === 'ground' || m.k === 'cable' ? Math.min(m.l || 0, last) : last; if (ml !== li) return;
       for (let q = 0; q < (m.c || 1); q++) {
-        const seed = mi * 7.31 + q * 3.17, im0 = frame(m, time + seed); if (!im0) continue; const im = shade(im0, m);
+        const seed = mi * 7.31 + q * 3.17, pass = m.v ? Math.floor((time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) / (VW + 240 + (m.s > 60 ? 1400 : 0))) : 0, vi = m.v ? A[m.n + '-' + ((pass * 7 + mi) % m.v)] : null, im0 = m.v ? (vi && vi.naturalWidth ? vi : null) : frame(m, time + seed); if (!im0) continue; const im = shade(im0, m);   // a mover with variants (the comets) is a different one each time it crosses
         if (m.k === 'visit') {                                              // in at the side, across the corner and out over the top, turning slowly as it goes
           const cyc = m.every || 60, tt = time + 20 + seed * 9, p = (tt % cyc) / (m.dur || 28); if (p >= 1) continue;
           const pass = Math.floor(tt / cyc), left = pass & 1, w = im.width, hh = im.height, e = p * p * (3 - 2 * p), xin = -w * 0.5 + (VW * 0.17 + w) * Math.sin(p * Math.PI * 0.62), yy = VH * 0.22 - (VH * 0.22 + hh) * e;
@@ -313,7 +313,7 @@
           continue;
         }
         if (m.k === 'fly') {
-          const left = (q + mi) & 1, span = VW + 240 + (m.s > 60 ? 1400 : 0), t = (time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) % span, x = (left ? span - t : t) - 120, yb = hills[0].top[0] * (m.y[0] + (m.y[1] - m.y[0]) * ((seed * 0.37) % 1)) / 0.44;
+          const left = (q + mi + pass) & 1, span = VW + 240 + (m.s > 60 ? 1400 : 0), t = (time * m.s * (0.8 + (q % 3) * 0.2) + seed * 97) % span, x = (left ? span - t : t) - 120, yb = hills[0].top[0] * (m.y[0] + (m.y[1] - m.y[0]) * ((seed * 0.37) % 1)) / 0.44;
           flip(im, x, Math.min(yb, VH * 0.6) + Math.sin(time * 0.7 + seed) * 8 + (m.s > 60 ? t * 0.12 : 0) + oy * 0.5, left);
         } else if (m.k === 'ground' || m.k === 'cable') {
           const h = hills[ml], hw = h.c.width, dir = m.wind ? (wind < 0 ? -1 : 1) : (q & 1 ? -1 : 1), sp = m.s * (m.wind ? 0.5 + Math.abs(wind) * 0.06 : 1), cs = m.k === 'cable' ? m.x1 - m.x0 : hw, xx = (m.k === 'cable' ? m.x0 : 0) + (((seed * 211 + time * sp * dir) % cs) + cs) % cs, gy = m.k === 'cable' ? cableY(m, xx) + im.height - 2 : h.top[xx | 0] + 3;

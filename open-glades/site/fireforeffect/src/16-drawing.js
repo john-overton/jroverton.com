@@ -187,6 +187,7 @@
     });
     for (let i = 0; i < tanks.length; i++) if (tanks[i].alive) drawTank(tanks[i]);
     drawTerrain();
+    if (!paused) stepWeeds(); if (weeds.length) drawWeeds();                  // the Desert's tumbleweeds, over the ground (16c-tumbleweeds.js)
     for (let i = 0; i < tanks.length; i++) if (tanks[i].alive) drawBuried(tanks[i]);   // a tank under dirt shows through it (12b-buried.js)
     if (VW > W) { cx.fillStyle = 'rgba(12,10,30,.55)'; cx.fillRect(0, 0, -camXi, VH); cx.fillRect(W - camXi, 0, VW - (W - camXi), VH); }
     for (let i = 0; i < smokes.length; i++) {
