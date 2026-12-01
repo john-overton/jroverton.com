@@ -103,7 +103,7 @@
     rsalvo: 4500, rbarr: 6000, pcannon: 5500, buck: 1800, flech: 1500, blaster: 2000, hog: 2500, quake: 8000, tomahawk: 4500, lgb: 3500, ac130: 9000, mion: 6000, emp: 3500, excav2: 600, excav3: 1500, tunnel: 800, gnull: 2500, tcloud: 6000, evap: 800, frag: 2000, sabot: 2500, candle: 3000, shmirv: 7000, shnap: 5000, shshock: 6000, finale: 15000, prod: 1200, lrod: 3500, snet: 4000, sbomb: 3000, portal: 7000 };
   WEAPONS.forEach(function (w) { w.cost = COST[w.id] || 0; w.mass = ['bnuke', 'nuke', 'mirv', 'barrage', 'cluster', 'scatter', 'disco', 'area', 'air'].indexOf(w.id) >= 0; });
   // in the Jello Bowl the earth weapons are dessert: same weapons, other names (the shop only knows if the biome is set to Jello, not when it is random)
-  const JELLO_NAMES = { dirt: 'JELLO SHOT', mover: 'BOWL O JELLO', mother: 'JELLO EVERYWHERE', mud: 'OREO CRUMBLES' };
+  const JELLO_NAMES = { dirt: 'JELLO SHOT', mover: 'BOWL O JELLO', mother: 'JELLO EVERYWHERE', mud: 'COOKIES AND CREAM' };
   function wName(w) { return ((state === 'shop' ? opts.biome === 'jello' : JELLO) && JELLO_NAMES[w.id]) || w.name; }
   // things a tank carries besides shells. shield: soaks damage until it is spent (a canopy: one hit from above, then gone). passive: works by itself.
   // Each shield has its own job (12c-shields.js): a forcefield soaks blast and bends shells away, but a shell that strikes the tank gets through;
@@ -198,7 +198,7 @@
   function buildPal(B) {
     for (let s = 0; s < 8; s++) {
       PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(s === 6 ? B.top : s === 7 ? shadeHex(B.dirt, B.firm ? 0.45 : 0.3) : shadeHex(B.dirt, 1 - s * (B.holes ? 0.05 : 0.085)), B.alpha);
-      PAL[MUD | s << 3] = B.jello ? abgr(s === 7 ? '#120c0a' : ['#2b1c18', '#1d1311', '#3a2822', '#f2ead8'][s % 4]) : abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));   // in the Jello Bowl mud is OREO CRUMBLES: dark biscuit crumb, one grain in four a fleck of cream
+      PAL[MUD | s << 3] = B.jello ? abgr(s === 7 ? '#120c0a' : ['#2b1c18', '#1d1311', '#3a2822', '#f2ead8'][s % 4]) : abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));   // in the Jello Bowl mud is COOKIES AND CREAM: dark biscuit crumb, one grain in four a fleck of cream
       PAL[ROCK | s << 3] = abgr(s === 7 ? shadeHex(B.rock, 0.42) : shadeHex(B.rock, 1 - (s % 5) * 0.09 + (s === 5 ? 0.12 : 0)));
       if (B.city) PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(['#9aa0ac', '#4a4e58', '#a8584a', '#8a4638', '#2c3850', '#ffd97a', '#c8ccd4', '#2a2a30'][s]);   // concrete, asphalt, brick, mortar, glass, a lit window, roof, char
       if (B.pile && s >= 2 && s <= 4) PAL[ROCK | s << 3] = abgr(['#8a5a34', '#6e4526', '#a8743f'][s - 2]);   // the table under the plate: wood, its grain, and the lit edge

@@ -1,6 +1,6 @@
 {
-  "name": "Fire for Effect",
-  "short_name": "Fire for Effect",
+  "name": "Fire for Effect Lite",
+  "short_name": "FFE Lite",
   "description": "A pixel-art artillery game from Open Glades.",
   "id": "./",
   "start_url": "./",

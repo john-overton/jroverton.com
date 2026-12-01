@@ -49,7 +49,7 @@
   function buildPal(B) {
     for (let s = 0; s < 8; s++) {
       PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(s === 6 ? B.top : s === 7 ? shadeHex(B.dirt, B.firm ? 0.45 : 0.3) : shadeHex(B.dirt, 1 - s * (B.holes ? 0.05 : 0.085)), B.alpha);
-      PAL[MUD | s << 3] = B.jello ? abgr(s === 7 ? '#120c0a' : ['#2b1c18', '#1d1311', '#3a2822', '#f2ead8'][s % 4]) : abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));   // in the Jello Bowl mud is OREO CRUMBLES: dark biscuit crumb, one grain in four a fleck of cream
+      PAL[MUD | s << 3] = B.jello ? abgr(s === 7 ? '#120c0a' : ['#2b1c18', '#1d1311', '#3a2822', '#f2ead8'][s % 4]) : abgr(s === 7 ? shadeHex(B.mud, 0.45) : shadeHex(B.mud, 1 - (s % 4) * 0.07));   // in the Jello Bowl mud is COOKIES AND CREAM: dark biscuit crumb, one grain in four a fleck of cream
       PAL[ROCK | s << 3] = abgr(s === 7 ? shadeHex(B.rock, 0.42) : shadeHex(B.rock, 1 - (s % 5) * 0.09 + (s === 5 ? 0.12 : 0)));
       if (B.city) PAL[DIRT | s << 3] = PAL[LOOSE | s << 3] = abgr(['#9aa0ac', '#4a4e58', '#a8584a', '#8a4638', '#2c3850', '#ffd97a', '#c8ccd4', '#2a2a30'][s]);   // concrete, asphalt, brick, mortar, glass, a lit window, roof, char
       if (B.pile && s >= 2 && s <= 4) PAL[ROCK | s << 3] = abgr(['#8a5a34', '#6e4526', '#a8743f'][s - 2]);   // the table under the plate: wood, its grain, and the lit edge
