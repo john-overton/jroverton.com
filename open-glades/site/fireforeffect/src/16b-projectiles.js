@@ -1,7 +1,7 @@
   // ---------- projectiles in flight: tiny pixel sprites pointed along the flight path ----------
   // Each shape is drawn nose to the right, one character per pixel; it is turned to 16 headings once, the first time it is needed,
   // and outlined in the dark shade after turning, so it reads on pale sky as the old dark-edged block did. No canvases per frame.
-  const PJ_PAL = { o: '#141226', m: '#d8d2bc', w: '#fff3c4', b: '#6e5038', n: '#e0a040', f: '#5d6472', g: '#9aa3b4', G: '#d8dce8', y: '#ffce5c', r: '#e0524a', R: '#ff3a3a', P: '#ffd6d6', O: '#ff9a3c', Y: '#ffe27a', W: '#ffffff', s: '#8a94a6', p: '#ff4fd8', u: '#b06bff', c: '#4ff0ff' };
+  const PJ_PAL = { o: '#141226', m: '#d8d2bc', w: '#fff3c4', b: '#6e5038', n: '#e0a040', f: '#5d6472', g: '#9aa3b4', G: '#d8dce8', y: '#ffce5c', r: '#e0524a', R: '#ff3a3a', P: '#ffd6d6', O: '#ff9a3c', Y: '#ffe27a', W: '#ffffff', s: '#8a94a6', p: '#ff4fd8', u: '#b06bff', c: '#4ff0ff', B: '#4a8fe0' };
   const PJ_ART = {                                                        // rows top to bottom, tail on the left, nose on the right
     shellS: ['bmmmn..', 'bmwwwnn', 'bmmmn..'],                         // a plain shell: base band, body, brass nose
     shellM: ['bmmmmn..', 'bmwwwwnn', 'bmmmmn..'],
@@ -16,20 +16,28 @@
     tracer: ['OOYYW'],
     bolt: ['.RRRR.', 'RPPPPR', '.RRRR.'],                                 // blaster: no dark edge, it glows
     pellet: ['G'],
-    mine: ['..r..', '.sss.', 'sGGGs']
+    mine: ['..r..', '.sss.', 'sGGGs'],
+    sabot: ['ffGGGGGGWW', 'ffggggggGY'],                                 // the long-rod penetrator: a thin steel dart, a bright tip
+    frag: ['bmfmfmfn..', 'bGfGfGfGnn', 'bmfmfmfn..'],                    // frag shell: a ribbed (notched) body that breaks into fragments
+    shrap: ['fss'],                                                      // one fragment: a dark steel sliver
+    sbomb: ['..ggg..', '.gBgGg.', 'ggBgGGg', '.gBggg.', '..ggg..'],      // shock bomb: a round shell with a blue band
+    can: ['sgBgGs', 'sGBGGs', 'sgBggs']                                  // lightning rod / shock net: a short grey canister with a blue band
   };
   const PJ_GLOW = { bolt: 1 };                                            // drawn without the dark outline
   const PJ_TURN = { pellet: 0, mine: 0 };                                 // these do not turn with the flight path
-  const PJ_LEN = { rocket: 8, rocketS: 4 };                               // where the flame sits behind the centre (the shape's length)
+  const PJ_LEN = { rocket: 8, rocketS: 4, 'rocket/nw': 8, 'rocket/no': 8, 'rocket/nb': 8, 'rocket/ny': 8 };   // where the flame sits behind the centre (the shape's length)
   const PJ_TINT = { water: { m: '#bfe6ff', n: '#8ac6ef', w: '#ffffff', b: '#4a8fe0' }, dirt: { m: '#c98a4a', n: '#a06a3a', w: '#e8b070', b: '#6e5038' }, mud: { m: '#8a7a5a', n: '#6e6046', w: '#b0a07a', b: '#4e4434' },
-    fire: { m: '#ff9a3c', n: '#e0524a', w: '#ffe27a', b: '#8a3a2a', g: '#ff9a3c', G: '#ffe27a' }, emp: { m: '#8ad4ff', n: '#4a8fe0', w: '#c8fbff', b: '#3a5a90' }, laser: { G: '#ff7a6a' } };   // lgb: a red seeker stripe
+    fire: { m: '#ff9a3c', n: '#e0524a', w: '#ffe27a', b: '#8a3a2a', g: '#ff9a3c', G: '#ffe27a' }, emp: { m: '#8ad4ff', n: '#4a8fe0', w: '#c8fbff', b: '#3a5a90' }, laser: { G: '#ff7a6a' },   // lgb: a red seeker stripe
+    nw: { r: '#ffffff' }, no: { r: '#ff9a3c' }, nb: { r: '#4a8fe0' }, ny: { r: '#ffce5c' } };   // shower rockets and the finale: the nose says what breaks out
   const PJ_SPR = {}, PJ_KIND = new WeakMap();
   // which sprite a weapon flies as: "shape" or "shape/tint"; any missing field falls back to a plain shell
   function projKind(w) {
     if (!w) return 'shellS';
     let k = PJ_KIND.get(w); if (k) return k;
     const id = w.id || '', r = w.r || 0;
-    k = w.mine ? 'mine' : w.tracer ? 'tracer' : w.pball ? 'pball' : id === 'blaster' ? 'bolt' : id === 'buck' ? 'pellet' : id === 'flech' ? 'dart'
+    k = id === 'sabot' ? 'sabot' : id === 'frag' ? 'frag' : id === 'shrap' ? 'shrap' : id === 'sbomb' ? 'sbomb' : id === 'lrod' || id === 'snet' ? 'can'
+      : id === 'shmirv' ? 'rocket/nw' : id === 'shnap' ? 'rocket/no' : id === 'shshock' ? 'rocket/nb' : id === 'finale' ? 'rocket/ny'
+      : w.mine ? 'mine' : w.tracer ? 'tracer' : w.pball ? 'pball' : id === 'blaster' ? 'bolt' : id === 'buck' ? 'pellet' : id === 'flech' ? 'dart'
       : id === 'rsalvo' ? 'rocketS' : w.rocket || id === 'guided' || id === 'tomahawk' ? 'rocket'
       : id === 'nuke' ? 'nuke2' : id === 'bnuke' ? 'nuke1' : id === 'bomblet' ? 'bomblet' : id === 'napalm' ? 'bomb/fire' : id === 'lgb' ? 'bomb/laser' : id === 'mirv' || id === 'airbomb' || w.bomb ? 'bomb'
       : (r > 20 ? 'shellL' : r > 12 ? 'shellM' : 'shellS') + (w.fill === WATER ? '/water' : w.fill ? '/dirt' : w.mud ? '/mud' : w.napalm ? '/fire' : id === 'emp' ? '/emp' : '');

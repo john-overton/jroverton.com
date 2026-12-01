@@ -1,6 +1,6 @@
   // ---------- computer players ----------
-  function simShot(t, a, p, top) {                                        // top: a MIRV, whose warheads come down under the top of the arc
-    const save = { a: t.a }; t.a = a; const m = muzzle(t), v = speedOf(p); t.a = save.a;
+  function simShot(t, a, p, top, vk) {                                    // top: a MIRV, whose warheads come down under the top of the arc; vk: a faster round (the sabot)
+    const save = { a: t.a }; t.a = a; const m = muzzle(t), v = speedOf(p) * (vk || 1); t.a = save.a;
     const s = { x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, own: t, t: 0 };
     for (let k = 0; k < 900; k++) { const vy0 = s.vy, r = stepShot(s, false); if (top && !r && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { if (s.x < 0 || s.x >= W) return null; s.y = groundAt(s.x, Math.max(0, s.y)); return s; } if (r) return r === 1 ? s : null; }
     return null;
@@ -13,18 +13,18 @@
     if (A.pick === 'near') foes.forEach(function (o) { if (far(o) < far(foe)) foe = o; });                 // walks its fire in on whoever is closest
     else if (A.pick === 'threat') foes.forEach(function (o) { if (o.threat > foe.threat) foe = o; });      // whoever has fired the most, the biggest and the straightest
     else if (A.pick === 'mass') { let bs = -1; foes.forEach(function (o) { let sc = o.threat * 0.02; foes.forEach(function (q) { if (q !== o && Math.abs(q.x - o.x) < 70) sc += 1; }); if (sc > bs) { bs = sc; foe = o; } }); }   // the thickest clump
-    let w = 0; const own = [], dist = far(foe);
+    let w = 0; const own = [], dist = far(foe), aim = scrAim(foe);       // aim: where it thinks foe is (somewhere across a smoke screen it is in: 12d-smoke.js)
     for (let i = 1; i < WEAPONS.length; i++) { const wp = WEAPONS[i]; if (!(t.ammo[i] > 0) || !(wp.ai || (A.mass && wp.mass))) continue; if (wp.emp && !empWorth(t, foe, wp)) continue; if (wp.tracer && (t.beacon || !WEAPONS.some(function (g, gi) { return (g.guided || g.toma) && t.ammo[gi] > 0; }))) continue;   // a tracer only to light the way for something guided
-      if (dist < (wp.nuke ? 60 + wp.r * 1.6 * (+opts.scale || 1) : wp.call === 'broken' ? 170 : wp.call === 'ac130' ? 110 : wp.mass ? 60 : 30)) continue; own.push(i); if (!wp.util) own.push(i, i); }   // every weapon is fair game; the ones that do no harm (dirt, water, diggers) come up a third as often
+      if (wp.minD && dist < wp.minD) continue; if (dist < (wp.nuke ? 60 + wp.r * 1.6 * (+opts.scale || 1) : wp.call === 'broken' ? 170 : wp.call === 'ac130' ? 110 : wp.mass ? 60 : 30)) continue; own.push(i); if (!wp.util) own.push(i, i); }   // every weapon is fair game; the ones that do no harm (dirt, water, diggers) come up a third as often
     if (own.length && rnd() < A.use) { const big = A.mass ? own.filter(function (i) { return WEAPONS[i].mass; }) : []; const pool = big.length ? big : own; w = pool[(rnd() * pool.length) | 0]; }
     if (w && t.beacon && !WEAPONS[w].guided && !WEAPONS[w].toma) { const gw = WEAPONS.findIndex(function (g, gi) { return (g.guided || g.toma) && t.ammo[gi] > 0; }); if (gw > 0) w = gw; }   // a beacon is lit: send the guided round after it
-    if (w && (WEAPONS[w].beam || WEAPONS[w].gun || WEAPONS[w].cone || WEAPONS[w].bore)) { const d = beamAim(t, w, foe, A); if (d) return d; w = 0; }   // beams, the minigun, the cutter and the drill are pointed, not lobbed
-    if (w && (WEAPONS[w].pellets || WEAPONS[w].bolt)) { const d = dfAim(t, w, foe, A); if (d) return d; w = 0; }   // flat fire: laid straight on, or a shell if nothing would reach (09b-direct-fire)
+    if (w && (WEAPONS[w].beam || WEAPONS[w].gun || WEAPONS[w].cone || WEAPONS[w].bore)) { const d = beamAim(t, w, aim, A); if (d) return d; w = 0; }   // beams, the minigun, the cutter and the drill are pointed, not lobbed
+    if (w && (WEAPONS[w].pellets || WEAPONS[w].bolt)) { const d = dfAim(t, w, aim, A); if (d) return d; w = 0; }   // flat fire: laid straight on, or a shell if nothing would reach (09b-direct-fire)
     let best = null, bd = 1e9; const ok = [];
     for (let a = 8; a <= 172; a += 3) for (let p = 20; p <= 100; p += 4) {
-      const s = simShot(t, a, p, w && (WEAPONS[w].mirv || WEAPONS[w].storm)); if (!s) continue;
+      const s = simShot(t, a, p, w && (WEAPONS[w].mirv || WEAPONS[w].storm || WEAPONS[w].elec === 'net' || WEAPONS[w].fwb), w && WEAPONS[w].vk); if (!s) continue;
       const mine = Math.abs(s.x - t.x) < 24 && Math.abs(s.y - t.y) < 24;
-      const d = Math.abs(s.x - foe.x) + Math.abs(s.y - (foe.y - 6)) + (mine ? 500 : 0);
+      const d = Math.abs(s.x - aim.x) + Math.abs(s.y - (foe.y - 6)) + (mine ? 500 : 0);
       if (d < bd) { bd = d; best = { a: a, p: p }; }
       if (d < 14) ok.push({ a: a, p: p });
     }
@@ -38,16 +38,19 @@
   // a straight-line weapon laid on the foe: null if the foe is below the barrel's reach, too far for a short one, or (for what earth stops) behind a hill
   function beamAim(t, w, foe, A) {
     const wp = WEAPONS[w], K = KINDS[t.kind || 0], x0 = t.x, y0 = t.y - K.py * 2, dx = foe.x - x0, dy = (foe.y - 6) - y0, d = Math.sqrt(dx * dx + dy * dy);
+    if (wp.elec === 'prod') return prodAim(t, w, A, x0, y0, dx, dy, d);   // the cattle prod: short, flat at a foe on its own level, stopped by earth (11d-electric.js)
     let a = Math.atan2(-dy, dx) * 180 / Math.PI; if (a < 0 || a > 180 || d < 24) return null;
-    if (wp.cone && d > 66) return null; if (wp.beam && !wp.ray && d > 310) return null;   // the cutter reaches 48 past the muzzle; the lance, at full power, 330 and burns through earth on the way if (wp.bore && d > wp.bore + 30) return null;
+    if (wp.cone && d > 66) return null; if (wp.beam && !wp.ray && d > 310) return null; if (wp.bore && d > wp.bore + 30) return null;   // the cutter reaches 48 past the muzzle; the lance, at full power, 330 and burns through earth on the way; the drill, its own length
     if (wp.gun) { let blocked = 0; for (let q = 22; q < d - 12; q += 3) if (solid(cell(Math.round(x0 + dx * q / d), Math.round(y0 + dy * q / d))) && ++blocked > (wp.gun ? 14 : 4)) return null; }   // bullets want a fairly clear line; the beams burn through earth, the drill is for the hill in the way
     const err = rnd() < A.acc ? 1 : 5; a += (rnd() + rnd() - 1) * err;
     return { a: clamp(Math.round(a), 0, 180), p: wp.beam ? 100 : 70, w: w };
   }
   function aiKit(t) {                                                     // patch up, and raise the best shield it owns
     if (t.hp <= 50) useItem(t, item('health'));
+    if (t.hp < 60 && !scrIn(t)) useItem(t, item('smoke'));               // hurt and out in the open: pop smoke if it has some (12d-smoke.js)
     if (!t.sh) ['sh_heavy', 'sh_med', 'sh_spring', 'canopy', 'sh_light'].some(function (id) { return useItem(t, item(id)); });
     if (!t.pd) useItem(t, item('pdef'));                                  // and point defence for the round, if it has one
+    showAi(t);                                                            // a fireworks show after a kill, or rarely for fun (09e-fireworks-show.js)
   }
   function aiShop(p) {
     const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
@@ -69,6 +72,8 @@
     const p = t.pl; if (!it || !(p.items[it.id] > 0)) return false;
     if (it.shield) { if (t.sh) return false; t.sh = { kind: it.shield, hp: it.hp, max: it.hp, col: it.col, flash: 0.4 }; shRaise(t); }
     else if (it.pd) { if (!pdArm(t, it)) return false; }                  // point defence, carried beside any shield (12c-shields.js)
+    else if (it.smoke) { if (!scrPop(t)) return false; }                  // a smoke screen where it stands, for the rest of the round (12d-smoke.js)
+    else if (it.show) { if (!showStart(t)) return false; }                // a fireworks show, just for show (09e-fireworks-show.js)
     else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 24, y: t.y - 8, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
     else return false;
     p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && (vol ? netOwn(t) : netAuth(cur))) netSend({ k: 'item', tank: t.id, id: it.id }); return true;

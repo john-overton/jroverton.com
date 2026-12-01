@@ -123,6 +123,7 @@
       const h = Math.sqrt(R * R - dx * dx) | 0, y1 = Math.min(cityStreet[px] - 1, y + h);
       for (let py = Math.max(0, y - h); py <= y1; py++) { const i = py * W + px, m = G[i] & 7; if (m === DIRT || m === LOOSE) G[i] = 0; }
     }
+    for (let dx = -R; dx <= R; dx++) { const px = x + dx; if (px < 0 || px >= W) continue; blowColumn(px, dx < 0 ? -1 : 1); erodeColumn(px, dx < 0 ? -1 : 1, 1); }   // the wave goes every way, down as well: what is left of a tower under (or over) the fireball loses its glass and is chipped and charred at full strength
     shocks.push({ x: x, r0: r, t: 0, dur: dur * 0.6, last: R });
     cityOut = 1; outBack = null; darkHills();
   }

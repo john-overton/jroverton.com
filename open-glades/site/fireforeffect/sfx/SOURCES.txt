@@ -401,3 +401,268 @@ w-geyser-soda-1..3.mp3   generated with ElevenLabs sound effects: a bar soda gun
 (review only) geyser-soda-4: Freesound 207562 "open 24oz soda bottle outdoors long fizz explode" by jwsoundfoley, CC0; geyser-soda-5: Freesound 581096 "Fizzy Fill" by magnuswaker, CC0
 w-boil-1..2.mp3          generated with ElevenLabs sound effects: water flash-boiling violently with a burst of steam (Evaporator); trimmed, faded, normalised
 w-disco-riff-1..2.mp3    generated with ElevenLabs music: three-second instrumental disco/funk riffs for the DISCO BOMB; trimmed, faded, normalised
+
+
+# v129: electric weapons, frag, sabot, smoke and fireworks
+# Shipped as sfx/w-<name>.mp3; the full candidate list with sources is below (unshipped ones stay in sfx/review/weapons2/).
+
+Fire for Effect - weapon sound candidates, batch 2 (electric, shells and utility, fireworks).
+Draft for review: nothing here ships until picked by ear.
+All files: 44.1 kHz MP3, mono 96 kb/s (stereo 128 kb/s for rod-strike, shock-blast, fw-break, fw-crackle, fw-finale).
+Processing: high-pass to remove DC offset and sub-rumble, leading silence trimmed (to 3 ms before the first sound above -30 dB
+of the clip's peak), 4 ms fade-in, short fade-out, gain to the loudness shown (EBU R128 integrated, measured with 0.5 s of
+silence appended so short clips can be measured), then a 1.5 ms look-ahead peak limiter so peaks stay at or below about -2 dBFS.
+Short, very spiky clips (single clicks, cracks) measure quieter in LUFS than they sound; the LUFS shown is the measured result.
+Freesound sources are all Creative Commons 0 (public domain), licence checked on each sound page before download.
+Generated clips: ElevenLabs sound generation (model eleven_text_to_sound_v2), 2026-11-30.
+
+candle-pop-1.mp3  (0.3 s)
+   Freesound 675778 "S18-16 Fireworks; roman candle.wav" by craigsmith  https://freesound.org/s/675778/  licence CC0 [from 0.72 s, 0.5 s taken]
+   edits: high-pass 80 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 100ms; gain +8.8 dB to ~-18 LUFS (target -16), limited to -2 dBFS peak
+
+candle-pop-2.mp3  (0.3 s)
+   Freesound 675778 "S18-16 Fireworks; roman candle.wav" by craigsmith  https://freesound.org/s/675778/  licence CC0 [from 2.2 s, 0.5 s taken]
+   edits: high-pass 80 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 100ms; gain +11.2 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+candle-pop-3.mp3  (0.22 s)
+   Freesound 840319 "Firework pops" by Robo9418  https://freesound.org/s/840319/  licence CC0 [from 0.66 s, 0.4 s taken]
+   edits: high-pass 80 Hz (removes DC offset and sub-rumble); trimmed 0.02s lead-in; fade-in 4ms, fade-out 80ms; gain +21.2 dB to ~-19 LUFS (target -16), limited to -2 dBFS peak
+
+candle-pop-4.mp3  (0.3 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.6), prompt: "Roman candle firing one ball: a small sharp hollow pop with a brief fizzing hiss, single"
+   edits: high-pass 80 Hz (removes DC offset and sub-rumble); trimmed 0.03s lead-in; fade-in 4ms, fade-out 100ms; gain +2.3 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+frag-burst-1.mp3  (0.85 s)
+   Freesound 693421 "CTS 7290.wav" by areniporgen  https://freesound.org/s/693421/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain +1.5 dB to ~-16 LUFS (target -14), limited to -2 dBFS peak
+
+frag-burst-2.mp3  (0.85 s)
+   Freesound 520053 "Grenade_Fire_Eplosion_04.wav" by xFromarge1  https://freesound.org/s/520053/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain +1.7 dB to ~-15 LUFS (target -14), limited to -2 dBFS peak
+
+frag-burst-3.mp3  (0.85 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.0, prompt_influence 0.6), prompt: "Fragmentation grenade explosion, sharp hard crack with a quick punch and debris rattle, short tail, outdoor"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain +10.9 dB to ~-17 LUFS (target -14), limited to -2 dBFS peak
+
+fw-break-1.mp3  (1.5 s)
+   Freesound 422079 "single firework.wav" by johnnyguitar01  https://freesound.org/s/422079/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 500ms; gain +11.9 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-break-2.mp3  (1.5 s)
+   Freesound 212684 "Firework Explosion 4" by deleted_user_3544904  https://freesound.org/s/212684/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 500ms; gain +23.7 dB to ~-20 LUFS (target -15), limited to -2 dBFS peak
+
+fw-break-3.mp3  (1.3 s)
+   Freesound 394174 "Single Firework.wav" by morganpurkis  https://freesound.org/s/394174/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.00s lead-in; fade-in 4ms, fade-out 400ms; gain +25.8 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-crackle-1.mp3  (1.59 s)
+   Freesound 750682 "Firework Crackle" by LukaCafuka  https://freesound.org/s/750682/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.08s lead-in; fade-in 4ms, fade-out 400ms; gain +1.6 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+fw-crackle-2.mp3  (1.97 s)
+   Freesound 588198 "Fireworks - Pop Pop Crackle" by el_boss  https://freesound.org/s/588198/  licence CC0 [from 0.72 s]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.02s lead-in; fade-in 4ms, fade-out 400ms; gain +1.5 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+fw-crackle-3.mp3  (2.0 s)
+   Freesound 376656 "NYE Crackle.wav" by LOVEBURD  https://freesound.org/s/376656/  licence CC0 [from 2.0 s, 2.2 s taken]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 80ms, fade-out 400ms; gain +11.2 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+fw-finale-1.mp3  (4.0 s)
+   Freesound 694374 "Fireworks/ Warzone 6" by NearTheAtmoshphere  https://freesound.org/s/694374/  licence CC0 [from 4.65 s, 4.2 s taken]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 20ms, fade-out 800ms; gain -0.6 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-finale-2.mp3  (4.0 s)
+   Freesound 14742 "Shells1.mp3" by Mr Sensible  https://freesound.org/s/14742/  licence CC0 [from 1.45 s, 4.2 s taken]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.01s lead-in; fade-in 4ms, fade-out 800ms; gain -1.8 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-finale-3.mp3  (4.0 s)
+   Freesound 235338 "Fireworks Finale.wav" by jaydawgy  https://freesound.org/s/235338/  licence CC0 [from 50.1 s, 4.2 s taken]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 20ms, fade-out 800ms; gain -5.2 dB to ~-15 LUFS (target -15), limited to -2 dBFS peak
+
+fw-finale-4.mp3  (3.99 s)
+   generated with ElevenLabs sound effects (duration_seconds 4.0, prompt_influence 0.5), prompt: "Firework show finale: dense barrage of several large aerial firework booms in quick succession with crackling glitter showers, outdoor, no crowd"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.01s lead-in; fade-in 4ms, fade-out 800ms; gain +12.9 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-thoomp-1.mp3  (0.4 s)
+   Freesound 543540 "Multi-Shot Firework" by magnuswaker  https://freesound.org/s/543540/  licence CC0 [from 0.46 s, 0.6 s taken]
+   edits: high-pass 60 Hz (removes DC offset and sub-rumble); trimmed 0.02s lead-in; fade-in 4ms, fade-out 150ms; gain +21.8 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-thoomp-2.mp3  (0.45 s)
+   Freesound 209310 "Fireworks BIG SHOT 2" by unfa  https://freesound.org/s/209310/  licence CC0 [0.6 s taken]
+   edits: high-pass 60 Hz (removes DC offset and sub-rumble); trimmed 0.01s lead-in; fade-in 4ms, fade-out 150ms; gain +11.6 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-thoomp-3.mp3  (0.4 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.6), prompt: "Fireworks shell launching from a mortar, deep hollow pop-thump with a short whoosh, single shot"
+   edits: high-pass 60 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 150ms; gain +30.4 dB to ~-21 LUFS (target -15), limited to -2 dBFS peak
+
+fw-thoomp-4.mp3  (0.4 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.7), prompt: "Firework mortar tube launch: a single hollow punchy thoomp as the shell is fired out of a cardboard tube, outdoor, close, no explosion"
+   edits: high-pass 60 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 150ms; gain +30.7 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+fw-whistle-1.mp3  (1.2 s)
+   Freesound 555998 "Whistling Firework" by magnuswaker  https://freesound.org/s/555998/  licence CC0 [1.5 s taken]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain -4.8 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+fw-whistle-2.mp3  (1.2 s)
+   Freesound 186933 "rocket-whistle.wav" by ReadeOnly  https://freesound.org/s/186933/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain -5.1 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+fw-whistle-3.mp3  (0.91 s)
+   Freesound 140725 "whistlingrocket_3.wav" by j1987  https://freesound.org/s/140725/  licence CC0 [1.0 s taken]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.09s lead-in; fade-in 4ms, fade-out 250ms; gain -2.0 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+net-open-1.mp3  (0.75 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.0, prompt_influence 0.6), prompt: "An electric net snapping open: quick whoosh of unfurling mesh with crackling electricity that rises quickly in intensity, ends abruptly"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 150ms; gain -3.3 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+net-open-2.mp3  (0.7 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Energy net launcher deploying: fast airy whoosh and snap, electric crackle building upward in pitch and density"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 200ms; gain -0.2 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+net-open-3.mp3  (0.7 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.7), prompt: "Sci-fi electric trap net bursting open, sharp fwoosh with sparkling rising electrical crackle"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 200ms; gain -7.3 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+net-open-4.mp3  (0.65 s)
+   Freesound 835267 "Gas/Pressure Releasing" by NoTomorrow12  https://freesound.org/s/835267/  licence CC0 [filter highpass=f=400, layer peak -4 dB]
+   Freesound 881280 "Jacobs Ladder Climbing Arc" by Qvantor  https://freesound.org/s/881280/  licence CC0 [from 0.4 s, 0.6 s taken, placed at +0.05 s, layer peak 0 dB]
+   edits: high-pass 100 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 80ms; gain +15.8 dB to ~-18 LUFS (target -16), limited to -2 dBFS peak
+
+net-shock-1.mp3  (1.05 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.2, prompt_influence 0.6), prompt: "Sustained electrocution: a harsh steady high-voltage buzz with irregular crackling sparks and arcs, continuous for the whole clip"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 200ms; gain -9.9 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+net-shock-2.mp3  (1.0 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.2, prompt_influence 0.6), prompt: "Someone trapped in an electrified net, constant loud electrical buzzing and snapping arcs, gritty, no voice"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 250ms; gain -8.7 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+net-shock-3.mp3  (1.0 s)
+   Freesound 398274 "Electricity" by FlashTrauma  https://freesound.org/s/398274/  licence CC0 [from 0.1 s, 1.1 s taken]
+   edits: high-pass 80 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 200ms; gain -3.0 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+net-shock-4.mp3  (1.0 s)
+   Freesound 160421 "Electrical Shock (Zap).wav" by BigKahuna360  https://freesound.org/s/160421/  licence CC0 [from 1.0 s, 1.1 s taken]
+   edits: high-pass 80 Hz (removes DC offset and sub-rumble); fade-in 10ms, fade-out 200ms; gain -5.5 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+prod-zap-1.mp3  (0.28 s)
+   Freesound 264779 "Civilian Stun Gun 1/10s zap" by AnthonyChan0  https://freesound.org/s/264779/  licence CC0
+   edits: high-pass 120 Hz (removes DC offset and sub-rumble); trimmed 0.12s lead-in; fade-in 4ms, fade-out 80ms; gain +20.8 dB to ~-27 LUFS (target -15), limited to -2 dBFS peak
+
+prod-zap-2.mp3  (0.22 s)
+   Freesound 512471 "Electric zap.wav" by michael_grinnell  https://freesound.org/s/512471/  licence CC0
+   edits: high-pass 120 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 60ms; gain +12.6 dB to ~-18 LUFS (target -15), limited to -2 dBFS peak
+
+prod-zap-3.mp3  (0.42 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.7), prompt: "Short nasty close-up electric zap from a cattle prod, harsh high-voltage buzz crackle, abrupt start and stop, dry, single zap"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 80ms; gain -6.0 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+prod-zap-4.mp3  (0.45 s)
+   Freesound 265247 "Civilian Stun Gun 1/2 second zap" by AnthonyChan0  https://freesound.org/s/265247/  licence CC0 [from 0.2 s, 0.6 s taken]
+   edits: high-pass 120 Hz (removes DC offset and sub-rumble); trimmed 0.03s lead-in; fade-in 4ms, fade-out 100ms; gain +19.9 dB to ~-21 LUFS (target -15), limited to -2 dBFS peak
+
+rod-clang-1.mp3  (0.65 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Heavy steel pole shooting upward out of the ground with a fast metallic scrape, then locking into place with a loud solid metal clang and a short ring"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 200ms; gain +10.6 dB to ~-18 LUFS (target -15), limited to -2 dBFS peak
+
+rod-clang-2.mp3  (0.65 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.7, prompt_influence 0.6), prompt: "Metal rod extending rapidly with a sliding swish and then a hard mechanical latch clunk and clang, single event, dry"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.01s lead-in; fade-in 4ms, fade-out 200ms; gain +2.3 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+rod-clang-3.mp3  (0.7 s)
+   Freesound 481789 "Metallic latch release.wav" by Crinkem  https://freesound.org/s/481789/  licence CC0 [layer peak -6 dB]
+   Freesound 386130 "Anvil - Lokomo 125 kg - Hammer on 6mm steel 1 time short" by ldezem  https://freesound.org/s/386130/  licence CC0 [placed at +0.12 s, layer peak 0 dB]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.11s lead-in; fade-in 4ms, fade-out 250ms; gain +11.4 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+rod-strike-1.mp3  (1.25 s)
+   Freesound 417916 "Lightning.wav" by AnusProductions  https://freesound.org/s/417916/  licence CC0 [from 1.1 s, 1.5 s taken]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.01s lead-in; fade-in 4ms, fade-out 500ms; gain -6.2 dB to ~-15 LUFS (target -15), limited to -2 dBFS peak
+
+rod-strike-2.mp3  (1.25 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.5, prompt_influence 0.6), prompt: "A single lightning bolt striking right next to the listener: an extremely sharp loud electric crack like a whip, followed by a short heavy rumble, no rain"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 450ms; gain -7.3 dB to ~-15 LUFS (target -15), limited to -2 dBFS peak
+
+rod-strike-3.mp3  (1.2 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.5, prompt_influence 0.7), prompt: "Very close lightning strike hitting a metal rod: violent snapping electrical crack with sizzle, then a brief deep boom that fades quickly"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 450ms; gain -3.7 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+sabot-fire-1.mp3  (0.75 s)
+   Freesound 127845 "Tank fire Mixed.wav" by GaryQ  https://freesound.org/s/127845/  licence CC0
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain -4.2 dB to ~-15 LUFS (target -14), limited to -2 dBFS peak
+
+sabot-fire-2.mp3  (0.75 s)
+   Freesound 323489 "gun crack 1.wav" by mpallcock  https://freesound.org/s/323489/  licence CC0 [layer peak 0 dB]
+   Freesound 870741 "Cannon Fires, Take 1, Half Speed" by CHallSmith  https://freesound.org/s/870741/  licence CC0 [from 0.05 s, layer peak -2 dB]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain -2.5 dB to ~-15 LUFS (target -14), limited to -2 dBFS peak
+
+sabot-fire-3.mp3  (0.75 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.0, prompt_influence 0.6), prompt: "Tank main gun firing a high-velocity round: an extremely sharp violent supersonic crack with a short deep thump, outdoor, single shot"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain +29.8 dB to ~-15 LUFS (target -14), limited to -2 dBFS peak
+
+sabot-fire-4.mp3  (0.7 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Loud close tank cannon shot, ultra sharp high-velocity crack and blast, short and punchy"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 300ms; gain +33.7 dB to ~-15 LUFS (target -14), limited to -2 dBFS peak
+
+sabot-hit-1.mp3  (0.75 s)
+   Freesound 554012 "2lb sledge on anvil.wav" by itinerantmonk108  https://freesound.org/s/554012/  licence CC0 [0.9 s taken, layer peak 0 dB]
+   Freesound 392975 "Ricochet 2.wav" by morganpurkis  https://freesound.org/s/392975/  licence CC0 [placed at +0.1 s, layer peak -6 dB]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.08s lead-in; fade-in 4ms, fade-out 250ms; gain +15.3 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+sabot-hit-2.mp3  (0.75 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.0, prompt_influence 0.6), prompt: "Heavy armor-piercing penetrator slamming into thick steel armor: loud metal-on-metal clang and crunch followed by a ricochet whine and sparks"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 250ms; gain +22.2 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+sabot-hit-3.mp3  (0.75 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.8, prompt_influence 0.6), prompt: "Hard steel dart hitting a tank hull, huge metallic bang with ringing and a skittering spark ricochet"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 250ms; gain +13.7 dB to ~-16 LUFS (target -15), limited to -2 dBFS peak
+
+shock-blast-1.mp3  (1.45 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.6, prompt_influence 0.6), prompt: "Explosion with a strong electric discharge: deep punchy blast layered with loud high-voltage zaps and crackling arcs that fizzle out"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 450ms; gain -7.6 dB to ~-14 LUFS (target -14), limited to -2 dBFS peak
+
+shock-blast-2.mp3  (1.45 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.6, prompt_influence 0.6), prompt: "Electrical bomb detonation, a big thump and a violent burst of arcing electricity, crackle and sizzle tail"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 450ms; gain -8.3 dB to ~-15 LUFS (target -14), limited to -2 dBFS peak
+
+shock-blast-3.mp3  (1.45 s)
+   Freesound 667660 "crunchy-explosion1.wav" by DeltaCode  https://freesound.org/s/667660/  licence CC0 [layer peak 0 dB]
+   Freesound 403252 "Taser/High Voltage discharge" by The_Chemical_Workshop  https://freesound.org/s/403252/  licence CC0 [from 1.66 s, 0.9 s taken, placed at +0.03 s, layer peak -3 dB]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 450ms; gain -0.7 dB to ~-15 LUFS (target -14), limited to -2 dBFS peak
+
+shock-fizz-1.mp3  (0.2 s)
+   Freesound 94132 "Spark.wav" by BMacZero  https://freesound.org/s/94132/  licence CC0
+   edits: high-pass 150 Hz (removes DC offset and sub-rumble); trimmed 0.14s lead-in; fade-in 4ms, fade-out 100ms; gain +25.0 dB to ~-19 LUFS (target -16), limited to -2 dBFS peak
+
+shock-fizz-2.mp3  (0.4 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.6), prompt: "Small electric fizz and pop, a tiny ball of electricity bursting with a short crackle, light and quick"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 120ms; gain +2.9 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+shock-fizz-3.mp3  (0.4 s)
+   generated with ElevenLabs sound effects (duration_seconds 0.5, prompt_influence 0.5), prompt: "Small electric spark burst: a quick crackling zap pop with a short sizzle, loud and close"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 120ms; gain -4.4 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+shrapnel-1.mp3  (0.6 s)
+   Freesound 392975 "Ricochet 2.wav" by morganpurkis  https://freesound.org/s/392975/  licence CC0
+   edits: high-pass 150 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 200ms; gain -1.6 dB to ~-18 LUFS (target -16), limited to -2 dBFS peak
+
+shrapnel-2.mp3  (0.6 s)
+   Freesound 345413 "Bullet_Ricochet_01" by Artmasterrich  https://freesound.org/s/345413/  licence CC0
+   edits: high-pass 150 Hz (removes DC offset and sub-rumble); trimmed 0.05s lead-in; fade-in 4ms, fade-out 150ms; gain +14.0 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+shrapnel-3.mp3  (0.65 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.0, prompt_influence 0.6), prompt: "Several metal fragments whizzing and zinging past the listener at high speed, quick ricochet whines, no explosion"
+   edits: high-pass 150 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 200ms; gain +14.2 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+smoke-pop-1.mp3  (1.5 s)
+   Freesound 882264 "Cork Pop" by Qvantor  https://freesound.org/s/882264/  licence CC0 [0.3 s taken, layer peak 0 dB]
+   Freesound 551429 "Gas Grenade.wav" by Themiwa100  https://freesound.org/s/551429/  licence CC0 [1.6 s taken, placed at +0.06 s, layer peak -8 dB]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 500ms; gain +4.2 dB to ~-17 LUFS (target -16), limited to -2 dBFS peak
+
+smoke-pop-2.mp3  (1.5 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.6, prompt_influence 0.6), prompt: "Smoke grenade going off: a small muffled pop followed by a steady loud hiss of gas venting out"
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); fade-in 4ms, fade-out 400ms; gain +2.5 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak
+
+smoke-pop-3.mp3  (1.08 s)
+   generated with ElevenLabs sound effects (duration_seconds 1.6, prompt_influence 0.6), prompt: "A sharp pop of a smoke canister igniting, then immediately a loud pressurized gas hiss that continues" [0.15 s taken]
+   generated with ElevenLabs sound effects (duration_seconds 1.6, prompt_influence 0.6), prompt: "A sharp pop of a smoke canister igniting, then immediately a loud pressurized gas hiss that continues" [from 0.62 s, placed at +0.1 s]
+   edits: high-pass 40 Hz (removes DC offset and sub-rumble); trimmed 0.00s lead-in; fade-in 4ms, fade-out 300ms; gain -7.8 dB to ~-16 LUFS (target -16), limited to -2 dBFS peak

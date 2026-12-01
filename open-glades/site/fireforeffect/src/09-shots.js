@@ -13,7 +13,7 @@
     shoot(t);
   }
   function shoot(t) {                                                     // t's gun goes off, as it is aimed (fire, and each gun of a volley)
-    const w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p);
+    const w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p) * (w.vk || 1);   // vk: a faster round (the sabot), here, in the aim guide and in simShot
     t.threat += 1 + (w.cost || 0) / 1500; if (!vol || Math.random() * vol.grp.length < 2) say(t, pick(SAY_FIRE), '');   // a volley: a couple of them say something, not the whole line at once
     if (t.ammo[t.w] !== Infinity) t.ammo[t.w]--;
     closePicker();
@@ -25,13 +25,14 @@
     if (w.pellets || w.ray) { if (t.beacon) t.beacon.spent = true; dfFire(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // shotguns and the mini ion gun (09b-direct-fire)
     if (w.cone) { if (t.beacon) t.beacon.spent = true; plasma(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
     if (w.bore) { if (t.beacon) t.beacon.spent = true; boreStart(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the tunneler drills from the muzzle (11b-diggers.js)
+    if (w.elec === 'prod') { prodFire(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the cattle prod's short bolt (11d-electric.js)
     if (w.beam) { lance(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
     if (w.toma || w.lgb) { airFire(t, w, m, v); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the Tomahawk, and the laser guided bomb's marker (10c-air.js)
     if (w.tracer) t.trace = []; else if (t.beacon) t.beacon.spent = true;
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: w, own: t, t: 0, wet: false });
     for (let i = 0; i < 12; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
     for (let i = 0; i < 4; i++) smoke(m.x + m.c * i * 2, m.y - m.s * i * 2, 2 + rnd() * 2, 0.6 + rnd() * 0.5, m.c * (14 - i * 3), -m.s * (14 - i * 3) - 4, i * 0.03);
-    light(m.x, m.y, 26, 0.14); snd(w.tracer ? 'ping' : 'fire', w.r > 18); if (AU) AU.whistle(0);
+    light(m.x, m.y, 26, 0.14); snd(w.tracer ? 'ping' : w.kin ? 'sabotfire' : 'fire', w.r > 18); if (AU) AU.whistle(0);
     state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on');
   }
   function hitsTank(x, y, s) {
@@ -157,6 +158,8 @@
       }
       const vy0 = s.vy, vx0 = s.vx, r = s.roll ? stepRoll(s) : s.dig ? stepDig(s) : stepShot(s, true);
       if (r === 0 && s.w.mirv && !s.kid && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { shots.splice(i, 1); mirvSplit(s); continue; }   // MIRV: the warheads go at the top of the arc, not straight out of a flat barrel (09c-mirv-cluster)
+      if (r === 0 && s.w.fwb && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { shots.splice(i, 1); fwBreak(s.x, s.y, s.w, s, 1); continue; }   // a firework shower breaks at the top of its arc (09d-fireworks.js)
+      if (r === 0 && s.w.elec === 'net' && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { shots.splice(i, 1); snetOpen(s.x, s.y, s, 1); continue; }   // the shock net opens at the top of its arc (11d-electric.js)
       if (r === 0 && s.w.split && !s.kid && vy0 <= 0 && s.vy > 0) {   // a cluster breaks up at the top of its arc
         shots.splice(i, 1); const n = s.w.split + (s.w.mines || 0);
         for (let k = 0; k < n; k++) shots.push({ x: s.x, y: s.y, vx: s.vx * (0.62 + k * 0.76 / (n - 1)), vy: -14 + k * 28 / (n - 1), w: s.w.kidMine || (s.w.mines && k % 3 === 1) ? MINE : s.w, own: s.own, t: 1, kid: true, wet: false });
@@ -167,7 +170,7 @@
       if (r === 0) {
         if (s.roll || s.dig) continue;
         if (s.w.tracer) { if (tickN & 1) s.own.trace.push(Math.round(s.x), Math.round(s.y)); }
-        else if ((tickN & 1) === 0) sparks.push({ x: s.x, y: s.y, vx: 0, vy: -4, life: 0.35, col: s.wet ? '#bfe6ff' : '#d8d2e8', g: 0 });
+        else if ((tickN & 1) === 0 && !s.w.fwk) sparks.push({ x: s.x, y: s.y, vx: 0, vy: -4, life: 0.35, col: s.wet ? '#bfe6ff' : '#d8d2e8', g: 0 });
         continue;
       }
       if (r === 1 && !s.roll && !s.dig && !hitsTank(s.x, s.y, s)) {          // struck the ground: some shells are only getting started
@@ -199,6 +202,7 @@
     }
     if (salvo.next > 0) return false;
     if (dfVolley(t, salvo)) return salvo.left <= 0;                                      // rockets, plasma balls and blaster bolts (09b-direct-fire)
+    if (fwVolley(t, salvo)) return salvo.left <= 0;                       // roman candle balls (09d-fireworks.js)
     const m = muzzle(t), v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.02);   // each shell within 2% of the set power
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: salvo.w, own: t, t: 0, wet: false, kid: true });
     for (let i = 0; i < 7; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);

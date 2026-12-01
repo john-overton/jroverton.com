@@ -191,7 +191,7 @@
   // drawn over the field (16-drawing.js): a tick over every tank whose shot is locked in; true if cur gets the usual marker
   function volMarks() {
     for (let i = 0; i < vol.grp.length; i++) {
-      const t = vol.grp[i], P = vol.plans[t.id]; if (!t.alive || !P || !P.ready) continue;
+      const t = vol.grp[i], P = vol.plans[t.id]; if (!t.alive || !P || !P.ready || scrHid(t)) continue;   // scrHid: in smoke, no tick to give it away (12d-smoke.js)
       const x = t.x - camXi, y = t.y - camYi - KINDS[t.kind || 0].hh * 2 - 22;
       cx.fillStyle = '#141226'; cx.fillRect(x - 6, y - 1, 13, 10);
       cx.fillStyle = '#7dff5a'; cx.fillRect(x - 4, y + 4, 2, 2); cx.fillRect(x - 2, y + 5, 2, 2); cx.fillRect(x, y + 3, 2, 2); cx.fillRect(x + 2, y + 1, 2, 2); cx.fillRect(x + 4, y, 1, 2);   // a little green tick

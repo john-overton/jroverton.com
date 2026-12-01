@@ -7,7 +7,7 @@
     const K = S / DPR, Z = pxK(); let h = '';
     for (let i = says.length - 1; i >= 0; i--) {
       const q = says[i]; q.t += dt; if (q.t > q.dur) { says.splice(i, 1); continue; }
-      if (q.tank.alive) { q.x = q.tank.x; q.y = q.tank.y; }
+      if (q.tank.alive) { q.x = scrHid(q.tank) ? scrMarkX(q.tank) : q.tank.x; q.y = q.tank.y; }   // a tank in smoke speaks from the middle of the cloud, not from where it really is
       const rise = q.kind === 'pay' ? 64 + q.t * 5 : q.kind === 'die' ? 40 + q.t * 7 : 62, op = q.t < 0.15 ? q.t / 0.15 : q.t > q.dur - 0.5 ? (q.dur - q.t) / 0.5 : 1;
       const sx = clamp((q.x - camXi - camOX) * Z, 150, window.innerWidth - 150), sy = Math.max(64, (q.y - camYi - camOY) * Z - rise * K);
       h += '<div class="say ' + q.kind + '" style="left:' + sx.toFixed(1) + 'px;top:' + sy.toFixed(1) + 'px;opacity:' + op.toFixed(2) + (q.col ? ';color:' + q.col : '') + '">' + q.text + '</div>';

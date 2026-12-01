@@ -15,7 +15,7 @@
         t.burn += n * 0.0006; if (t.burn >= 3) { if (vol) blame = fireOwner(t); damage(t, t.burn | 0); t.burn -= t.burn | 0; }
       }
       if (support(t) < 6 && t.y < H - FLOOR) {
-        falling = true; if (!t.chute && t.fall > 7 && t.pl.items.chute > 0) { t.chute = true; t.pl.items.chute--; snd('weapon'); }
+        falling = true; if (!t.chute && t.hp > 0 && t.fall > 7 && t.pl.items.chute > 0) { t.chute = true; t.pl.items.chute--; snd('weapon'); }
         t.vy = Math.min(t.vy + GRAV * DT, t.chute ? 26 : 200); t.fy = (t.fy || 0) + t.vy * DT;
         while (t.fy >= 1 && support(t) < 6 && t.y < H - FLOOR) { t.y++; t.fy--; t.fall++; }
       } else if (t.vy) {

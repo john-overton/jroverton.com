@@ -61,7 +61,20 @@
     gnull: '..y......y...yyy....yyy.y.y.y..y.y.y..y.uuuu.y....yuppppu......upwwppu.....uppwppu.....upppppu......uppuu........uu.......u.u..u.u.....u....u...',
     tcloud: '....gggg......ggwwwwgg...gwwwwwwwgg.gggwwwggggggkddddddddddk.kkkkkkkkkk...b..yy..b......yy....b..b.yyyy..........yy..b....b.yy..........y...b...',
     portal: '...w.w.w......w......w...w........w..bbb....ooo.bcccb..oyyyobc.cb..oy.yobc.cb..oy.yobc.cb..oy.yobc.cb..oy.yobcccb..oyyyo.bbb....ooo.............',
-    pdef: '.........o..........oyo........y.o........y..........gd........kgd........kgggk......kgwggdk.....kgggggk......kdddk......kkkkkkk....kdddddddk...'   // point defence: a little turret shooting down a shell
+    pdef: '.........o..........oyo........y.o........y..........gd........kgd........kgggk......kgwggdk.....kgggggk......kdddk......kkkkkkk....kdddddddk...',   // point defence: a little turret shooting down a shell
+    frag: 'd....k.....d.g..kg...gd..........g....kk.kk.kk....kgyoyykg..kg.yowwoy.gk.g.oywwyo.d...kgyooykg....kk.kk.kk....g..........dg...gk..d.d.....k....g',   // a shell bursting, fragments flying out
+    sabot: '..........yw..........wy.........wg...kkk...wg....kggk.wg......kk.wg.........wg.kk......wg.kggk....wg...kkk..ddg.........ddd.........d..........',   // a long-rod dart shedding its petals
+    candle: '.......pp..........pp.........y..........nn..........nn..........o..........kkkk........krrk........kwwk........krrk........kwwk........kkkk....',   // a tube throwing coloured balls
+    shmirv: '..g..gg..g.....g.ww.g....ggwwwwwwgg....g.ww.g.....g..gg..g...............g.....g.....w.....w........g.....g.....w.....w...g.....g.....w.....w...',   // a firework break raining white bomblets
+    shnap: '..o..oo..o.....o.yy.o....ooyywwyyoo....o.yy.o.....o..oo..o...............r.....r.....o.....o........r.....r.....o.....o...r.....r.....o.....o...',   // a break raining flame drops
+    shshock: '..b..bb..b.....b.cc.b....bbccwwccbb....b.cc.b.....b..bb..b...............c.....c....c.....c......w..c..w..c....c.....c......w.c...w......c......',   // a break raining sparks
+    finale: '.p.p....u.u...w..y.y.w...p.p..w..u.u.....y.y......o...........o...o..o........o..o....o.......o..kkk.kkk.kkk.krk.kbk.knk.kwk.kwk.kwk.kkk.kkk.kkk',   // three tubes, three bursts
+    prod: '.....................y.....................kgggw.......k..c.kkkkk..k.w..ktttkddk..c.kkkkk..k.w.........k..c........kgggw.........y..............',   // a two-pronged prod, a spark between the prongs
+    lrod: '....yy.........yy.........yyyyy..........yy.......y...w.y.........grrr........grr.........gr..........g...........g.........kkkkk...mmmmmmmmmmmm',   // a pole with a flag, struck by a bolt
+    snet: '...y....c....c..........kgggwgggwggk.g..g..cg.g..g..g..g..g..wgggwgggggw..g..cw..g....g..g...g....wggggwggw....g..g..g.....kgggggk...y.......c..',   // a wide net with sparks
+    sbomb: '.........yoy........kk......kkkk.......kddcck.....kgdccddk...kgdcwddddk..kdccwccddk..kddddcdddk..kdddccdddk...kdccdddk.....kcdddk.......kkkk....',   // a round bomb with a bolt on it
+    smoke: '.....gggg......ggwwwgg....gwwwgwwgg..gwwggggwgd...ggggddgd.....gddd.......kkkk........kyyk........knnk........knnk........knnk........kkkk......',   // a smoke canister
+    show: '..y..p..c...y..p.w.c..u..p..www..u....wwwywww....c..www..y..c..u.w.p..y...u..o..p........o.......rk.bk.rk.bk.mk.mk.mk.mk.mk.mk.mk.mkdddddddddddd'   // a rack of tubes, a burst over it
   };
   const ICON = {};
   (function () {

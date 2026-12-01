@@ -155,7 +155,7 @@
     return { full: !!full, W: W, g: packG(full), wind: wind, cur: cur, round: round,
       tanks: tanks.map(function (t) { return { id: t.id, x: t.x, y: t.y, a: t.a, p: t.p, w: t.w, hp: t.hp, alive: t.alive, cpu: t.cpu, ai: t.ai, sh: t.sh ? { kind: t.sh.kind, hp: t.sh.hp, max: t.sh.max, col: t.sh.col, flash: 0 } : null, pd: t.pd ? { left: t.pd.left } : null, beacon: t.beacon, emp: t.emp || 0 }; }),
       players: players.map(function (p) { return { id: p.id, name: p.name || null, money: p.money, earned: p.earned, got: p.got, kills: p.kills, wins: p.wins, fuel: p.fuel, items: p.items, cpu: p.cpu, mode: p.mode, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }; }),
-      mines: mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: m.own ? m.own.id : -1 }; }) };
+      mines: mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: m.own ? m.own.id : -1 }; }), screens: scrSnap() };   // screens: smoke screens (12d-smoke.js)
   }
   function snapLoad(sn) {
     const byId = function (list, id) { for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; };
@@ -172,7 +172,7 @@
       if (t.alive && !d.alive) { booms.push({ x: t.x, y: t.y - 6, r: 18, t: 0, kind: 'fire' }); snd('death', 13); say(t, pick(SAY_DIE), 'die'); }
       t.x = d.x; t.y = d.y; t.a = d.a; t.p = d.p; t.w = d.w; t.hp = d.hp; t.alive = d.alive; t.cpu = d.cpu; t.ai = d.ai; t.sh = d.sh; t.pd = d.pd || null; t.beacon = d.beacon; t.emp = d.emp || 0; t.ammo = t.pl.ammo; t.vy = 0; t.fy = 0; t.fall = 0; t.chute = false;
     });
-    mines = sn.mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: byId(tanks, m.own) }; });
+    mines = sn.mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: byId(tanks, m.own) }; }); scrLoad(sn.screens);   // smoke screens (12d-smoke.js)
     hudDirty = true; if (sn.full) snapCam();
   }
   function netKitDone() {

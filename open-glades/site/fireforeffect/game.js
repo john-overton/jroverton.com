@@ -37,13 +37,20 @@
   const WEAPONS = [
     { id: 'shell', name: 'SHELL', ammo: Infinity, r: 10, dmg: 32, ai: true },
     { id: 'heavy', name: 'HEAVY SHELL', ammo: 2, r: 21, dmg: 62, rock: true, ai: true },
+    { id: 'frag', name: 'FRAG SHELL', ammo: 2, r: 10, dmg: 32, frag: 20, ai: true },   // frag: pieces of shrapnel thrown out (11e-frag-sabot.js)
+    { id: 'sabot', name: 'SABOT', ammo: 2, dmg: 90, kin: true, vk: 1.6, ai: true },   // kin: a dart, no blast; vk: launched 1.6x as fast as a shell (11e-frag-sabot.js)
     { id: 'bnuke', name: 'BABY NUKE', ammo: 1, r: 32, dmg: 88, nuke: 1, ai: true },
     { id: 'nuke', name: 'NUKE', ammo: 1, r: 50, dmg: 125, nuke: 2, ai: true },
     { id: 'cluster', name: 'CLUSTER', ammo: 2, r: 7, dmg: 20, skeet: 8, slug: 12, ai: true },
     { id: 'mirv', name: 'MIRV', ammo: 1, r: 21, dmg: 52, mirv: 5, nuke: 0.5, ai: true },
+    { id: 'shmirv', name: 'SHOWER MIRV', ammo: 1, r: 10, dmg: 24, fwk: 'rocket', fwb: 'phos', minD: 150, ai: true },   // fwb: breaks at the top of its arc into a shower (09d-fireworks.js); minD: the AI keeps it for foes at least this far off
+    { id: 'shnap', name: 'SHOWER NAPALM', ammo: 1, r: 6, dmg: 10, fwk: 'rocket', fwb: 'spray', minD: 150, ai: true },
+    { id: 'shshock', name: 'SHOWER SHOCK', ammo: 1, r: 8, dmg: 16, energy: true, fwk: 'rocket', fwb: 'shock', minD: 150, ai: true },
+    { id: 'finale', name: 'FINALE', ammo: 1, r: 8, fwk: 'can', minD: 150, ai: true },   // fwk: a firework, drawn and handled in 09d-fireworks.js
     { id: 'area', name: 'AREA DENIAL', ammo: 1, r: 8, dmg: 20, split: 5, mines: 3, ai: true },
     { id: 'layer', name: 'MINE LAYER', ammo: 1, r: 11, dmg: 34, split: 3, kidMine: true, ai: true },
     { id: 'barrage', name: 'BARRAGE', ammo: 1, r: 10, dmg: 26, salvo: 8, ai: true },
+    { id: 'candle', name: 'ROMAN CANDLE', ammo: 1, r: 10, dmg: 22, salvo: 6, gap: 0.22, fwk: 'candle', ai: true },
     { id: 'rsalvo', name: 'ROCKET SALVO', ammo: 1, r: 5, dmg: 13, salvo: 20, rocket: true, fan: 15, gap: 0.06, ai: true },
     { id: 'rbarr', name: 'ROCKET BARRAGE', ammo: 1, r: 10, dmg: 26, salvo: 8, rocket: true, fan: 15, gap: 0.1, ai: true },
     { id: 'pcannon', name: 'PLASMA CANNON', ammo: 1, r: 15, dmg: 46, salvo: 4, pball: true, gap: 0.24, energy: true, ai: true },
@@ -72,6 +79,10 @@
     { id: 'minigun', name: 'MINIGUN', ammo: 1, gun: 3, ai: true },
     { id: 'lance', name: 'LANCE', ammo: 2, dmg: 45, beam: true, energy: true, ai: true },
     { id: 'emp', name: 'EMP CANNON', ammo: 1, r: 21, dmg: 0, ai: true, energy: true, emp: true },   // emp: no crater, no damage; tanks in the ring skip a turn (11c-emp-portal.js)
+    { id: 'prod', name: 'CATTLE PROD', ammo: 2, dmg: 40, beam: true, elec: 'prod', energy: true, ai: true },   // beam: pointed, not lobbed (aim guide, AI, cook-offs); elec: what it does (11d-electric.js)
+    { id: 'lrod', name: 'LIGHTNING ROD', ammo: 1, dmg: 14, elec: 'rod', energy: true, ai: true },   // dmg: per strike, five strikes
+    { id: 'snet', name: 'SHOCK NET', ammo: 1, dmg: 34, elec: 'net', energy: true, ai: true },
+    { id: 'sbomb', name: 'SHOCK BOMB', ammo: 2, r: 15, dmg: 40, elec: 'bomb', energy: true, ai: true },
     { id: 'inferno', name: 'INFERNO', ammo: 2, r: 6, dmg: 10, napalm: 9, ai: true },
     { id: 'excav', name: 'EXCAVATOR', ammo: 2, r: 24, dust: true, ai: true, util: true },
     { id: 'excav2', name: 'EXCAVATOR MK2', ammo: 2, r: 10, dust: true, dk: 'shaft', shaft: 15, ai: true, util: true },   // shaft: the cone's angle, opening straight up
@@ -89,7 +100,7 @@
     { id: 'tracer', name: 'TRACER', ammo: 10, tracer: true, ai: true, util: true }
   ];
   const COST = { heavy: 1500, bnuke: 5000, nuke: 12000, cluster: 1500, mirv: 9000, area: 3000, layer: 2000, barrage: 6000, scatter: 2000, disco: 3500, skipper: 1200, roller: 1500, digger: 1500, buster: 4000, drone: 3500, guided: 3000, air: 5000, rod: 9000, ion: 8000, broken: 14000, plasma: 2000, minigun: 4000, lance: 2500, inferno: 2500, excav: 800, dirt: 500, mover: 1200, mother: 2500, mud: 600, rain: 600, tracer: 100,
-    rsalvo: 4500, rbarr: 6000, pcannon: 5500, buck: 1800, flech: 1500, blaster: 2000, hog: 2500, quake: 8000, tomahawk: 4500, lgb: 3500, ac130: 9000, mion: 6000, emp: 3500, excav2: 600, excav3: 1500, tunnel: 800, gnull: 2500, tcloud: 6000, evap: 800, portal: 7000 };
+    rsalvo: 4500, rbarr: 6000, pcannon: 5500, buck: 1800, flech: 1500, blaster: 2000, hog: 2500, quake: 8000, tomahawk: 4500, lgb: 3500, ac130: 9000, mion: 6000, emp: 3500, excav2: 600, excav3: 1500, tunnel: 800, gnull: 2500, tcloud: 6000, evap: 800, frag: 2000, sabot: 2500, candle: 3000, shmirv: 7000, shnap: 5000, shshock: 6000, finale: 15000, prod: 1200, lrod: 3500, snet: 4000, sbomb: 3000, portal: 7000 };
   WEAPONS.forEach(function (w) { w.cost = COST[w.id] || 0; w.mass = ['bnuke', 'nuke', 'mirv', 'barrage', 'cluster', 'scatter', 'disco', 'area', 'air'].indexOf(w.id) >= 0; });
   // in the Jello Bowl the earth weapons are dessert: same weapons, other names (the shop only knows if the biome is set to Jello, not when it is random)
   const JELLO_NAMES = { dirt: 'JELLO SHOT', mover: 'BOWL O JELLO', mother: 'JELLO EVERYWHERE', mud: 'OREO CRUMBLES' };
@@ -105,6 +116,8 @@
     { id: 'sh_heavy', name: 'ENERGY SHIELD', cost: 6000, shield: 'energy', hp: 160, col: '#ffce5c' },
     { id: 'canopy', name: 'CANOPY PLATFORM', cost: 600, shield: 'canopy', hp: 1, col: '#c8ccd8' },
     { id: 'pdef', name: 'POINT DEFENSE', cost: 3000, pd: 5, col: '#ff9a3c' },
+    { id: 'smoke', name: 'POP SMOKE', cost: 1200, smoke: true, col: '#9aa0a8' },
+    { id: 'show', name: 'FIREWORKS SHOW', cost: 1000, show: true, col: '#ffe14f' },   // just for show: two racks and 30 s of fireworks, harming nothing (09e-fireworks-show.js)
     { id: 'chute', name: 'PARACHUTE', cost: 800, passive: true },
     { id: 'health', name: 'HEALTH PACK', cost: 2500, heal: 50 },
     { id: 'fuel', name: 'FUEL +50', cost: 500, fuel: 50 }
@@ -992,6 +1005,7 @@
       const h = Math.sqrt(R * R - dx * dx) | 0, y1 = Math.min(cityStreet[px] - 1, y + h);
       for (let py = Math.max(0, y - h); py <= y1; py++) { const i = py * W + px, m = G[i] & 7; if (m === DIRT || m === LOOSE) G[i] = 0; }
     }
+    for (let dx = -R; dx <= R; dx++) { const px = x + dx; if (px < 0 || px >= W) continue; blowColumn(px, dx < 0 ? -1 : 1); erodeColumn(px, dx < 0 ? -1 : 1, 1); }   // the wave goes every way, down as well: what is left of a tower under (or over) the fireball loses its glass and is chipped and charred at full strength
     shocks.push({ x: x, r0: r, t: 0, dur: dur * 0.6, last: R });
     cityOut = 1; outBack = null; darkHills();
   }
@@ -1278,7 +1292,7 @@
   // drawn over the field (16-drawing.js): a tick over every tank whose shot is locked in; true if cur gets the usual marker
   function volMarks() {
     for (let i = 0; i < vol.grp.length; i++) {
-      const t = vol.grp[i], P = vol.plans[t.id]; if (!t.alive || !P || !P.ready) continue;
+      const t = vol.grp[i], P = vol.plans[t.id]; if (!t.alive || !P || !P.ready || scrHid(t)) continue;   // scrHid: in smoke, no tick to give it away (12d-smoke.js)
       const x = t.x - camXi, y = t.y - camYi - KINDS[t.kind || 0].hh * 2 - 22;
       cx.fillStyle = '#141226'; cx.fillRect(x - 6, y - 1, 13, 10);
       cx.fillStyle = '#7dff5a'; cx.fillRect(x - 4, y + 4, 2, 2); cx.fillRect(x - 2, y + 5, 2, 2); cx.fillRect(x, y + 3, 2, 2); cx.fillRect(x + 2, y + 1, 2, 2); cx.fillRect(x + 4, y, 1, 2);   // a little green tick
@@ -1382,8 +1396,8 @@
         burn: 0, trace: null, beacon: null, ammo: pl.ammo });
     });
     tanks.sort(function (a, b) { return a.id - b.id; });
-    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = [];
-    wind = Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
+    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = []; screens.length = 0;   // screens: smoke lasts the round (12d-smoke.js)
+    wind =Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
     buildTankHud(); if (volMode()) volStart(); else beginTurn(0); camReset(); snd('start'); amb();   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js)
     el('env').textContent = envLabel();
   }
@@ -1756,6 +1770,538 @@
       drawProjectile(cx, SFW_P, x, y);
     }
   }
+  // ---------- fireworks: the ROMAN CANDLE, the SHOWER MIRV, SHOWER NAPALM and SHOWER SHOCK, and the FINALE ----------
+  // ROMAN CANDLE (w.salvo + fwk 'candle'): six coloured balls out of the barrel one after another (fwVolley, from salvoStep); each lands as
+  //   a small shell with a star-burst of its own colour on top.
+  // The SHOWERS (w.fwb): a rocket that breaks at the top of its arc (updateShots calls fwBreak) into a big star-burst and a shower of
+  //   little munitions fanned out to land spread under the break: white-hot phosphorus bomblets, molten napalm sprays, or shock balls.
+  //   One that strikes something on the way up breaks there, tighter (fwBurst).
+  // FINALE (fwk 'can'): a canister lands, throws a tube out to either side, and the three tubes fire a show over about five seconds
+  //   (candle balls, a shower-MIRV break and a shower-napalm break each, smaller than the real ones), then one big break over the middle.
+  // Everything that does harm is an ordinary shell in `shots` (shields, jello, walls, the camera, point defence all work), drawn here
+  // (16-drawing skips any shell whose weapon has fwk). The stars of a break (fwStars) and their trails are looks only: they carry on into
+  // the next turn like sparks and never hold the flight. fws (the finale's canister and tubes) does hold it. Nothing lives across turns.
+  let fwStars = [], fwFl = [], fws = [], fwFade = 0, fwCrT = -1, fwBig = false;          // stars of the breaks; flashes (and crackle due); finales at work; how long fading trail sparks remain; the last crackle
+  const FW_R = Math.random;                                               // looks only (stars, trails, glints), so off the shared dice
+  const FW_CAP = 700, FW_MAXSTAR = 220;                                   // trail sparks stop at 700 of the 900, leaving room for the blasts; stars on screen at once
+  const FW_GOLD = ['#ffffff', '#fff3c4', '#ffe27a', '#ffce5c', '#c8963c'], FW_ICE = ['#ffffff', '#c8fbff', '#8ad4ff', '#4ff0ff', '#4a8fe0'], FW_EMBER = ['#ffffff', '#ffe27a', '#ff9a3c', '#e0524a', '#a03a2a'];
+  const FW_HOT = ['#ff4f4f', '#ff8a3c', '#ffb03c', '#ffe27a'], FW_SHOCKC = ['#ffffff', '#c8fbff', '#4ff0ff', '#8ad4ff', '#b06bff'];
+  const FW_PHOS = []; for (let r = 5; r <= 10; r++) FW_PHOS.push({ id: 'phos', r: r, dmg: 12 + (r - 5) * 2.4, fwk: 'phos' });   // half-shell to shell: r 5..10, dmg 12..24
+  const FW_SPRAY = { id: 'spray', r: 3, dmg: 3, fwk: 'spray' }, FW_SBALL = { id: 'sball', r: 3, fwk: 'sball', energy: true };   // a molten napalm drop (lays a patch of fire); a shock ball (no blast, a shock)
+  const FW_FM = { id: 'fwrock', r: 4, fwk: 'rocket', fwb: 'phos', fin: true }, FW_FN = { id: 'fwrock', r: 4, fwk: 'rocket', fwb: 'spray', fin: true }, FW_BIG = { id: 'fwrock', r: 4, fwk: 'rocket', fwb: 'big', fin: true };   // the finale's own rockets: smaller showers; the last big break
+  const FW_CW = WEAPONS.filter(function (w) { return w.id === 'candle'; })[0];   // the finale's tubes fire real candle balls
+  const FW_PALS = new Map();
+  function fwMix(a, b, k) { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16), f = function (s) { const u = x >> s & 255, v = y >> s & 255; return ('0' + Math.round(u + (v - u) * k).toString(16)).slice(-2); }; return '#' + f(16) + f(8) + f(0); }
+  function fwPal(c) { let p = FW_PALS.get(c); if (!p) { p = [fwMix(c, '#ffffff', 0.3), c, c, c, fwMix(c, '#000000', 0.25), fwMix(c, '#000000', 0.45)]; FW_PALS.set(c, p); } return p; }   // a trail spark's colours as it ages: white-hot, its colour, dimming
+  function fwSpark(x, y, vx, vy, life, pal, g, gl) {                    // a trail spark that fades through pal (fwTick recolours it); gl: glitters white now and then
+    if (sparks.length >= FW_CAP) return;
+    sparks.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, col: pal[0], fc: pal, g: g, gl: gl ? 1 : 0 }); if (life > fwFade) fwFade = life;
+  }
+  function fwKid(s, o) { o.own = s ? s.own || null : null; if (s && s.by !== undefined) o.by = s.by; return o; }   // a sub-munition keeps its firer (and a cook-off's killer) for the credit
+  // ---- launching ----
+  function fwVolley(t, sv) {                                              // one ball of a roman candle (salvoStep); false if this salvo is not one
+    const w = sv.w; if (w.fwk !== 'candle') return false;
+    const m = muzzle(t), n = w.salvo - sv.left, a = (t.a + (rnd() * 2 - 1) * 2) * Math.PI / 180, v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.03);   // each ball within 3% of the power and 2 degrees of the aim
+    const hue = n % NEON.length, c = Math.cos(a), s = Math.sin(a), col = NEON[hue];
+    shots.push({ x: m.x, y: m.y, vx: c * v, vy: -s * v, w: w, own: t, t: 0, wet: false, kid: true, hue: hue });
+    for (let i = 0; i < 9; i++) fwSpark(m.x, m.y, c * (30 + FW_R() * 60) + (FW_R() - 0.5) * 40, -s * (30 + FW_R() * 60) + (FW_R() - 0.5) * 40, 0.3 + FW_R() * 0.3, fwPal(col), 0.3, i & 1);
+    smoke(m.x, m.y, 1.5 + FW_R() * 1.5, 0.5 + FW_R() * 0.4, c * 10, -s * 10 - 4);
+    light(m.x, m.y, 22, 0.1); t.flash = 0; shake = Math.max(shake, 0.8);
+    snd('fwthoomp');                                                           // SOUND: roman candle thoomp (a soft hollow "thoomp" with a short fizz)
+    sv.next = w.gap || 0.22; --sv.left; return true;
+  }
+  function fwRise(x, y, vx, h, w, s, hue) {                               // a rocket (or candle ball) straight up out of a finale tube, to break (or turn over) about h above
+    const v = Math.sqrt(2 * GRAV * h);
+    shots.push(fwKid(s, { x: x, y: y, vx: vx, vy: -v, w: w, t: 1, wet: false, kid: true, hue: hue }));
+  }
+  // ---- what the shells do when they come down (burst hands them over) ----
+  function fwBurst(x, y, w, s) {
+    const k = w.fwk;
+    if (w.fwb) { let y0 = y - 4; for (let q = 0; q < 24 && y0 > 2 && solid(cell(x, y0)); q++) y0--; fwBreak(x, y0, w, s, 0.5); return; }   // a shower rocket that struck something on the way up breaks there, tighter
+    if (k === 'can') { fwCan(x, y, w, s); return; }
+    if (k === 'sball') { fwZap(x, y, s); return; }
+    blast(x, y, w);                                                       // candle balls, bomblets and sprays are real (small) shells
+    if (k === 'candle') { const col = NEON[((s && s.hue) || 0) % NEON.length]; fwShow(x, y - w.r * 0.6, 'pop', 0.8, col); }
+    else if (k === 'phos') fwShow(x, y - 3, 'gold', w.r / 10);
+    else if (k === 'spray') fwFire(x, y, s);
+  }
+  function fwFire(x, y, s) {                                              // a molten drop lays a small patch of napalm (as w.napalm does, smaller)
+    const r = 4;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const px = x + dx, py = y + dy; if (dx * dx + dy * dy > r * r || px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; if (G[py * W + px] === 0) G[py * W + px] = FIRE | 7 << 3; }
+    for (let k = 0; k < 10; k++) throwGrain(x + (rnd() - 0.5) * 4, y - 2 - rnd() * 3, FIRE | 7 << 3, x, y + 6, 55);
+    fires.push({ x: x, y: y, own: s ? cred(s) : blame }); if (fires.length > 40) fires.shift();   // whose fire it is, for a volley's credit (fireOwner)
+    if (tickN % 3 === 0) snd('ignite');
+  }
+  function fwZap(x, y, s) {                                               // a shock ball lands: a pop, a scorch, and a shock
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const px = x + dx, py = y + dy; if (dx * dx + dy * dy > 9 || px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue;
+      const i = py * W + px, m = G[i] & 7; if ((m === DIRT || m === LOOSE) && rnd() < 0.8) G[i] = m | SCORCH << 3;
+    }
+    fwShow(x, y - 3, 'zap', 0.5); light(x, y - 4, 30, 0.14);
+    shockAt(x, y, 22, 16, s);                                             // shock damage; water carries it (11d-electric.js)
+    snd('shockfizz');                                                         // SOUND: shock ball pop (a small electric snap)
+  }
+  // the top of a shower rocket's arc: the break, and the shower. k: how widely they spread (1 at the top, less when it struck early)
+  function fwBreak(x, y, w, s, k) {
+    const b = w.fwb, fin = !!w.fin;
+    if (state === 'flight' && hits.length < 80) hits.push(Math.round(x), Math.round(y));   // keep the break in view while the shower comes down
+    if (b === 'big') { fwShow(x, y, 'big', 1); return; }
+    const n = fin ? 8 + (rnd() * 5 | 0) : b === 'phos' ? 15 + (rnd() * 16 | 0) : b === 'spray' ? 20 + (rnd() * 11 | 0) : 14 + (rnd() * 7 | 0);
+    const half = (fin ? 85 : b === 'phos' ? 180 : 150) * k, svx = s ? s.vx * 0.15 : 0;   // half the width they land over; a little of the rocket's own way
+    for (let i = 0; i < n; i++) {
+      const off = ((i + 0.5) / n - 0.5) * 2 * half + (rnd() - 0.5) * half / n * 1.6, vy = -15 - rnd() * 35 - (k < 1 ? 40 : 0);   // evenly over the width, each nudged a little; a pop upward first
+      const gy = groundAt(x + off, Math.max(0, Math.round(y))), h = Math.max(4, gy - y), T = (-vy + Math.sqrt(vy * vy + 2 * GRAV * h)) / GRAV;   // how long it falls to the ground under its spot
+      const ww = b === 'phos' ? FW_PHOS[(rnd() * FW_PHOS.length) | 0] : b === 'spray' ? FW_SPRAY : FW_SBALL;
+      shots.push(fwKid(s, { x: x + (rnd() - 0.5) * 4, y: y + (rnd() - 0.5) * 4, vx: clamp(off / T, -320, 320) + svx, vy: vy, w: ww, t: 1, wet: false, kid: true, hue: i }));
+    }
+    fwShow(x, y, b, fin ? 0.6 : k < 1 ? 0.6 : 1);
+    shake = Math.max(shake, fin ? 1.5 : 3);
+  }
+  // ---- the FINALE ----
+  function fwCan(x, y, w, s) {                                            // the canister has landed: it sits up, and soon throws out its two partners
+    let y0 = y; for (let q = 0; q < 30 && y0 > 6 && solid(cell(x, y0)); q++) y0--;   // up out of whatever it sank into
+    for (let q = 0; q < 6; q++) smoke(x + (rnd() - 0.5) * 8, y0, 2 + rnd() * 2, 0.6 + rnd() * 0.4, (rnd() - 0.5) * 14, -8 - rnd() * 8);
+    for (let q = 0; q < 8; q++) fwSpark(x, y0 - 2, (FW_R() - 0.5) * 60, -20 - FW_R() * 40, 0.3 + FW_R() * 0.2, FW_EMBER, 0.6, 0);
+    const own = s ? s.own || null : null, by = s && s.by !== undefined ? s.by : undefined;
+    const ev = [], OFF = [0.9, 1.5, 2.0], ORD = [1, 0, 2];               // the middle tube opens the show, then the left, then the right
+    for (let q = 0; q < 3; q++) { const i = ORD[q], o = OFF[q] + rnd() * 0.15; ev.push({ at: o, i: i, k: 'c' }, { at: o + 0.45, i: i, k: 'c' }, { at: o + 1.2, i: i, k: 'm' }, { at: o + 2.2, i: i, k: 'n' }); }
+    ev.push({ at: 4.7, i: 1, k: 'B' }); ev.sort(function (a, b) { return a.at - b.at; });
+    const c = { x: x, y: y0, vx: 0, vy: 0, set: true, fl: 0, col: NEON[0] }; fwClear(c);
+    fws.push({ x: x, t: 0, own: own, by: by, ev: ev, q: 0, thrown: false, tb: [null, c, null] });
+    light(x, y0 - 4, 24, 0.12); snd('thud');                              // SOUND: finale canister lands (a heavy cardboard thump)
+  }
+  function fwFinale(F) {                                                  // one tick of a finale; true when its show is over
+    F.t += DT;
+    if (!F.thrown && F.t >= 0.3) {                                        // two more tubes thrown out of it, one each way, a short hop
+      F.thrown = true; const c = F.tb[1], v0 = Math.sqrt(2 * GRAV * 14), T = 2 * v0 / GRAV;
+      for (let sd = -1; sd <= 1; sd += 2) F.tb[sd < 0 ? 0 : 2] = { x: c.x, y: c.y - 6, vx: sd * 70 / T, vy: -v0, set: false, fl: 0, col: NEON[sd < 0 ? 2 : 4], spin: 0 };
+      for (let q = 0; q < 10; q++) fwSpark(c.x, c.y - 6, (FW_R() - 0.5) * 90, -20 - FW_R() * 50, 0.3 + FW_R() * 0.3, FW_EMBER, 0.6, 0);
+      smoke(c.x, c.y - 4, 3, 0.6, 0, -6); light(c.x, c.y - 6, 22, 0.1); snd('candlepop');   // SOUND: finale canister kicks its partners out (a double pyro pop)
+    }
+    for (let i = 0; i < 3; i++) {
+      const b = F.tb[i]; if (!b) continue; if (b.fl > 0) b.fl -= DT;
+      if (b.set) { if (b.y < H - FLOOR && !solid(cell(Math.round(b.x), Math.round(b.y) + 1))) b.y += 1; continue; }   // sits on the ground, and goes down with it
+      b.spin += DT * 9; b.vy += GRAV * DT;
+      const nx = clamp(b.x + b.vx * DT, 4, W - 5), ny = b.y + b.vy * DT;
+      if (solid(cell(Math.round(nx), Math.round(b.y)))) b.vx = 0; else b.x = nx;   // a bank in the way: it stops going sideways
+      if (b.vy > 0 && (ny >= H - FLOOR || solid(cell(Math.round(b.x), Math.round(ny) + 1)))) {   // landed: stands up where it is
+        let gy = Math.min(Math.round(ny), H - FLOOR); for (let q = 0; q < 30 && gy > 6 && solid(cell(Math.round(b.x), gy)); q++) gy--;
+        b.y = gy; b.set = true; b.vx = 0; b.vy = 0; fwClear(b); smoke(b.x, b.y, 2, 0.5, 0, -6); snd('thud');   // SOUND: a tube lands (a dull thump)
+        if (state === 'flight' && hits.length < 80) hits.push(Math.round(b.x), Math.round(b.y));
+      } else if (b.vy < 0 && solid(cell(Math.round(b.x), Math.round(ny) - 4))) b.vy = 0; else b.y = ny;
+      if (F.t > 6) b.set = true;                                          // never hold the show up
+    }
+    while (F.q < F.ev.length && F.ev[F.q].at <= F.t) {
+      const e = F.ev[F.q], b = F.tb[e.i]; if (!b || !b.set) break;       // a tube still in the air fires when it is down
+      F.q++; fwTube(F, b, e);
+    }
+    return F.q >= F.ev.length;
+  }
+  function fwClear(b) {                                                  // a tube that came down on a tank tips off it, to the side, onto the ground
+    for (let i = 0; i < tanks.length; i++) {
+      const t = tanks[i]; if (!t.alive || Math.abs(t.x - b.x) >= 16 || b.y < t.y - 40 || b.y > t.y + 6) continue;
+      const nx = clamp(t.x + (b.x >= t.x ? 17 : -17), 4, W - 5); let gy = groundAt(nx, Math.max(0, Math.round(t.y) - 30)) - 1;
+      if (gy < t.y - 30 || Math.abs(nx - t.x) < 16) continue; b.x = nx; b.y = gy;   // no room beside it (a wall): leave it, it fires from above the roof
+    }
+  }
+  function fwTube(F, b, e) {                                              // a finale tube fires
+    let y = b.y - 9; for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && Math.abs(t.x - b.x) < 15 && y > t.y - 40 && y < t.y + 4) y = Math.min(y, t.y - KINDS[t.kind || 0].hh * 2 - 3); }   // a tank over the tube: it fires from above the roof, not into the hull
+    const x = b.x, s = { own: F.own, by: F.by, vx: 0 }, out = b === F.tb[0] ? -1 : b === F.tb[2] ? 1 : (rnd() < 0.5 ? -1 : 1);
+    if (e.k === 'c') {                                                    // a candle ball arcs a little outward and lands near by
+      const hue = (rnd() * NEON.length) | 0, h = 60 + rnd() * 40, v = Math.sqrt(2 * GRAV * h);
+      shots.push(fwKid(s, { x: x, y: y, vx: out * (20 + rnd() * 25), vy: -v, w: FW_CW, t: 1, wet: false, kid: true, hue: hue })); b.col = NEON[hue];
+      snd('fwthoomp');                                                         // SOUND: roman candle thoomp
+    } else {                                                              // a rocket, straight up
+      const w = e.k === 'm' ? FW_FM : e.k === 'n' ? FW_FN : FW_BIG, h = e.k === 'B' ? 180 + rnd() * 20 : 110 + rnd() * 50;
+      fwRise(x, y, (rnd() - 0.5) * 8, h, w, s, 0); b.col = e.k === 'n' ? '#ff8a3c' : '#ffffff';
+      snd('fwwhistle');                                                      // SOUND: firework launch whistle (a rising shriek)
+    }
+    b.fl = 0.25; light(x, y, 22, 0.1); smoke(x, y, 2, 0.5, 0, -10); shake = Math.max(shake, 0.8);
+    for (let q = 0; q < 6; q++) fwSpark(x, y, (FW_R() - 0.5) * 30, -30 - FW_R() * 60, 0.25 + FW_R() * 0.2, b.col === '#ffffff' ? FW_GOLD : fwPal(b.col), 0.5, 0);
+    snd('fwthoomp');                                                          // SOUND: finale mortar tube thump
+  }
+  // ---- the looks of a break ----
+  function fwStar(x, y, vx, vy, life, col, pal, drag, g, tr, gl, cr, hot) {
+    if (fwStars.length >= (fwBig ? FW_MAXSTAR + 120 : FW_MAXSTAR)) return;   // the grand finale's break always gets its stars
+    fwStars.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, col: col, pal: pal, k: drag, g: g, tr: tr, gl: gl, cr: cr, hot: hot, n: (FW_R() * 8) | 0 });
+  }
+  function fwRing(x, y, n, V, cols, life, drag, g, tr, gl, cr, hot, solidR) {   // n stars thrown out as from a sphere (thickest at the rim); solidR: all at the rim, a ring
+    for (let i = 0; i < n; i++) {
+      const a = (i + FW_R() * 0.7) / n * 6.283, u = FW_R() * 2 - 1, sp = V * (solidR ? 0.92 + FW_R() * 0.08 : Math.sqrt(1 - u * u) * (0.9 + FW_R() * 0.1)), col = cols[i % cols.length];
+      fwStar(x, y, Math.cos(a) * sp, Math.sin(a) * sp, life * (0.8 + FW_R() * 0.4), col, gl ? FW_GOLD : fwPal(col), drag, g, tr, gl, cr, hot);
+    }
+  }
+  function fwShow(x, y, kind, sz, col) {                                  // sz: 1 full size, less for the finale's and the impacts'
+    if (kind === 'pop') {                                                 // a candle ball's star-burst on its blast
+      fwRing(x, y, 14, 95, [col, col, '#ffffff'], 0.9, 2.6, 0.2, 3, false, false, false);
+      fwFl.push({ x: x, y: y, r: 6, t: 0, dur: 0.12, col: col }); return;
+    }
+    if (kind === 'gold') { fwRing(x, y, Math.round(5 + sz * 4), 50, FW_GOLD, 0.5, 3, 0.2, 5, true, false, false); fwFl.push({ x: x, y: y, r: 3 + sz * 3, t: 0, dur: 0.1, col: '#fff3c4' }); return; }   // a bomblet's white-gold flash
+    if (kind === 'zap') { fwRing(x, y, 6, 60, FW_ICE, 0.35, 3, 0.1, 6, false, false, false); fwFl.push({ x: x, y: y, r: 4, t: 0, dur: 0.18, col: '#c8fbff', zap: 3 }); return; }
+    const big = kind === 'big', R = big ? 1 : sz;
+    if (kind === 'phos') {                                                // multicoloured peony round a white-gold glitter heart that crackles as it dies
+      const c0 = (rnd() * NEON.length) | 0, cols = [NEON[c0], NEON[(c0 + 2) % NEON.length], NEON[(c0 + 4) % NEON.length], '#ffffff'];
+      fwRing(x, y, Math.round(40 * R), 150 * Math.sqrt(R), cols, 1.4, 2.2, 0.16, 4, false, false, false);
+      fwRing(x, y, Math.round(10 * R), 70 * Math.sqrt(R), FW_GOLD, 1.7, 2, 0.12, 3, true, true, false);
+      fwFl.push({ x: x, y: y, r: 7 * R + 3, t: 0, dur: 0.14, col: '#ffffff', cr: 1.15 });
+      light(x, y, Math.round(110 * R), 0.35); snd('fwbreak');       // SOUND: big firework break (a deep boom, then a crackle)
+    } else if (kind === 'spray') {                                        // red-orange willow: heavy, drooping, trailing flame
+      fwRing(x, y, Math.round(30 * R), 120 * Math.sqrt(R), FW_HOT, 1.5, 1.8, 0.3, 3, false, false, true);
+      fwFl.push({ x: x, y: y, r: 6 * R + 3, t: 0, dur: 0.14, col: '#ffe27a' });
+      light(x, y, Math.round(100 * R), 0.35); snd('fwbreak');       // SOUND: big firework break (a deep boom, a roar of flame)
+    } else if (kind === 'shock') {                                        // electric blue-white: quick, strobing, arcs from the heart
+      fwRing(x, y, Math.round(30 * R), 160 * Math.sqrt(R), FW_SHOCKC, 1.0, 2.6, 0.1, 3, false, true, false);
+      fwFl.push({ x: x, y: y, r: 10 * R + 4, t: 0, dur: 0.35, col: '#c8fbff', zap: 7, cr: 0.6 });
+      light(x, y, Math.round(100 * R), 0.4); snd('shockblast');                 // SOUND: electric firework break (a sharp crack and a buzz)
+    } else if (big) {                                                     // the grand finale: rings in three colours and a golden willow, crackling
+      const c0 = (rnd() * NEON.length) | 0; fwBig = true;
+      fwRing(x, y, 40, 190, [NEON[c0], NEON[(c0 + 3) % NEON.length]], 1.8, 1.9, 0.14, 3, false, false, false, true);
+      fwRing(x, y, 28, 120, [NEON[(c0 + 1) % NEON.length], '#ffffff'], 1.6, 2, 0.14, 3, false, false, false, true);
+      fwRing(x, y, 30, 90, FW_GOLD, 2.6, 1.4, 0.3, 2, true, true, false);
+      fwFl.push({ x: x, y: y, r: 12, t: 0, dur: 0.2, col: '#ffffff', cr: 1.6 });
+      fwBig = false; light(x, y, 160, 0.6, 1.2); shake = Math.max(shake, 4); snd('fwfinale');   // SOUND: grand finale break (a huge boom, then a long crackle)
+    }
+  }
+  // ---- every tick ----
+  function fwTick() {
+    if (fwFade > 0) {                                                     // trail sparks fade through their colours, and glitter
+      fwFade -= DT;
+      for (let i = 0; i < sparks.length; i++) { const p = sparks[i]; if (!p.fc) continue; const L = p.fc.length; p.col = p.gl && ((tickN + i) & 3) === 0 ? '#ffffff' : p.fc[Math.min(L - 1, ((1 - p.life / p.max) * L) | 0)]; }
+    }
+    let crack = false;
+    for (let i = fwStars.length - 1; i >= 0; i--) {
+      const p = fwStars[i]; p.life -= DT;
+      const f = 1 - p.k * DT; p.vx = p.vx * f + wind * 0.5 * DT; p.vy = p.vy * f + GRAV * p.g * DT; p.x += p.vx * DT; p.y += p.vy * DT;
+      if (p.life <= 0 || p.x < -40 || p.x > W + 40 || p.y >= H || (p.y >= 0 && solid(cell(p.x | 0, p.y | 0)))) {
+        if (p.cr && p.life <= 0) { crack = true; for (let q = 0; q < 3; q++) fwSpark(p.x, p.y, (FW_R() - 0.5) * 50, (FW_R() - 0.5) * 50, 0.12 + FW_R() * 0.1, FW_GOLD, 0, 1); }   // crackle: each pops in a little burst of white
+        fwStars.splice(i, 1); continue;
+      }
+      if ((tickN + p.n) % p.tr === 0) {                                   // its trail: sparks left hanging in the air behind it
+        if (p.hot) ember(p.x, p.y, p.vx * 0.05 + (FW_R() - 0.5) * 6, p.vy * 0.05, 0.35 + FW_R() * 0.35, 0.05);
+        else fwSpark(p.x, p.y, p.vx * 0.06 + (FW_R() - 0.5) * 5, p.vy * 0.06 + (FW_R() - 0.5) * 5, 0.35 + FW_R() * 0.35, p.pal, 0.05, p.gl);
+      }
+    }
+    if (crack && time - fwCrT > 0.12) { fwCrT = time; snd('fwcrackle'); }  // SOUND: glitter crackle (a fizzing patter of tiny pops)
+    for (let i = fwFl.length - 1; i >= 0; i--) { const L = fwFl[i]; L.t += DT; if (L.cr && L.t >= L.cr) { L.cr = 0; snd('fwcrackle'); } if (L.t > Math.max(L.dur, L.cr || 0)) fwFl.splice(i, 1); }   // SOUND: glitter crackle, a beat after a big break
+    if (state !== 'flight') return;
+    for (let i = 0; i < shots.length; i++) {                              // the shells' own trails
+      const s = shots[i], w = s.w; if (!w.fwk || s.wet) continue;
+      const k = w.fwk, ph = tickN + i;
+      if (k === 'candle') {
+        const col = NEON[(s.hue || 0) % NEON.length];
+        if (ph & 1) fwSpark(s.x, s.y, -s.vx * 0.05 + (FW_R() - 0.5) * 12, -s.vy * 0.05 + (FW_R() - 0.5) * 12, 0.5 + FW_R() * 0.35, fwPal(col), 0.1, ph % 5 === 0);
+        if (ph % 6 === 0) light(s.x, s.y, 16, 0.08, 0.6);
+      } else if (k === 'rocket') {
+        if (sparks.length < FW_CAP) ember(s.x, s.y + 1, -s.vx * 0.15 + (FW_R() - 0.5) * 14, -s.vy * 0.15 + (FW_R() - 0.5) * 14, 0.2 + FW_R() * 0.2, 0.3);
+        if (ph % 5 === 0) smoke(s.x, s.y, 1 + FW_R(), 0.4 + FW_R() * 0.3, 0, -3);
+        if (s.t < 1.2 && !s.fwL) { s.fwL = 1; snd('fwwhistle'); }           // SOUND: firework launch whistle (a rising shriek)
+      } else if (k === 'phos') { if (ph % 3 === 0) fwSpark(s.x, s.y, (FW_R() - 0.5) * 8, (FW_R() - 0.5) * 8, 0.45 + FW_R() * 0.3, FW_GOLD, 0.02, 1); }
+      else if (k === 'spray') { if ((ph & 1) && sparks.length < FW_CAP) ember(s.x, s.y, (FW_R() - 0.5) * 10, -6 - FW_R() * 10, 0.25 + FW_R() * 0.2, -0.1); if (ph % 9 === 0) smoke(s.x, s.y, 1, 0.4, 0, -4); }
+      else if (k === 'sball') { if (ph % 3 === 0) fwSpark(s.x, s.y, (FW_R() - 0.5) * 50, (FW_R() - 0.5) * 50, 0.15 + FW_R() * 0.1, FW_ICE, 0, 1); if (ph % 40 === 0) snd('shockfizz'); }   // SOUND: shock balls fizz
+      else if (k === 'can' && (ph & 1)) fwSpark(s.x, s.y, (FW_R() - 0.5) * 10, (FW_R() - 0.5) * 10, 0.3, FW_EMBER, 0.1, 0);   // its fuse
+    }
+    for (let i = fws.length - 1; i >= 0; i--) if (fwFinale(fws[i])) fws.splice(i, 1);
+  }
+  function fwBusy() { return fws.length > 0; }                            // the finale's show holds the flight; the stars do not
+  // ---- drawing ----
+  function drawFw() {
+    const yT = Math.ceil(camOY);
+    for (let i = 0; i < shots.length; i++) {                              // the shells that 16-drawing leaves to us
+      const s = shots[i], w = s.w; if (!w.fwk) continue;
+      const x = Math.round(s.x) - camXi, y = Math.round(s.y) - camYi; if (y < yT + 2) continue;
+      const k = w.fwk, fl = (tickN + i) & 1;
+      if (k === 'candle') {                                               // a glowing coloured ball
+        const c = NEON[(s.hue || 0) % NEON.length]; cx.fillStyle = c; cx.fillRect(x - 1, y - 2, 3, 5); cx.fillRect(x - 2, y - 1, 5, 3);
+        cx.fillStyle = fl ? '#ffffff' : fwPal(c)[0]; cx.fillRect(x - 1, y - 1, 3, 3); cx.fillStyle = '#ffffff'; cx.fillRect(x, y, 1, 1);
+      } else if (k === 'rocket') {                                        // a stick rocket, nose along its flight, a flame at its tail
+        const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1, ux = s.vx / v, uy = s.vy / v;
+        line(x - ux * 7, y - uy * 7, x - ux * 2, y - uy * 2, '#8a6a4a'); line(x - ux * 4, y - uy * 4, x, y, w.fwb === 'spray' ? '#e0524a' : w.fwb === 'shock' ? '#4ff0ff' : '#ff4fd8', 2);
+        cx.fillStyle = fl ? '#ffe27a' : '#ffffff'; cx.fillRect(Math.round(x - ux * 6) - 1, Math.round(y - uy * 6), 2, 2);
+      } else if (k === 'phos') {                                          // white-hot phosphorus
+        const z = w.r >= 8 ? 3 : 2; cx.fillStyle = fl ? '#fff3c4' : '#ffe27a'; cx.fillRect(x - 1, y - 1, z, z); cx.fillStyle = '#ffffff'; cx.fillRect(x - (z > 2 ? 0 : 1), y - (z > 2 ? 0 : 1), 1, 1);
+      } else if (k === 'spray') {                                         // a molten droplet
+        cx.fillStyle = '#e0524a'; cx.fillRect(x - 1, y - 1, 3, 3); cx.fillStyle = fl ? '#ffe27a' : '#ff9a3c'; cx.fillRect(x, y - 1, 1, 2);
+      } else if (k === 'sball') {                                         // a crackling ball of charge
+        cx.fillStyle = '#4ff0ff'; cx.fillRect(x - 1, y - 1, 3, 3); cx.fillStyle = '#ffffff'; cx.fillRect(x, y, 1, 1);
+        for (let q = 0; q < 2; q++) { const a = FW_R() * 6.283, d = 3 + FW_R() * 3; cx.fillStyle = q ? '#c8fbff' : '#8ad4ff'; cx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1); }
+      } else if (k === 'can') fwCanDraw(x, y, ((s.t * 8) | 0) & 1, '#ff4fd8');
+    }
+    for (let i = 0; i < fws.length; i++) for (let j = 0; j < 3; j++) {   // the finale's tubes
+      const b = fws[i].tb[j]; if (!b) continue; const x = Math.round(b.x) - camXi, y = Math.round(b.y) - camYi;
+      fwCanDraw(x, y, b.set ? 0 : ((b.spin | 0) & 1), b.col);
+      if (b.fl > 0) { cx.fillStyle = (tickN & 1) ? '#ffffff' : '#ffe27a'; cx.fillRect(x - 2, y - 11, 5, 2); cx.fillRect(x - 1, y - 13, 3, 2); }   // the muzzle flash
+    }
+    for (let i = 0; i < fwStars.length; i++) {                            // the stars: bright and fat while young, then twinkling out
+      const p = fwStars[i], x = (p.x | 0) - camXi, y = (p.y | 0) - camYi, q = p.life / p.max;
+      if (q < 0.3 && ((tickN + p.n) % (p.gl || p.cr ? 3 : 4)) === 0) continue;
+      const tl = Math.min(1, 12 / (Math.abs(p.vx) + Math.abs(p.vy) + 1) / 0.07) * 0.07;   // a streak behind it, 0.07 s of its flight and at most 12 px: the radial lines of a break, shrinking as it slows
+      if ((Math.abs(p.vx) + Math.abs(p.vy)) * tl >= 2) line(x, y, x - p.vx * tl, y - p.vy * tl, p.pal[p.pal.length - 2]);
+      if (q > 0.4) { cx.fillStyle = p.col; cx.fillRect(x - 1, y, 3, 1); cx.fillRect(x, y - 1, 1, 3); cx.fillStyle = q > 0.85 ? '#ffffff' : p.pal[0]; cx.fillRect(x, y, 1, 1); }
+      else { cx.fillStyle = p.gl && ((tickN + p.n) & 1) ? '#ffffff' : p.col; cx.fillRect(x, y, q > 0.15 ? 2 : 1, q > 0.15 ? 2 : 1); }
+    }
+    for (let i = 0; i < fwFl.length; i++) {                               // flashes at the heart of a break, and arcs out of the shock ones
+      const L = fwFl[i]; if (L.t > L.dur) continue; const p = L.t / L.dur, x = Math.round(L.x) - camXi, y = Math.round(L.y) - camYi;
+      disc(x, y, L.r * (1 - p * 0.6), p < 0.4 ? '#ffffff' : L.col, p < 0.5 ? 0 : 1 + (tickN & 1));
+      if (L.zap) for (let q = 0; q < L.zap; q++) {                        // jagged arcs, new every frame
+        let ax = x, ay = y; const a = FW_R() * 6.283, len = L.r * (2 + FW_R() * 3), st = 4;
+        for (let d = 0; d < len; d += st) { const bx = x + Math.cos(a) * (d + st) + (FW_R() - 0.5) * 6, by = y + Math.sin(a) * (d + st) + (FW_R() - 0.5) * 6; line(ax, ay, bx, by, q & 1 ? '#ffffff' : '#8ad4ff'); ax = bx; ay = by; }
+      }
+    }
+  }
+  function fwCanDraw(x, y, tilt, col) {                                   // a mortar tube / the finale canister: dark outline, card body, a coloured band; y is its foot
+    cx.fillStyle = '#141226'; cx.fillRect(x - 3 + tilt, y - 10, 7, 11);
+    cx.fillStyle = '#b8a888'; cx.fillRect(x - 2 + tilt, y - 9, 5, 9);
+    cx.fillStyle = col; cx.fillRect(x - 2 + tilt, y - 6, 5, 2); cx.fillStyle = '#5a4660'; cx.fillRect(x - 1 + tilt, y - 9, 3, 1);
+  }
+  // ---------- FIREWORKS SHOW: a kit item that is only for show ----------
+  // useItem (13-computer-players.js) calls showStart: two launcher racks pop up either side of the tank (46 px out, on the ground there)
+  // and put on 30 seconds of fireworks: a build-up, three waves with quiet beats between, shaped breaks (pictures in stars) through it,
+  // and a finale with the flag. It harms nothing, changes no ground and blocks nothing: the racks are drawn only, and the show is looks
+  // only (Math.random, never the shared dice). It runs in the background, through aim, flight and settle, and holds nothing up; pausing
+  // pauses it (it is stepped from step()). The racks stay up until the round ends; everything goes at round end or back to the menu.
+  // It is local eye-candy: online the item use is replayed on every device (useItem, as for any item), the show itself is not in the
+  // snapshot, and a device that joins mid-show simply has none.
+  // Its stars are its own (fsP, a fixed pool of FS_MAX, never the game's sparks); FS_RES of them are kept for the shaped breaks.
+  const FS_MAX = 1400, FS_RES = 380, FS_TRAIL = 950, FS_LEN = 30, FS_G = 100, FSW_R = Math.random;   // pool; kept for shapes; no trail sparks above this many; seconds; the shells' own gravity
+  const FS_TW = 1, FS_STROBE = 2, FS_CRACK = 4, FS_TRL = 8, FS_SPLIT = 16, FS_SHAPE = 32, FS_HEAD = 64;   // star flags: twinkles out, strobes, pops at the end, leaves a trail, splits (crossette), part of a picture, a rising shell
+  const fsP = []; for (let i = 0; i < FS_MAX; i++) fsP.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, k: 0, g: 0, c: '', p: null, f: 0, sz: 1, ph: 0, wv: 0, n: 0, ev: null });   // allocated once
+  let fsN = 0, fsShow = null, fsRacks = [], fsSmoke = [], fsClock = 0, fsTick = 0, fsCrT = 0, fsArt = null;
+  const FS_KEY = { R: '#ff3a3a', W: '#ffffff', B: '#3f6bff', Y: '#ffd84f', G: '#5cff5a', N: '#d08a44', C: '#4ff0ff', K: '#dde2ee', P: '#ff4fd8', O: '#ff8a3c', V: '#b06bff' };
+  // the pictures: one star per letter (FS_KEY colours), '.' for none. sz: how wide it opens, in px. wave: it ripples like cloth.
+  const FS_SHAPES = {
+    flag: { sz: 124, wave: 1.6, rows: ['BWBWBWBWBWRRRRRRRRRRRRRRR', 'BBWBWBWBWBWWWWWWWWWWWWWWW', 'BWBWBWBWBWRRRRRRRRRRRRRRR', 'BBWBWBWBWBWWWWWWWWWWWWWWW', 'BWBWBWBWBWRRRRRRRRRRRRRRR', 'BBWBWBWBWBWWWWWWWWWWWWWWW', 'BWBWBWBWBWRRRRRRRRRRRRRRR',
+      'WWWWWWWWWWWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRRRRRRRRRRR'] },
+    ufo: { sz: 82, rows: ['......CCCCC......', '....CCWWWWWCC....', '...CWWWWWWWWWC...', '.KKKKKKKKKKKKKKK.', 'KKYKKKYKKKYKKKYKK', '.KKKKKKKKKKKKKKK.', '....GG.G.G.GG....', '...G..G.G.G..G...', '..G..G..G..G..G..', '.G..G...G...G..G.'] },
+    tree: { sz: 70, rows: ['.......Y.......', '......YYY......', '.......G.......', '......GGG......', '.....GRGGG.....', '....GGGGGBG....', '.....GGGGG.....', '....GGYGGGG....', '...GGGGGGRGG...', '..GBGGGGGGGGG..', '....GGGGGGG....', '...GGRGGGGYGG..', '..GGGGGGGBGGGG.', '.GGYGGGGGGGGRGG', '......NNN......', '......NNN......'] },
+    baseball: { sz: 62, rows: ['.....WWWWW.....', '...WWWWWWWWW...', '..WRWWWWWWWRW..', '.WWRWWWWWWWRWW.', '.WWWRWWWWWRWWW.', 'WWWWRWWWWWRWWWW', 'WWWWRWWWWWRWWWW', 'WWWWRWWWWWRWWWW', 'WWWWRWWWWWRWWWW', 'WWWWRWWWWWRWWWW', '.WWWRWWWWWRWWW.', '.WWRWWWWWWWRWW.', '..WRWWWWWWWRW..', '...WWWWWWWWW...', '.....WWWWW.....'] },
+    football: { sz: 80, rows: ['.......NNNNNNN.......', '....NNNNWNWNWNNNN....', '..NNNNNWWWWWWWNNNNN..', '.NNWNNNNWNWNWNNNNWNN.', 'NNNWNNNNNNNNNNNNNWNNN', 'NNNWNNNNNNNNNNNNNWNNN', '.NNWNNNNNNNNNNNNNWNN.', '..NNNNNNNNNNNNNNNNN..', '....NNNNNNNNNNNNN....', '.......NNNNNNN.......'] },
+    rifle: { sz: 100, rows: ['............KKKKKK................', '............K....K.......K.........', 'KKK.......KKKKKKKKKKKKKKKKK.........', 'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKYY', 'KKKK......KKKKKKKKKKKKKKKKK........', 'KKK........KK..KKK................', '...........KK...KKK...............', '..........KK.....KKK..............', '.................KK...............'] },
+    eagle: { sz: 104, rows: ['NN.......................NN', 'NNN.........WW..........NNN', '.NNNN......WWWY.......NNNN.', '.NNNNNN....WWW......NNNNNN.', '..NNNNNNN..NNN....NNNNNNN..', '..NNNNNNNNNNNNNNNNNNNNNNN..', '...NNNNNNNNNNNNNNNNNNNNN...', '....NNNNN.NNNNNNN.NNNNN....', '.....NNN...NNNNN...NNN.....', '............NNN............', '...........YNWNY...........', '..........Y.WWW.Y..........', '...........WWWWW...........'] },
+    dragon: { sz: 132, rows: ['..................................YY.Y.....', '..........YYY.....................GGGGGG...', '........GGGGGGG..................GGGGWGGG..', '......GGGGYYYGGGG...............GGGGGGGGGRO', '.....GGG.......GGG.............GGGG..GGGRROOY', '....GGG.........GGG...........GGG....RRROOOYY', '...GGG...........GGG.........GGG......RROOY', '..GGG.............GGGG.....GGGG', '.GGY...............GGGGGGGGGGG', 'GGY..................YYYYYYY', 'Y'] },
+    heart: { sz: 62, rows: ['..PPP...PPP..', '.PPPPP.PPPPP.', 'PPPPPPPPPPPPP', 'PPPPPPPPPPPPP', '.PPPPPPPPPPP.', '..PPPPPPPPP..', '...PPPPPPP...', '....PPPPP....', '.....PPP.....', '......P......'] },
+    star: { sz: 66, rows: ['.......Y.......', '.......Y.......', '......YYY......', '......YYY......', 'YYYYYYYYYYYYYYY', '.YYYYYYYYYYYYY.', '...YYYYYYYYY...', '....YYYYYYY....', '....YYYYYYY....', '...YYYY.YYYY...', '...YYY...YYY...', '..YY.......YY..', '..Y.........Y..'] },
+    smiley: { sz: 66, rows: ['....YYYYYYY....', '..YY.......YY..', '.Y...........Y.', '.Y...C...C...Y.', 'Y....C...C....Y', 'Y.............Y', 'Y.............Y', 'Y..R.......R..Y', '.Y..R.....R..Y.', '.Y...RRRRR...Y.', '..YY.......YY..', '....YYYYYYY....'] },
+    peace: { sz: 66, rows: ['....WWWWWWW....', '..WW...W...WW..', '.W.....W.....W.', '.W.....W.....W.', 'W......W......W', 'W......W......W', 'W.....WWW.....W', 'W....W.W.W....W', 'W...W..W..W...W', '.W.W...W...W.W.', '.WW....W....WW.', '..WW...W...WW..', '....WWWWWWW....'] },
+    tank: { sz: 84, rows: ['..........KKKKKKKKKKK', '.......GGGGG.........', '.....GGGGGGGGG.......', '..GGGGGGGGGGGGGGGG...', '.KKKKKKKKKKKKKKKKKK..', 'KK.W..W..W..W..W..KK.', '.KKKKKKKKKKKKKKKKKK..'] },
+    saturn: { sz: 92, rows: ['..........OOOOO..........', '........OOYYYYYOO........', '.......OYYYYYYYYYO.....CC', '......OYYYYYYYYYYYO.CCC..', '..CCCCCCCCCCCCCCCCCCC....', 'CCC...OYYYYYYYYYYYO......', 'C.....OYYYYYYYYYYYO......', '.......OYYYYYYYYYO.......', '........OOYYYYYOO........', '..........OOOOO..........'] }
+  };
+  const FS_PICS = Object.keys(FS_SHAPES).filter(function (k) { return k !== 'flag'; });   // the flag is kept for the finale
+  const FS_SETS = [[NEON[0], NEON[1]], [NEON[2], NEON[3]], [NEON[4], NEON[1]], [NEON[5], NEON[3]], ['#ff3a3a', '#ffffff', '#3f6bff'], [NEON[0], '#ffffff'], [NEON[1], NEON[4]], ['#ffd84f', NEON[2]]];   // colour pairs a break may take
+  function fsAdd(x, y, vx, vy, life, c, p, k, g, f, sz, res) {          // a star from the pool, or null when it is full (res: may use the part kept for pictures)
+    if (fsN >= (res ? FS_MAX : FS_MAX - FS_RES)) return null;
+    const s = fsP[fsN++]; s.x = x; s.y = y; s.vx = vx; s.vy = vy; s.life = life; s.max = life; s.c = c; s.p = p; s.k = k; s.g = g; s.f = f; s.sz = sz; s.ph = 0; s.wv = 0; s.n = (FSW_R() * 64) | 0; s.ev = null;
+    return s;
+  }
+  function fsDim(c, far) { return far ? fwMix(c, '#101828', 0.4) : c; }   // a distant shell's colours, dulled
+  // ---- the item ----
+  function showCan(t) { return !fsShow; }                                 // the picker: one show at a time
+  function showStart(t) {                                                 // useItem: false if a show is already on (a replay from another device starts it regardless)
+    if (fsShow && !NET.ghost) return false;
+    if (!fsArt) { fsArt = { f: [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/show-rack-' + n + '.png'; return im; }), fire: new Image() }; fsArt.fire.src = 'art/fx/parts/show-rack-fire.png'; }
+    if (fsRacks.length > 4) fsRacks.splice(0, fsRacks.length - 4);      // racks from an earlier show this round stay; at most six standing
+    const L = fsRack(t, -1), R = fsRack(t, 1);
+    fsShow = { t: 0, own: t, R: [L, R], ev: fsProgram(), q: 0, em: [], box: [] };
+    snd('fwthoomp');                                                      // SOUND: the racks thump down
+    return true;
+  }
+  function fsRack(t, dir) {                                               // a rack stood on the ground dir * 46 px from the tank
+    const x = clamp(Math.round(t.x + dir * 46), 12, W - 13); let y = groundAt(x, Math.max(0, Math.round(t.y) - 60));
+    for (let k = 0; k < 60 && y > 1 && solid(cell(x, y - 1)); k++) y--;   // up to the surface if that was inside a bank
+    const r = { x: x, y: y, dir: dir, t: 0, fire: 0, own: t }; fsRacks.push(r); return r;
+  }
+  function showAi(t) {                                                    // aiKit: a computer lets one off after a kill, or now and then for the fun of it (rare)
+    const k = t.pl.kills || 0, had = t.fwK === undefined ? k : t.fwK; t.fwK = k;
+    if (fsShow || !(t.pl.items.show > 0)) return;
+    if (k > had || Math.random() < 0.03) useItem(t, item('show'));        // off the shared dice: it is only for show, and the use is sent as any item is
+  }
+  function fsStop() { fsShow = null; fsRacks.length = 0; fsN = 0; fsSmoke.length = 0; }
+  // ---- the running order: a build-up, three waves with quiet beats, a picture every second and a half, the finale ----
+  function fsProgram() {
+    const E = [], R = FSW_R, ev = function (at, k, o) { o = o || {}; o.at = at; o.k = k; E.push(o); }, pick = function (a) { return a[(R() * a.length) | 0]; };
+    const shell = function (at, b, s, far) { ev(at, 's', { b: b, s: s, far: !!far }); };
+    const KINDS = ['peony', 'chrys', 'ring', 'dring', 'palm', 'cross', 'strobe', 'willow', 'crackle'];
+    const wave = function (a, b, rate) { for (let t = a; t < b; t += (0.5 + R()) / rate) shell(t, pick(KINDS), 0.65 + R() * 0.5, R() < 0.4); };
+    ev(0.8, 'fount', { r: 0, d: 2.2 }); ev(1.0, 'fount', { r: 1, d: 2.2 });   // the build-up: fountains, single shells, a roman candle each side
+    for (let t = 1.2; t < 6; t += 0.75 + R() * 0.4) shell(t, pick(['peony', 'ring', 'chrys', 'willow']), 0.75 + R() * 0.2, R() < 0.25);
+    ev(2.3, 'candle', { r: 0, n: 6 }); ev(4.0, 'candle', { r: 1, n: 6 });
+    wave(6, 12, 2.4); ev(7.2, 'candle', { r: 1, n: 8 }); ev(10.1, 'candle', { r: 0, n: 8 });
+    shell(12.3, 'chrys', 1.35); ev(13.6, 'salute');                       // a quiet beat: one big shell, one bang
+    wave(14, 20, 3); ev(15, 'fount', { r: 0, d: 2 }); ev(15.2, 'fount', { r: 1, d: 2 }); ev(17, 'candle', { r: 0, n: 7 }); ev(18.4, 'candle', { r: 1, n: 7 });
+    shell(20.3, 'willow', 1.45);                                          // another: a great gold willow
+    wave(22, 25, 3.6); ev(23, 'candle', { r: 0, n: 6 }); ev(23.3, 'candle', { r: 1, n: 6 });
+    const pics = FS_PICS.slice(); for (let i = pics.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0, q = pics[i]; pics[i] = pics[j]; pics[j] = q; }
+    [4.6, 6.6, 8.1, 9.6, 11.1, 13.0, 14.6, 16.1, 17.6, 19.1, 21.0, 22.4, 23.9].forEach(function (t, i) { ev(t, 'pic', { name: pics[i % pics.length] }); });   // every picture once
+    ev(25, 'finale');                                                     // the finale: a barrage from both racks, a wall of gold willows, the flag, the salutes, then quiet
+    for (let t = 25; t < 27.6; t += 0.09 + R() * 0.08) shell(t, pick(['peony', 'chrys', 'dring', 'palm', 'cross', 'ring', 'strobe']), 0.8 + R() * 0.5, R() < 0.3);
+    ev(25.2, 'fount', { r: 0, d: 3 }); ev(25.3, 'fount', { r: 1, d: 3 }); ev(25.4, 'candle', { r: 0, n: 10 }); ev(25.6, 'candle', { r: 1, n: 10 });
+    ev(25.9, 'pic', { name: 'flag', mid: true });
+    for (let i = 0; i < 7; i++) ev(26.6 + i * 0.07, 'wall', { i: i });
+    for (let i = 0; i < 4; i++) ev(27.9 + i * 0.25 + R() * 0.1, 'salute');
+    E.sort(function (a, b) { return a.at - b.at; }); return E;
+  }
+  // ---- launching ----
+  function fsView() { const w = VW / zEff, h = VH / zEff; return { x: vx, y: vy, w: w, h: h }; }   // the part of the world on screen
+  function fsSky(V, x, lo, hi) { const g = groundAt(x, 0); return Math.min(V.y + V.h * (lo + FSW_R() * (hi - lo)), g - 90); }   // a height in the sky band, well clear of the ground under it
+  function fsMouth(r) { const p = Math.min(1, r.t / 0.4); return { x: r.x + r.dir * 8, y: r.y - 50 * (p < 1 ? p : 1) }; }
+  function fsShell(r, tx, ty, ev, far) {                                  // a shell to (tx, ty), from rack r, or (far) up from behind the hills; ev: what it does there
+    let x0, y0, T;
+    if (far || !r) { x0 = tx + (FSW_R() - 0.5) * 30; y0 = Math.max(ty + 60, Math.min(groundAt(tx, 0), fsView().y + fsView().h)); T = 0.9 + FSW_R() * 0.4; }
+    else { const m = fsMouth(r); x0 = m.x; y0 = m.y; T = 1.0 + FSW_R() * 0.5; r.fire = 3; if (FSW_R() < 0.3) snd('fwwhistle'); snd('fwthoomp'); }   // SOUND: launch thump; a whistle now and then
+    const s = fsAdd(x0, y0, (tx - x0) / T, (ty - y0) / T - 0.5 * FS_G * T, T, far ? '#a08050' : '#ffe27a', null, 0, FS_G, FS_HEAD, far ? 1 : 2, ev.b === 'pic');
+    if (s) { s.ev = ev; ev.far = !!far; }
+    return s;
+  }
+  function fsRun(e) {                                                     // the running order says: now this
+    const S = fsShow, V = fsView(), R = FSW_R;
+    const rack = function (i) { const r = S.R[i === undefined ? (R() * 2) | 0 : i]; return r; };
+    if (e.k === 's') { const tx = V.x + V.w * (0.06 + R() * 0.88); fsShell(rack(), tx, fsSky(V, tx, e.far ? 0.08 : 0.12, e.far ? 0.3 : 0.42), { b: e.b, s: e.s, c: FS_SETS[(R() * FS_SETS.length) | 0] }, e.far); return; }
+    if (e.k === 'wall') { const tx = V.x + V.w * (0.1 + e.i * 0.8 / 6), ty = fsSky(V, tx, 0.36, 0.42); fsShell(rack(e.i & 1), tx, ty, { b: 'willow', s: 1, c: ['#ffd84f'] }, false); return; }
+    if (e.k === 'salute') { const tx = V.x + V.w * (0.2 + R() * 0.6); fsShell(rack(), tx, fsSky(V, tx, 0.15, 0.35), { b: 'salute', s: 1 }, false); return; }
+    if (e.k === 'pic') {                                                  // a picture, somewhere no other picture is
+      const P = FS_SHAPES[e.name], half = P.sz / 2 + 12; let best = null;
+      for (let k = 0; k < 10 && !best; k++) {
+        const tx = e.mid ? V.x + V.w * (0.42 + R() * 0.16) : V.x + V.w * (0.15 + R() * 0.7), ty = Math.max(V.y + half + 8, fsSky(V, tx, e.mid ? 0.16 : 0.14, e.mid ? 0.22 : 0.34)), ok = S.box.every(function (b) { return b.until < S.t || Math.abs(b.x - tx) > b.h + half || Math.abs(b.y - ty) > b.h * 0.6 + half * 0.6; });
+        if (ok || k === 9) best = { x: tx, y: ty };
+      }
+      S.box.push({ x: best.x, y: best.y, h: half, until: S.t + 4.2 });
+      fsShell(rack(best.x < S.own.x ? 0 : 1), best.x, best.y, { b: 'pic', name: e.name }, false); return;
+    }
+    if (e.k === 'candle') { S.em.push({ k: 'c', r: rack(e.r), n: e.n, next: 0 }); return; }
+    if (e.k === 'fount') { S.em.push({ k: 'f', r: rack(e.r), d: e.d }); return; }
+    if (e.k === 'finale') { snd('fwfinale'); return; }                    // SOUND: the finale's opening roar
+  }
+  // ---- the breaks ----
+  function fsBall(x, y, n, V, cols, life, k, g, f, sz, far, ring, tilt, rot) {   // n stars thrown out as from a sphere (ring: all at the rim, as a tilted circle)
+    const ct = Math.cos(rot || 0), st = Math.sin(rot || 0);
+    for (let i = 0; i < n; i++) {
+      const a = (i + (ring ? 0 : FSW_R() * 0.8)) / n * 6.283, u = FSW_R() * 2 - 1, sp = ring ? V : V * Math.sqrt(1 - u * u) * (0.88 + FSW_R() * 0.12);
+      let ux = Math.cos(a) * sp, uy = Math.sin(a) * sp * (tilt || 1); const rx = ux * ct - uy * st; uy = ux * st + uy * ct; ux = rx;
+      const c = fsDim(cols[i % cols.length], far);
+      fsAdd(x, y, ux, uy, life * (0.85 + FSW_R() * 0.3), c, fwPal(c), k, g, f, sz);
+    }
+  }
+  function fsBreak(x, y, e) {
+    const far = !!e.far, s = (e.s || 1) * (far ? 0.55 : 1), z = far ? 1 : 2, cols = e.c || FS_SETS[0], b = e.b;
+    if (b === 'pic') { fsPic(x, y, e.name); return; }
+    if (b === 'pop') { fsBall(x, y, 7, 45, [e.c[0], '#ffffff'], 0.5, 3, 30, 0, 1, false); return; }   // a candle ball's little pop at the end
+    fsAdd(x, y, 0, 0, 0.07, '#ffffff', null, 0, 0, 0, far ? 2 : 4 + (s > 1.1 ? 2 : 0));   // the flash at the heart
+    if (b === 'peony') { fsBall(x, y, Math.round(44 * s), 125 * s, cols, 1.5, 2, 28, FS_TW, z, far); }
+    else if (b === 'chrys') { fsBall(x, y, Math.round(34 * s), 130 * s, cols, 1.7, 2, 30, FS_TW | FS_TRL, z, far); }
+    else if (b === 'ring') { fsBall(x, y, Math.round(32 * s), 110 * s, cols.slice(0, 1), 1.4, 2, 18, FS_TW, z, far, true, 0.35 + FSW_R() * 0.65, FSW_R() * 3); }
+    else if (b === 'dring') { const t = 0.4 + FSW_R() * 0.6, r = FSW_R() * 3; fsBall(x, y, Math.round(30 * s), 125 * s, [cols[0]], 1.4, 2, 18, FS_TW, z, far, true, t, r); fsBall(x, y, Math.round(20 * s), 70 * s, [cols[1] || '#ffffff'], 1.4, 2, 18, FS_TW, z, far, true, t, r); }
+    else if (b === 'willow') { fsBall(x, y, Math.round(40 * s), 95 * s, ['#ffd84f', '#ffe9a0'], 3.0, 1.3, 55, FS_TRL | FS_TW, z, far); }
+    else if (b === 'palm') {                                              // thick arms, each a line of stars, drooping like fronds
+      const arms = 7 + ((FSW_R() * 3) | 0), c = fsDim(cols[0], far);
+      for (let a = 0; a < arms; a++) { const an = a / arms * 6.283 + FSW_R() * 0.3; for (let q = 0; q < 5; q++) { const v = 130 * s * (0.55 + q * 0.11); fsAdd(x, y, Math.cos(an) * v, Math.sin(an) * v - 20, 2.0, q === 4 ? '#ffffff' : c, q === 4 ? null : FW_GOLD, 1.5, 45, FS_TRL, z); } }
+    }
+    else if (b === 'cross') { fsBall(x, y, Math.round(12 * s + 2), 95 * s, cols, 1.2, 1.8, 20, FS_SPLIT, z, far); }
+    else if (b === 'strobe') { fsBall(x, y, Math.round(40 * s), 85 * s, ['#ffffff', '#e8f0ff'], 2.4, 1.8, 10, FS_STROBE, z, far); if (!far) snd('fwcrackle'); }   // SOUND: glitter crackle
+    else if (b === 'crackle') { fsBall(x, y, Math.round(48 * s), 60 * s, ['#ffe9a0', '#ffffff'], 1.1, 2.2, 12, FS_CRACK, 1, far); }
+    else if (b === 'salute') { for (let i = 0; i < 14; i++) { const a = FSW_R() * 6.283, v = 120 + FSW_R() * 60; fsAdd(x, y, Math.cos(a) * v, Math.sin(a) * v, 0.25, '#ffffff', null, 4, 0, 0, 1); } fsAdd(x, y, 0, 0, 0.12, '#ffffff', null, 0, 0, 0, 10); skyFlash = Math.max(skyFlash, 0.22); snd('fwbreak'); return; }   // SOUND: a salute's bang
+    if (!far && s >= 0.8) snd('fwbreak');                                 // SOUND: a shell breaking (the audio keeps it to a few a second)
+    if (!far && s >= 1.3) skyFlash = Math.max(skyFlash, 0.1);
+    if (!far && fsSmoke.length < 40) fsSmoke.push({ x: x, y: y, r: 6 + s * 6, life: 4, max: 4 });
+  }
+  function fsPic(x, y, name) {                                            // a picture: each star flies straight to its place, hangs there twinkling, and fades
+    const P = FS_SHAPES[name], rows = P.rows, h = rows.length; let w = 0; for (let r = 0; r < h; r++) w = Math.max(w, rows[r].length);
+    const sp = P.sz / w, K = 3.6;                                         // spacing; drag: travel = v / K, so each is thrown at its offset times K
+    for (let r = 0; r < h; r++) for (let c = 0; c < rows[r].length; c++) {
+      const ch = rows[r][c]; if (ch === '.') continue; const col = FS_KEY[ch] || '#ffffff', dx = (c - (w - 1) / 2) * sp, dy = (r - (h - 1) / 2) * sp;
+      const s = fsAdd(x, y, dx * K, dy * K, 2.9 + FSW_R() * 0.3, col, fwPal(col), K, 0, FS_SHAPE | FS_TW, 2, true); if (!s) return;
+      s.ph = c * 0.42; s.wv = P.wave || 0;
+    }
+    fsAdd(x, y, 0, 0, 0.1, '#ffffff', null, 0, 0, 0, 8, true); snd('fwbreak');   // SOUND: a picture shell's break
+    if (fsSmoke.length < 40) fsSmoke.push({ x: x, y: y, r: 10, life: 4, max: 4 });
+  }
+  // ---- every tick (from step(); pausing stops it) ----
+  function showStep() {
+    if (state === 'menu' || state === 'shop' || state === 'over' || (fsRacks.length && tanks.indexOf(fsRacks[0].own) < 0)) { fsStop(); return; }   // the round is over: the racks go
+    fsClock += DT; fsTick++;
+    const S = fsShow;
+    if (S) {
+      S.t += DT;
+      while (S.q < S.ev.length && S.ev[S.q].at <= S.t) fsRun(S.ev[S.q++]);
+      for (let i = S.em.length - 1; i >= 0; i--) {                        // roman candles and fountains at the racks
+        const m = S.em[i], mo = fsMouth(m.r);
+        if (m.k === 'c') {
+          m.next -= DT; if (m.next > 0) continue;
+          const col = NEON[(FSW_R() * NEON.length) | 0], b = fsAdd(mo.x, mo.y, m.r.dir * (10 + FSW_R() * 35), -(200 + FSW_R() * 70), 1.1 + FSW_R() * 0.4, col, null, 0, FS_G * 1.2, FS_HEAD, 3);
+          if (b && FSW_R() < 0.4) b.ev = { b: 'pop', c: [col] };
+          m.r.fire = 3; m.next = 0.15 + FSW_R() * 0.08; snd('candlepop');   // SOUND: a roman candle ball
+          if (--m.n <= 0) S.em.splice(i, 1);
+        } else {
+          for (let q = 0; q < 3; q++) fsAdd(mo.x + (FSW_R() - 0.5) * 4, mo.y, (FSW_R() - 0.5) * 70, -(110 + FSW_R() * 110), 0.7 + FSW_R() * 0.5, '#ffe27a', FW_GOLD, 0.6, 120, FS_TW, 1);
+          if (fsTick % 15 === 0) { light(mo.x, mo.y, 26, 0.12, 0.7); snd('fwcrackle'); }   // SOUND: a fountain's fizz
+          m.d -= DT; if (m.d <= 0) S.em.splice(i, 1);
+        }
+      }
+      if (S.t >= FS_LEN) fsShow = null;                                   // over: the racks stay up till the round ends
+    }
+    for (let i = 0; i < fsRacks.length; i++) {                            // the racks: pop up, stand on whatever ground is there
+      const r = fsRacks[i]; r.t += DT; if (r.fire > 0) r.fire--;
+      if (r.y < H - FLOOR && !solid(cell(r.x, r.y))) r.y = Math.min(H - FLOOR, r.y + 2);
+      else for (let k = 0; k < 3 && r.y > 1 && solid(cell(r.x, r.y - 1)); k++) r.y--;
+    }
+    let crack = false;
+    for (let i = fsN - 1; i >= 0; i--) {                                  // the stars
+      const s = fsP[i]; s.life -= DT;
+      if (s.life <= 0) {
+        if (s.ev) fsBreak(s.x, s.y, s.ev);
+        else if (s.f & FS_CRACK) { crack = true; fsAdd(s.x, s.y, 0, 0, 0.06, '#ffffff', null, 0, 0, 0, 2); }
+        const L = fsP[--fsN]; fsP[fsN] = fsP[i]; fsP[i] = L; continue;    // swap it out: the pool never allocates
+      }
+      if (s.k) { const d = 1 - s.k * DT; s.vx *= d; s.vy *= d; }
+      s.vy += s.g * DT; s.x += s.vx * DT; s.y += s.vy * DT;
+      if (s.f & FS_SHAPE) { if (s.life < s.max * 0.3) s.vy += 14 * DT; continue; }   // a picture droops a little as it fades
+      if (s.f & FS_HEAD) {                                                // a rising shell wobbles and spits sparks
+        s.x += Math.sin(fsClock * 31 + s.n) * 0.35;
+        if ((fsTick + s.n) & 1 && fsN < FS_TRAIL) fsAdd(s.x, s.y, (FSW_R() - 0.5) * 14, 8 + FSW_R() * 12, 0.3 + FSW_R() * 0.25, s.c, s.sz > 2 ? fwPal(s.c) : FW_EMBER, 1.5, 30, 0, 1);
+      } else if ((s.f & FS_TRL) && (fsTick + s.n) % 4 === 0 && fsN < FS_TRAIL) fsAdd(s.x, s.y, s.vx * 0.05, s.vy * 0.05, 0.5 + FSW_R() * 0.3, s.c, s.p, 1, 12, FS_TW, 1);
+      else if ((s.f & FS_SPLIT) && s.life < s.max - 0.55) {               // a crossette: each star splits in four
+        const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy) * 0.8 + 40, a0 = Math.atan2(s.vy, s.vx) + 0.785, c = s.c === '#ffffff' ? NEON[s.n % NEON.length] : '#ffffff';
+        for (let q = 0; q < 4; q++) { const a = a0 + q * 1.571; fsAdd(s.x, s.y, Math.cos(a) * v, Math.sin(a) * v, 0.8, c, fwPal(c), 2, 20, FS_TW, s.sz); }
+        s.life = 0.001; s.f = 0;
+      }
+    }
+    if (crack && fsClock - fsCrT > 0.25) { fsCrT = fsClock; snd('fwcrackle'); }   // SOUND: a crackle cloud popping
+    for (let i = fsSmoke.length - 1; i >= 0; i--) { const m = fsSmoke[i]; m.life -= DT; if (m.life <= 0) { fsSmoke.splice(i, 1); continue; } m.x += wind * 1.8 * DT; m.y -= 2 * DT; m.r += 3 * DT; }
+  }
+  // ---- drawing ----
+  function drawShow() {                                                   // the sky part: stars and smoke, before the tanks and the ground
+    if (fsSmoke.length) {
+      for (let i = 0; i < fsSmoke.length; i++) { const m = fsSmoke[i], x = Math.round(m.x) - camXi, y = Math.round(m.y) - camYi, r = m.r; cx.globalAlpha = 0.06 * m.life / m.max; disc(x, y, r, '#a8a4b8'); disc(x - r * 0.5, y + r * 0.2, r * 0.6, '#a8a4b8'); disc(x + r * 0.45, y - r * 0.15, r * 0.55, '#a8a4b8'); }   // three faint overlapping puffs: a soft, lumpy cloud
+      cx.globalAlpha = 1;
+    }
+    let last = ''; const vw = VW + 4, vh = VH + 4;
+    for (let i = 0; i < fsN; i++) {
+      const s = fsP[i], q = s.life / s.max;
+      if ((s.f & FS_TW) && q < 0.3 && ((fsTick + s.n) & 3) === 0) continue;   // twinkling out
+      if ((s.f & FS_STROBE) && ((fsTick + s.n) & 6) !== 0) continue;     // strobing: lit one beat in four
+      let x = (s.x | 0) - camXi, y = (s.y | 0) - camYi; if (s.wv) y += Math.round(Math.sin(fsClock * 5 + s.ph) * s.wv);
+      if (x < -4 || y < -4 || x > vw || y > vh) continue;
+      const col = s.p ? s.p[Math.min(s.p.length - 1, ((1 - q) * s.p.length) | 0)] : s.c, z = q > 0.5 || (s.f & (FS_SHAPE | FS_HEAD)) ? s.sz : 1;
+      if (col !== last) { cx.fillStyle = col; last = col; }
+      cx.fillRect(x - (z >> 1), y - (z >> 1), z, z);
+    }
+  }
+  function drawRacks() {                                                  // the racks, over the ground they stand on
+    for (let i = 0; i < fsRacks.length; i++) {
+      const r = fsRacks[i], x = r.x - camXi, y = r.y - camYi; if (x < -60 || x > VW + 60) continue;
+      const p = Math.min(1, r.t / 0.4), q = p - 1, sc = p < 1 ? Math.max(0.05, 1 + 2.7 * q * q * q + 1.7 * q * q) : 1;   // pops up with a little overshoot
+      const im = r.fire > 0 ? fsArt.fire : fsArt.f[((fsClock * 8) | 0) & 3];
+      cx.save(); cx.translate(x, y); cx.scale(r.dir < 0 ? -1 : 1, sc);   // drawn facing right; the left one mirrored, so they lean away from the tank
+      if (im && im.complete && im.naturalWidth) cx.drawImage(im, -36, -60);
+      else fsRackDraw(r);
+      cx.restore();
+    }
+  }
+  function fsRackDraw(r) {                                                // until the painted rack loads: a stand of five tubes and a little flag
+    cx.fillStyle = '#3a3048'; cx.fillRect(-20, -4, 3, 4); cx.fillRect(17, -4, 3, 4); cx.fillRect(-22, -8, 44, 4);
+    for (let k = 0; k < 5; k++) for (let yy = 0; yy < 30; yy++) { cx.fillStyle = yy < 2 ? '#141226' : yy === 12 ? NEON[k % NEON.length] : '#8a6a4a'; cx.fillRect(-17 + k * 7 + (yy >> 3), -9 - yy, 4, 1); }
+    if (r.fire > 0) { cx.fillStyle = '#ffe27a'; cx.fillRect(-4, -46, 12, 6); cx.fillStyle = '#ffffff'; cx.fillRect(-1, -44, 6, 3); }
+    cx.fillStyle = '#c8ccd8'; cx.fillRect(24, -40, 1, 32);              // the flag on its pole, rippling
+    for (let c = 0; c < 9; c++) { const o = Math.round(Math.sin(fsClock * 8 + c * 0.8)); for (let rr = 0; rr < 6; rr++) { cx.fillStyle = c < 4 && rr < 3 ? '#3f6bff' : rr & 1 ? '#ffffff' : '#ff3a3a'; cx.fillRect(25 + c, -40 + rr + o, 1, 1); } }
+  }
   // ---------- shots ----------
   function muzzle(t) {                                                    // the end of this vehicle's own barrel (or rocket pod), as drawBarrel draws it: pivot px ahead of centre and py up, len long, all doubled on the field
     const a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], c = Math.cos(a), s = Math.sin(a), L = K.len * 2 + 1;
@@ -1771,7 +2317,7 @@
     shoot(t);
   }
   function shoot(t) {                                                     // t's gun goes off, as it is aimed (fire, and each gun of a volley)
-    const w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p);
+    const w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p) * (w.vk || 1);   // vk: a faster round (the sabot), here, in the aim guide and in simShot
     t.threat += 1 + (w.cost || 0) / 1500; if (!vol || Math.random() * vol.grp.length < 2) say(t, pick(SAY_FIRE), '');   // a volley: a couple of them say something, not the whole line at once
     if (t.ammo[t.w] !== Infinity) t.ammo[t.w]--;
     closePicker();
@@ -1783,13 +2329,14 @@
     if (w.pellets || w.ray) { if (t.beacon) t.beacon.spent = true; dfFire(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // shotguns and the mini ion gun (09b-direct-fire)
     if (w.cone) { if (t.beacon) t.beacon.spent = true; plasma(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
     if (w.bore) { if (t.beacon) t.beacon.spent = true; boreStart(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the tunneler drills from the muzzle (11b-diggers.js)
+    if (w.elec === 'prod') { prodFire(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the cattle prod's short bolt (11d-electric.js)
     if (w.beam) { lance(t, w, m); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
     if (w.toma || w.lgb) { airFire(t, w, m, v); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the Tomahawk, and the laser guided bomb's marker (10c-air.js)
     if (w.tracer) t.trace = []; else if (t.beacon) t.beacon.spent = true;
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: w, own: t, t: 0, wet: false });
     for (let i = 0; i < 12; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
     for (let i = 0; i < 4; i++) smoke(m.x + m.c * i * 2, m.y - m.s * i * 2, 2 + rnd() * 2, 0.6 + rnd() * 0.5, m.c * (14 - i * 3), -m.s * (14 - i * 3) - 4, i * 0.03);
-    light(m.x, m.y, 26, 0.14); snd(w.tracer ? 'ping' : 'fire', w.r > 18); if (AU) AU.whistle(0);
+    light(m.x, m.y, 26, 0.14); snd(w.tracer ? 'ping' : w.kin ? 'sabotfire' : 'fire', w.r > 18); if (AU) AU.whistle(0);
     state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on');
   }
   function hitsTank(x, y, s) {
@@ -1915,6 +2462,8 @@
       }
       const vy0 = s.vy, vx0 = s.vx, r = s.roll ? stepRoll(s) : s.dig ? stepDig(s) : stepShot(s, true);
       if (r === 0 && s.w.mirv && !s.kid && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { shots.splice(i, 1); mirvSplit(s); continue; }   // MIRV: the warheads go at the top of the arc, not straight out of a flat barrel (09c-mirv-cluster)
+      if (r === 0 && s.w.fwb && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { shots.splice(i, 1); fwBreak(s.x, s.y, s.w, s, 1); continue; }   // a firework shower breaks at the top of its arc (09d-fireworks.js)
+      if (r === 0 && s.w.elec === 'net' && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { shots.splice(i, 1); snetOpen(s.x, s.y, s, 1); continue; }   // the shock net opens at the top of its arc (11d-electric.js)
       if (r === 0 && s.w.split && !s.kid && vy0 <= 0 && s.vy > 0) {   // a cluster breaks up at the top of its arc
         shots.splice(i, 1); const n = s.w.split + (s.w.mines || 0);
         for (let k = 0; k < n; k++) shots.push({ x: s.x, y: s.y, vx: s.vx * (0.62 + k * 0.76 / (n - 1)), vy: -14 + k * 28 / (n - 1), w: s.w.kidMine || (s.w.mines && k % 3 === 1) ? MINE : s.w, own: s.own, t: 1, kid: true, wet: false });
@@ -1925,7 +2474,7 @@
       if (r === 0) {
         if (s.roll || s.dig) continue;
         if (s.w.tracer) { if (tickN & 1) s.own.trace.push(Math.round(s.x), Math.round(s.y)); }
-        else if ((tickN & 1) === 0) sparks.push({ x: s.x, y: s.y, vx: 0, vy: -4, life: 0.35, col: s.wet ? '#bfe6ff' : '#d8d2e8', g: 0 });
+        else if ((tickN & 1) === 0 && !s.w.fwk) sparks.push({ x: s.x, y: s.y, vx: 0, vy: -4, life: 0.35, col: s.wet ? '#bfe6ff' : '#d8d2e8', g: 0 });
         continue;
       }
       if (r === 1 && !s.roll && !s.dig && !hitsTank(s.x, s.y, s)) {          // struck the ground: some shells are only getting started
@@ -1957,6 +2506,7 @@
     }
     if (salvo.next > 0) return false;
     if (dfVolley(t, salvo)) return salvo.left <= 0;                                      // rockets, plasma balls and blaster bolts (09b-direct-fire)
+    if (fwVolley(t, salvo)) return salvo.left <= 0;                       // roman candle balls (09d-fireworks.js)
     const m = muzzle(t), v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.02);   // each shell within 2% of the set power
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: salvo.w, own: t, t: 0, wet: false, kid: true });
     for (let i = 0; i < 7; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
@@ -2200,7 +2750,9 @@
   const AIR_ART = {}, AIR_NAMES = ['jet-0', 'jet-1', 'jet-2', 'jet-3', 'jet-4', 'bomber-0', 'bomber-1', 'gunship-0', 'gunship-1', 'gunship-2', 'heli-0', 'heli-1', 'heli-2', 'heli-3', 'drone-0', 'drone-1', 'drone-2', 'tomahawk-0', 'tomahawk-1', 'tomahawk-2', 'lgb-0'];
   function airImg(n) {                                                    // fetched once, the first time anything asks
     if (!AIR_ART.ok) { AIR_ART.ok = true; AIR_NAMES.forEach(function (k) { const im = new Image(); im.src = 'art/air/parts/' + k + '.png'; AIR_ART[k] = im; }); }
-    const im = AIR_ART[n]; return im && im.complete && im.naturalWidth ? im : null;
+    const im = AIR_ART[n]; if (!im) return null; if (im.complete && im.naturalWidth) return im;
+    if (im.complete && (im.tries || 0) < 6 && !(time - (im.at || -9) < 2.5)) { im.tries = (im.tries || 0) + 1; im.at = time; im.src = 'art/air/parts/' + n + '.png?r=' + im.tries; }   // it failed to load (a dropped connection, say): ask again every few seconds, or the old drawn fighter stands in for everything all session
+    return null;
   }
   airImg('jet-0');                                                        // fetch them now, while the menu is up, not on the first strike
   // the gunship's three guns: tiny 25 mm pocks, 40 mm blasts, 105 mm shells as big as a heavy shell's
@@ -2391,7 +2943,7 @@
       if (on) { cx.fillStyle = '#ff7a6a'; cx.fillRect(x - 4, y, 2, 1); cx.fillRect(x + 3, y, 2, 1); cx.fillRect(x, y - 4, 1, 2); }
     }
     for (let i = 0; i < planes.length; i++) {
-      const P = planes[i], S = AIR_SPR[P.kind] || AIR_SPR.jet, im = airImg(S[0] + P.fr);
+      const P = planes[i], S = AIR_SPR[P.kind] || AIR_SPR.jet, im = airImg(S[0] + P.fr) || airImg(S[0] + '0') || airImg(S[0] + '1');   // a frame that is missing borrows another of the same aircraft before falling back
       if (!im) {                                                          // not loaded yet: the old drawn aircraft
         const px = Math.round(P.x) - 12 - camXi, py = Math.round(P.y) - 4 - camYi; cx.drawImage(P.kind === 'heli' ? heliSprite(P.face) : planeSprite(P.face), px, py);
         if (P.kind === 'heli') { const rw = (tickN >> 1) & 1 ? 22 : 8; cx.fillStyle = '#141226'; cx.fillRect(px + (P.face > 0 ? 13 : 11) - (rw >> 1), py, rw, 1); cx.fillRect(px + (P.face > 0 ? 0 : 23), py + 1 + ((tickN >> 1) & 1), 1, 2); }
@@ -2998,6 +3550,294 @@
     cx.fillStyle = '#141226'; cx.fillRect(x - 3, gy - 1, 7, 10);
     cx.fillStyle = on ? '#ffffff' : '#8ad4ff'; cx.fillRect(x, gy, 3, 1); cx.fillRect(x - 1, gy + 1, 3, 1); cx.fillRect(x - 2, gy + 2, 3, 1); cx.fillRect(x - 2, gy + 3, 5, 1); cx.fillRect(x, gy + 4, 2, 1); cx.fillRect(x - 1, gy + 5, 2, 1); cx.fillRect(x - 1, gy + 6, 1, 2);
   }
+  // ---------- electric weapons ----------
+  // Shock damage is ENERGY damage that conducts through WATER. An ENERGY SHIELD soaks it; no other shield does (eZap). A tank standing
+  // in water is reached from farther off and takes more (shockAt). All four are flagged in WEAPONS by w.elec:
+  //   'prod'  CATTLE PROD: a short crackling bolt along the barrel (PROD_L past the muzzle, whatever the power). It stops at the first
+  //           ground or tank; the first tank within 8 px of it takes w.dmg; water it runs through shocks whoever stands in that water.
+  //   'rod'   LIGHTNING ROD: a lobbed canister; a pole with a pennant shoots up out of it to the top of the view and lightning strikes
+  //           it ROD_N times. Stuck on a tank, that tank takes w.dmg a strike; in the ground, the ground carries it (shockAt).
+  //   'net'   SHOCK NET: a lobbed canister that opens at the top of its arc (or where it strikes something first, narrower) into a
+  //           net NET_HALF * 2 wide that drifts down, draping over whatever it meets: each tank it touches takes w.dmg once.
+  //   'bomb'  SHOCK BOMB: a shell that bursts as ever, then lets a shock loose (shockAt) with arcs to every tank it reaches.
+  // eRods and eNets live through one flight (the flight is not over while one is still at work); a spent pole stays drawn until the
+  // next turn's aim. eFx is looks only, by the clock. Nothing here outlives the turn.
+  const PROD_L = 110, ROD_UP = 0.4, ROD_N = 5, ROD_T0 = 0.65, ROD_GAP = 0.47, NET_N = 31, NET_HALF = 60, NET_OPEN = 0.5;
+  let eRods = [], eNets = [], eFx = [], shockHit = [];                    // poles, nets, bolts and rings on screen; the tanks the last shockAt reached
+  function eDmgK() { const k = +opts.scale || 1; return k === 1 ? 1 : DMG_SCALE[k] || (k < 1 ? 0.75 : Math.min(1.5, k)); }   // WEAPON SCALE, as scaleW does it, for what has no blast to scale
+  function eZap(t, n, fx, fy) {                                           // n shock damage to t: an energy dome soaks it whole, any other shield lets it through
+    if (!t.alive) return; const en = t.sh && t.sh.kind === 'energy';
+    if (en && fx !== undefined) t.sh.ha = Math.atan2(fy - (t.y - 8), fx - t.x);   // the dome flares where the current came from
+    damage(t, n, undefined, !!t.sh && !en, 6);                            // 6: energy, and no shell struck it, so reactive bricks and the forcefield stay out of it
+    for (let k = 0; k < 8 && sparks.length < 900; k++) sparks.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - 4 - Math.random() * 14, vx: (Math.random() - 0.5) * 70, vy: -20 - Math.random() * 50, life: 0.25 + Math.random() * 0.3, col: k & 1 ? '#ffffff' : '#8ad4ff', g: 0.3 });
+    eFx.push({ kind: 'jolt', t: t, t0: time, dur: 0.45 });
+  }
+  function eWet(t) { return (cell(Math.round(t.x), Math.round(t.y) - 2) & 7) === WATER || (cell(Math.round(t.x), Math.round(t.y) + 1) & 7) === WATER; }   // standing in water, or on the bed under it
+  // shockAt: electricity let loose at x, y. Every living tank within r takes up to dmg (full at the middle, half at the edge) as shock
+  // damage (eZap); a tank standing in water is reached from 1.6 times as far and takes a quarter more. s: the shot or thing whose shock
+  // it is (its own/by gets the credit in a volley). wet: only tanks standing in water (current let into water from outside it).
+  // Returns how many tanks it reached; shockHit lists them.
+  function shockAt(x, y, r, dmg, s, wet) {
+    if (vol && s) blame = cred(s);
+    shockHit.length = 0;
+    for (let i = 0; i < tanks.length; i++) {
+      const t = tanks[i]; if (!t.alive) continue;
+      const wt = eWet(t); if (wet && !wt) continue; const reach = wt ? r * 1.6 : r, dx = t.x - x, dy = t.y - 8 - y, d = Math.sqrt(dx * dx + dy * dy); if (d > reach) continue;
+      shockHit.push(t); eZap(t, dmg * (1 - 0.5 * d / reach) * (wt ? 1.25 : 1), x, y);
+      if (wt) for (let k = 0; k < 6 && sparks.length < 900; k++) sparks.push({ x: t.x + (Math.random() - 0.5) * 30, y: t.y - 1, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 40, life: 0.3, col: '#c8fbff', g: 0.6 });   // the water fizzes round it
+    }
+    if (shockHit.length) eFx.push({ kind: 'arcs', x: x, y: y, to: shockHit.slice(), t0: time, dur: 0.35 });   // a bolt jumps to each one
+    return shockHit.length;
+  }
+
+  // ---- cattle prod ----
+  function prodFire(t, w, m) {
+    if (vol) blame = t;
+    let x = m.x, y = m.y, wx = -1, wy = 0, end = 'air'; const dmg = w.dmg * eDmgK();
+    for (let d = 0; d < PROD_L; d++) {
+      const nx = x + m.c, ny = y - m.s, ix = Math.round(nx), iy = Math.round(ny);
+      if (ix < 0 || ix >= W || iy >= H - FLOOR) break;
+      const sd = shDomeAt(nx, ny, t); if (sd) { shBeam(sd, dmg, nx, ny); x = nx; y = ny; end = 'dome'; break; }   // an energy dome stops it dead (12c-shields.js)
+      const c = cell(ix, iy);
+      if (solid(c)) { end = 'ground'; break; }
+      x = nx; y = ny;
+      if ((c & 7) === WATER && wx < 0) { wx = ix; wy = iy; }              // where it first ran into water
+      let hit = null; for (let i = 0; i < tanks.length && !hit; i++) { const o = tanks[i]; if (o !== t && o.alive && epInBody(o, x, y, 8)) hit = o; }
+      if (hit) { eZap(hit, dmg, x, y); end = 'tank'; break; }
+    }
+    if (end === 'ground') {                                               // a scorch mark where it grounded, and nothing more
+      const ix = Math.round(x + m.c), iy = Math.round(y - m.s);
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const px = ix + dx, py = iy + dy; if (dx * dx + dy * dy > 5 || px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; const i = py * W + px, mm = G[i] & 7; if (mm === DIRT || mm === LOOSE || mm === ROCK) G[i] = mm | SCORCH << 3; }
+    }
+    if (wx >= 0) shockAt(wx, wy, 30, 24, { own: t }, true);               // the water carries it to whoever is standing in it
+    eFx.push({ kind: 'prod', x0: m.x, y0: m.y, x1: x, y1: y, t0: time, dur: 0.25 });
+    for (let k = 0; k < 10 && sparks.length < 900; k++) sparks.push({ x: x, y: y, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90 - 20, life: 0.2 + Math.random() * 0.25, col: EMP_COL[k & 3], g: 0.4 });
+    light(m.x, m.y, 30, 0.2, 0.8); light(x, y, 50, 0.3, 0.9); shake = Math.max(shake, 1.5); snd('crackle'); snd('prodzap');   // SOUND: cattle prod: a short fat electric ZAP with a buzzing tail
+  }
+  // the computer's aim with it (13-computer-players.js beamAim; x0, y0 the barrel's pivot, dx, dy, d to the foe's middle): null when
+  // the foe is out of reach, behind earth, or well below the barrel; a foe a little below it is laid on flat (the bolt grazes its hull)
+  function prodAim(t, w, A, x0, y0, dx, dy, d) {
+    if (d > PROD_L + 12 || d < 20) return null;
+    let a = Math.atan2(-dy, dx) * 180 / Math.PI;
+    if (a < 0) { if (a > -20) a = 0; else if (a < -160) a = 180; else return null; }
+    for (let q = 20; q < d - 10; q += 2) if (solid(cell(Math.round(x0 + dx * q / d), Math.round(y0 + dy * q / d)))) return null;
+    a += (rnd() + rnd() - 1) * (rnd() < A.acc ? 1 : 4);
+    return { a: clamp(Math.round(a), 0, 180), p: t.p, w: w };
+  }
+
+  // ---- what an electric shell does when it comes down (from burst; w is already scaled) ----
+  function elecBurst(x, y, w, s) {
+    if (w.elec === 'rod') rodLand(x, y, w, s);
+    else if (w.elec === 'net') snetOpen(x, y - 3, s, 0.5);                 // struck something before the top of its arc: it opens there, half as wide
+    else if (w.elec === 'bomb') {                                         // a shell's blast, then the shock
+      blast(x, y, w); const k = w.r / 15;
+      shockAt(x, y - 2, 46 * k, 30 * eDmgK(), s);
+      eFx.push({ kind: 'ring', x: x, y: y - 2, r: 46 * k, t0: time, dur: 0.6 });
+      for (let q = 0; q < 24 && sparks.length < 900; q++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 160; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.2 + Math.random() * 0.3, col: EMP_COL[q & 3], g: 0.2 }); }
+      light(x, y, 90, 0.4, 0.8); snd('empsnap'); snd('shockblast');          // SOUND: shock bomb: a blast with a sharp electric crack and a sizzling discharge after it
+    }
+  }
+
+  // ---- lightning rod ----
+  function rodLand(x, y, w, s) {
+    const tk = s ? (s.shHit && s.shHit.alive ? s.shHit : hitsTank(s.x, s.y, s)) : null;   // stuck on a tank (or on its dome), or in the ground
+    const base = tk ? Math.min(y, tk.y - KINDS[tk.kind || 0].hh * 2) : y;
+    const top = Math.min(base - 70, Math.max(vy, -240) + VH / zEff * 0.2);   // up to the top of the view as it is now, the pennant just below the HUD (vy: the window's top, 15-camera.js)
+    eRods.push({ x: x, base: base, top: top, tk: tk, ox: tk ? x - tk.x : 0, oy: tk ? base - tk.y : 0, t: 0, n: 0, own: s ? cred(s) : blame, dmg: w.dmg * eDmgK(), g: G, done: false, hitT: -9 });
+    if (state === 'flight' && hits.length < 78) hits.push(x, top + 30);   // the camera takes in the pole
+    for (let k = 0; k < 10 && sparks.length < 900; k++) sparks.push({ x: x, y: base, vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 60, life: 0.3, col: k & 1 ? '#c8ccd8' : '#fff3c4', g: 1 });
+    snd('clink'); snd('rodclang');                                        // SOUND: lightning rod: a metal clang, then a ratcheting telescopic pole shooting up
+  }
+  function rodStep(R) {
+    R.t += DT;
+    if (R.tk && !R.tk.alive) R.tk = null;                                 // its tank is gone: the pole stands in the ground where it was
+    if (R.tk) { R.x = R.tk.x + R.ox; R.base = R.tk.y + R.oy; }
+    else { let n = 0; while (n++ < 3 && R.base < H - FLOOR - 1 && !solid(cell(Math.round(R.x), Math.round(R.base) + 1))) R.base++; }   // settles with the ground under it
+    if (R.n >= ROD_N) { if (R.t > ROD_T0 + ROD_N * ROD_GAP) R.done = true; return; }   // the last strike's flash fades, then the flight can end
+    if (R.t < ROD_T0 + R.n * ROD_GAP) return;
+    R.n++; R.hitT = time;                                                 // a strike
+    const x = Math.round(R.x), pts = []; let px = x + (Math.random() - 0.5) * 50;
+    for (let yy = Math.min(-20, camY - 10, R.top - 30); yy < R.top; yy += 7) { px += (x - px) * 0.2 + (Math.random() - 0.5) * 12; pts.push(Math.round(px), yy); }
+    pts.push(x, Math.round(R.top)); eFx.push({ kind: 'bolt', pts: pts, t0: time, dur: 0.3 });
+    skyFlash = 1; light(x, R.top + 10, 120, 0.5, 1.2); light(x, R.base - 20, 150, 0.6, 1.4); shake = Math.max(shake, 5); snd('rodstrike');   // SOUND: lightning rod strike: a close, sharp thunderclap with a ringing metallic buzz down the pole
+    if (R.tk) { if (vol) blame = R.own; eZap(R.tk, R.dmg, x, R.base); }
+    else shockAt(x, R.base, 34, R.dmg, R);
+    for (let k = 0; k < 12 && sparks.length < 900; k++) sparks.push({ x: x, y: R.base, vx: (Math.random() - 0.5) * 120, vy: -20 - Math.random() * 60, life: 0.2 + Math.random() * 0.3, col: EMP_COL[k & 3], g: 0.6 });
+  }
+
+  // ---- shock net ----
+  function snetOpen(x, y, s, frac) {                                       // the canister bursts open: nodes spread from the middle to full width
+    const N = { x: x, y: y, vx: (s ? s.vx : 0) * 0.3, vy: 0, t: 0, half: NET_HALF * frac, nx: [], ny: [], st: [], hit: [], wx: [], own: s ? cred(s) : blame, dmg: s ? s.w.dmg * eDmgK() : 30, g: G, done: false, endT: 0 };
+    for (let i = 0; i < NET_N; i++) { N.nx.push(x); N.ny.push(y); N.st.push(0); }   // st: 0 falling, 1 come to rest, 2 gone off the field
+    eNets.push(N); if (state === 'flight' && hits.length < 76) hits.push(Math.round(x), Math.round(y), Math.round(x), groundAt(x));
+    for (let k = 0; k < 18 && sparks.length < 900; k++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 80; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, life: 0.3 + Math.random() * 0.2, col: EMP_COL[k & 3], g: 0.2 }); }
+    light(x, y, 60, 0.35, 0.8); snd('split'); snd('netopen');            // SOUND: shock net opening: a pop and a spreading electric crackle
+  }
+  function netStep(N) {
+    N.t += DT;
+    N.vy += GRAV * 0.6 * DT; N.vy -= N.vy * 0.6 * DT; N.vx += (wind * 1.5 - N.vx) * DT * 0.8;   // slower than a shell: drag, and it drifts with the wind a little
+    N.x += N.vx * DT; N.y += N.vy * DT;
+    const g = Math.min(1, N.t / NET_OPEN), half = 6 + (N.half - 6) * (1 - (1 - g) * (1 - g));
+    let left = 0;
+    for (let i = 0; i < NET_N; i++) {
+      if (N.st[i]) continue;
+      const f = i / (NET_N - 1) * 2 - 1, ty = N.y + 7 * g * (1 - f * f); let tx = N.x + f * half;   // it sags in the middle as it opens, so the middle comes down first
+      if (WALL === 'wrap') tx = (tx % W + W) % W;
+      const x0 = N.nx[i], y0 = N.ny[i], dx = tx - x0, dy = ty - y0, n = Math.max(1, Math.ceil(Math.max(Math.abs(WALL === 'wrap' && Math.abs(dx) > W / 2 ? 0 : dx), Math.abs(dy))));
+      for (let k = 1; k <= n && !N.st[i]; k++) {
+        const x = WALL === 'wrap' && Math.abs(dx) > W / 2 ? tx : x0 + dx * k / n, y = y0 + dy * k / n, ix = Math.round(x), iy = Math.round(y);
+        if (ix < 0 || ix >= W) { N.st[i] = 2; break; }                    // off the side of the field
+        if (iy >= H - FLOOR - 1) { N.nx[i] = x; N.ny[i] = H - FLOOR - 1; N.st[i] = 1; break; }
+        const sd = shDomeAt(x, y, null); if (sd) { N.nx[i] = x; N.ny[i] = y; N.st[i] = 1; netShock(N, sd, x, y); break; }   // comes down on an energy dome: the dome takes it
+        const tk = iy >= 0 ? hitsTank(x, y, null) : null; if (tk) { N.nx[i] = x; N.ny[i] = y; N.st[i] = 1; netShock(N, tk, x, y); break; }
+        const c = cell(ix, iy);
+        if (solid(c)) { N.nx[i] = x; N.ny[i] = y - 1; N.st[i] = 1; break; }
+        if ((c & 7) === WATER && iy >= 0) {                               // into water: the water carries it to whoever stands in it
+          N.nx[i] = x; N.ny[i] = y; N.st[i] = 1; let near = false;
+          for (let q = 0; q < N.wx.length; q++) if (Math.abs(N.wx[q] - x) < 44) near = true;
+          if (!near) { N.wx.push(x); shockAt(x, y, 22, 18 * eDmgK(), N, true); snd('shockfizz'); }   // SOUND: shock net in water: a hissing electric fizz
+          break;
+        }
+        N.nx[i] = x; N.ny[i] = y;
+      }
+      if (!N.st[i]) left++;
+    }
+    if (!left || N.t > 14) { N.done = true; N.endT = time; for (let i = 0; i < NET_N; i++) if (!N.st[i]) N.st[i] = 2; }   // spent: its whole width has come to rest (or it fell out of the world)
+  }
+  function netShock(N, t, x, y) {                                         // a tank under the net: once
+    if (N.hit.indexOf(t) >= 0) return; N.hit.push(t);
+    if (vol) blame = N.own; eZap(t, N.dmg, x, y);
+    light(x, y, 50, 0.3, 0.9); snd('netshock');                            // SOUND: shock net shocking a tank: a hard buzzing zap
+  }
+
+  // ---- every tick (14-update.js) ----
+  function elecBusy() { for (let i = 0; i < eRods.length; i++) if (!eRods[i].done) return true; for (let i = 0; i < eNets.length; i++) if (!eNets[i].done) return true; return false; }
+  function elecStep() {
+    const live = state === 'flight' || state === 'settle';
+    for (let i = eRods.length - 1; i >= 0; i--) { const R = eRods[i]; if (R.g !== G || !live) { eRods.splice(i, 1); continue; } if (state === 'flight') rodStep(R); }   // a spent pole goes when the next turn's aim begins (or a new field)
+    for (let i = eNets.length - 1; i >= 0; i--) { const N = eNets[i]; if (N.g !== G || (N.done && time - N.endT > 0.8)) { eNets.splice(i, 1); continue; } if (!N.done && state === 'flight') netStep(N); }
+    if (state === 'flight') for (let i = 0; i < shots.length; i++) { const s = shots[i]; if (s.w.elec && (tickN & 3) === 0 && sparks.length < 900) sparks.push({ x: s.x + (Math.random() - 0.5) * 4, y: s.y + (Math.random() - 0.5) * 4, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, life: 0.15, col: EMP_COL[(tickN >> 2) & 3], g: 0 }); }   // the canisters crackle as they fly
+  }
+
+  // ---- drawing (16-drawing.js, with the shells) ----
+  function eJag(x0, y0, x1, y1, amp, col, wide) {                         // a jagged bolt from one point to another, new every frame
+    const dx = x1 - x0, dy = y1 - y0, L = Math.sqrt(dx * dx + dy * dy) || 1, n = Math.max(2, Math.round(L / 6)), ux = -dy / L, uy = dx / L, R = Math.random;
+    let px = x0, py = y0;
+    for (let k = 1; k <= n; k++) { const f = k / n, o = k === n ? 0 : (R() - 0.5) * 2 * amp * Math.sin(f * Math.PI), qx = x0 + dx * f + ux * o, qy = y0 + dy * f + uy * o; line(px, py, qx, qy, col, wide); px = qx; py = qy; }
+  }
+  function drawElec() {
+    const R = Math.random;
+    if (state === 'aim') for (let i = eRods.length - 1; i >= 0; i--) if (eRods[i].done) eRods.splice(i, 1);
+    for (let i = 0; i < eRods.length; i++) drawRod(eRods[i]);
+    for (let i = 0; i < eNets.length; i++) drawNet(eNets[i]);
+    for (let i = eFx.length - 1; i >= 0; i--) {
+      const f = eFx[i], p = (time - f.t0) / f.dur; if (p >= 1 || p < 0) { eFx.splice(i, 1); continue; }
+      if (f.kind === 'prod') {                                            // the bolt: a fat crackling glow round a white core, with forks off it
+        const x0 = f.x0 - camXi, y0 = f.y0 - camYi, x1 = f.x1 - camXi, y1 = f.y1 - camYi;
+        if (p > 0.6 && (tickN & 1)) continue;
+        eJag(x0, y0, x1, y1, 4, p < 0.4 ? '#8ad4ff' : '#4a8fe0', p < 0.5); eJag(x0, y0, x1, y1, 3, '#ffffff', false);
+        for (let k = 0; k < 2; k++) { const q = R(); empArc(x0 + (x1 - x0) * q, y0 + (y1 - y0) * q, Math.atan2(y1 - y0, x1 - x0) + (R() - 0.5) * 2.4, 5 + R() * 9, k ? '#c8fbff' : '#ffffff'); }
+        if (p < 0.5) disc(Math.round(x1), Math.round(y1), 3 - Math.round(p * 4), '#ffffff', 0);
+      } else if (f.kind === 'bolt') {                                     // a strike on the pole, drawn as the storm's lightning is
+        if (p > 0.4 && ((time * 60) | 0) & 1) continue; const P = f.pts;
+        for (let k = 2; k < P.length; k += 2) { line(P[k - 2] - camXi, P[k - 1] - camYi, P[k] - camXi, P[k + 1] - camYi, '#c8d8ff', p < 0.3); line(P[k - 2] - camXi, P[k - 1] - camYi, P[k] - camXi, P[k + 1] - camYi, '#ffffff', false); }
+      } else if (f.kind === 'arcs') {                                     // a bolt from where the shock was let loose to each tank it reached
+        if (p > 0.5 && (tickN & 1)) continue;
+        for (let k = 0; k < f.to.length; k++) { const t = f.to[k]; eJag(f.x - camXi, f.y - camYi, t.x - camXi, t.y - 8 - camYi, 5, k & 1 ? '#8ad4ff' : '#c8fbff', p < 0.3); eJag(f.x - camXi, f.y - camYi, t.x - camXi, t.y - 8 - camYi, 3, '#ffffff', false); }
+      } else if (f.kind === 'ring') {                                     // the shock bomb's ring of crackle running out
+        const x = f.x - camXi, y = f.y - camYi, rr = f.r * Math.min(1, p / 0.35), n = Math.ceil(rr * 3);
+        for (let k = 0; k < n; k++) { if (p > 0.5 && (k & 1)) continue; const a = k / n * 6.283, j = R() < 0.3 ? (R() - 0.5) * 4 : 0; cx.fillStyle = EMP_COL[(k + tickN) & 3]; cx.fillRect(Math.round(x + Math.cos(a) * (rr + j)), Math.round(y + Math.sin(a) * (rr + j)), 2, 2); }
+        if (p < 0.7) for (let k = 0; k < 5; k++) empArc(x, y, R() * 6.283, rr * (0.4 + R() * 0.6), k & 1 ? '#ffffff' : '#8ad4ff');
+      } else if (f.kind === 'jolt' && f.t.alive) {                        // current crawling over a tank that took a shock
+        const t = f.t, x = Math.round(t.x) - camXi, y = Math.round(t.y) - camYi, hh = KINDS[t.kind || 0].hh * 2;
+        for (let k = 0; k < 3; k++) if (R() < 0.8) empArc(x - 13 + R() * 26, y - 1 - R() * hh, R() * 6.283, 4 + R() * 7, k & 1 ? '#8ad4ff' : '#ffffff');
+      }
+    }
+  }
+  function drawRod(Rd) {                                                  // the pole: up out of its canister to the top of the view, a pennant at the tip
+    const R = Math.random, x = Math.round(Rd.x) - camXi, by = Math.round(Rd.base) - camYi, full = Rd.base - Rd.top, e = Math.min(1, Rd.t / ROD_UP), h = Math.round(full * (1 - (1 - e) * (1 - e) * (1 - e))), ty = by - h;
+    const hot = time - Rd.hitT < 0.3, fl = hot && ((tickN >> 1) & 1);
+    if (hot && time - Rd.hitT < 0.18) { cx.fillStyle = '#4a8fe0'; cx.fillRect(x - 3, ty, 7, h); cx.fillStyle = '#c8fbff'; cx.fillRect(x - 2, ty, 5, h); }   // the strike running down it: a glow round the mast
+    cx.fillStyle = fl ? '#ffffff' : '#5c6278'; cx.fillRect(x - 1, ty, 1, h);
+    cx.fillStyle = fl ? '#c8fbff' : '#c8ccd8'; cx.fillRect(x, ty, 1, h);
+    cx.fillStyle = '#3a3e50'; for (let y = by - 24; y > ty; y -= 24) cx.fillRect(x - 1, y, 3, 1);   // the joints of a telescopic mast
+    cx.fillStyle = '#141226'; cx.fillRect(x - 3, by - 5, 7, 5); cx.fillStyle = '#6c7494'; cx.fillRect(x - 2, by - 4, 5, 3); cx.fillStyle = (tickN >> 4) & 1 ? '#8ad4ff' : '#2a4a80'; cx.fillRect(x, by - 3, 1, 1);   // the canister at its foot, a blue light blinking
+    cx.fillStyle = '#ffffff'; cx.fillRect(x - 1, ty - 2, 2, 2);         // the tip
+    if (e > 0.6) {                                                        // the pennant, streaming downwind and flapping
+      const d = wind < 0 ? -1 : 1, fl2 = Math.round(Math.sin(time * 9) * 1.2);
+      for (let k = 0; k < 10; k++) { const hgt = Math.max(1, Math.round(6 * (1 - k / 10))), yo = k > 4 ? fl2 * (k - 4) / 3 : 0; cx.fillStyle = k < 2 ? '#ffffff' : '#e0524a'; cx.fillRect(x + d * (k + 1), Math.round(ty + 1 + yo), 1, hgt); }
+    }
+    if (hot) {                                                            // the strike running down the pole and out along the ground
+      for (let k = 0; k < 4; k++) { const y = ty + R() * h; empArc(x, y, (R() < 0.5 ? 0 : Math.PI) + (R() - 0.5) * 1.6, 3 + R() * 6, k & 1 ? '#8ad4ff' : '#ffffff'); }
+      if (!Rd.tk) for (let k = 0; k < 6; k++) empArc(x, by - 1, (k & 1 ? 0 : Math.PI) + (R() - 0.5) * 0.4, 14 + R() * 24, k & 2 ? '#8ad4ff' : '#ffffff');
+      disc(x, by - 2, 4, '#c8fbff', 1);
+    }
+  }
+  function drawNet(N) {                                                   // a strip of mesh: nodes up and down by turns, every one joined to the next two
+    const R = Math.random, fade = N.done ? 1 - (time - N.endT) / 0.8 : 1; if (fade <= 0) return;
+    cx.globalAlpha = Math.max(0, fade);
+    const sx = function (i) { return N.nx[i] - camXi; }, sy = function (i) { return N.ny[i] - camYi + (N.st[i] === 1 ? 0 : (i & 1 ? 3 : -2)); };
+    for (let i = 0; i < NET_N; i++) {
+      if (N.st[i] === 2) continue;
+      for (let j = i + 1; j <= i + 2 && j < NET_N; j++) {
+        if (N.st[j] === 2 || Math.abs(N.nx[j] - N.nx[i]) > 20) continue; // gone, or wrapped round the field
+        const col = ((i + j + (tickN >> 2)) % 5) === 0 ? '#ffffff' : j === i + 1 ? '#8ad4ff' : '#4a8fe0';
+        if (j === i + 1 && R() < 0.08) eJag(sx(i), sy(i), sx(j), sy(j), 2, '#ffffff', false); else line(sx(i), sy(i), sx(j), sy(j), col, false);
+      }
+    }
+    for (let i = 0; i < NET_N; i += 2) { if (N.st[i] === 2) continue; cx.fillStyle = ((i >> 1) + (tickN >> 3)) & 1 ? '#ffffff' : '#c8fbff'; cx.fillRect(Math.round(sx(i)) - 1, Math.round(sy(i)) - 1, 2, 2); }   // the knots
+    if (!N.done) for (let k = 0; k < 3; k++) { const i = (R() * NET_N) | 0; if (N.st[i] !== 2 && R() < 0.7) empArc(sx(i), sy(i), R() * 6.283, 4 + R() * 7, k & 1 ? '#ffffff' : '#8ad4ff'); }   // crackling
+    cx.globalAlpha = 1;
+  }
+  // ---------- the frag shell and the sabot ----------
+  // FRAG SHELL (w.frag): bursts as a plain shell (burst -> blast), then throws w.frag pieces of shrapnel out over the upper 220 degrees.
+  // Each piece is an ordinary shot in `shots` (weapon FR_BIT, drawn as a sliver by 16b-projectiles): it ignores wind, drops at half
+  // gravity, is spent after FR_RANGE px (dfStep, 09b-direct-fire), and strikes through dfHit: 6 to a tank (how 1, so reactive armour
+  // soaks it), a pock in the ground. A tank the shell itself struck is not hit again by its own shrapnel on the way out.
+  // SABOT (w.kin): a dart, launched at w.vk times a shell's speed (shoot, the aim guide and simShot all use it). It does w.dmg to a
+  // tank it strikes and nothing else: no blast. Into the ground it punches a narrow hole along its line of flight.
+  const FR_BIT = { id: 'shrap', direct: true, pellets: 1, r: 1, dmg: 6 };   // pellets: point defence leaves them alone (12c-shields.js)
+  const FR_RANGE = 150, FR_SPREAD = 30, FR_V = 400, FR_FAN = 220, SB_DEEP = 14;   // shrapnel reach (150-180 px), speed; how deep a sabot digs in
+  const FS_R = Math.random;                                               // looks only (sparks), so off the shared dice
+  // burst() (11-explosions.js), after the blast: the shrapnel goes out from just above where it went off
+  function fragBurst(x, y, w, s) {
+    const by = s ? cred(s) : blame, n = w.frag; let hit = null;
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && Math.abs(x - t.x) <= 16 && y >= t.y - KINDS[t.kind || 0].hh * 2 - 3 && y <= t.y + 3) hit = t; }   // the tank the shell went off on, if any
+    for (let k = 0; k < n && shots.length < 300; k++) {
+      const a = (-(FR_FAN - 180) / 2 + FR_FAN * (k + 0.5) / n + (rnd() - 0.5) * 9) * Math.PI / 180, v = FR_V + rnd() * 70;   // evenly round the fan, a little jitter: the lowest skim the ground
+      shots.push({ x: x, y: y - 2, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w: FR_BIT, own: hit || by, by: by, t: hit ? 0 : 0.3, wet: false, kid: true, jet: true, drop: 0.5, range: FR_RANGE + rnd() * FR_SPREAD, run: 0 });   // own + t: the struck tank is left alone for a moment (hitsTank); by: who gets the credit (cred)
+    }
+    for (let k = 0; k < 10 && sparks.length < 900; k++) { const a = FS_R() * Math.PI, v = 120 + FS_R() * 120; sparks.push({ x: x, y: y - 2, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, life: 0.15 + FS_R() * 0.15, col: k & 1 ? '#ffe27a' : '#ffffff', g: 0.3 }); }
+    snd('shrapnel');                                                           // SOUND: frag burst: the bang has a ringing crack, then a spray of shrapnel whizzing off
+    snd('flechette');                                                     // SOUND: shrapnel whizz (many small fragments tearing past)
+  }
+  // burst() (11-explosions.js) for a sabot: what it struck takes the dart; nothing round about is touched
+  function sabotHit(x, y, w, s) {
+    const vx = s ? s.vx : 0, vy = s ? s.vy : 1, v = Math.sqrt(vx * vx + vy * vy) || 1, ux = vx / v, uy = vy / v;
+    let t = s ? hitsTank(s.x, s.y, s) || (s.shHit && s.shHit.alive ? s.shHit : null) : null;
+    if (!t) for (let i = 0; i < tanks.length; i++) { const o = tanks[i]; if (o.alive && o.sh && o.sh.kind === 'canopy' && Math.abs(x - o.x) <= 21 && y >= o.y - 37 && y <= o.y - 29) t = o; }   // came down on a canopy
+    if (t) {                                                              // metal on metal: a shower of bright sparks thrown back and out
+      damage(t, w.dmg, vy > 150 || y < t.y - 22 ? t.y - 40 : t.y, false, 1);
+      for (let k = 0; k < 28 && sparks.length < 900; k++) { const a = Math.atan2(-uy, -ux) + (FS_R() - 0.5) * 2.4, sp = 60 + FS_R() * 170; sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.2 + FS_R() * 0.35, col: k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#ffe27a' : '#fff3c4', g: 0.7 }); }
+      light(x, y, 30, 0.12); shake = Math.max(shake, 2.5);
+      snd('sabothit');                                                       // SOUND: sabot strike: a sharp crack and a ringing clang of steel on armour
+      return;
+    }
+    const px0 = -uy, py0 = ux;                                            // a narrow hole along the line of flight, two or three across
+    for (let d = 0; d <= SB_DEEP; d++) {
+      let rock = false;
+      for (let q = -1; q <= 1; q++) {
+        const px = Math.round(x + ux * d + px0 * q * 0.8), py = Math.round(y + uy * d + py0 * q * 0.8); if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) { if (q === 0) rock = true; continue; }
+        const i = py * W + px, c = G[i], m = c & 7; if (m === AIR || m === WATER || m === FIRE) continue;
+        if (m === ROCK) { G[i] = ROCK | SCORCH << 3; if (q === 0) rock = true; continue; }   // bedrock stops it, scarred
+        G[i] = 0; if (rnd() < 0.1) throwGrain(px, py, LOOSE | (c & 0x38), x + ux * 24, y + uy * 24, 55);   // thrown back out of the hole
+      }
+      if (rock) break;
+    }
+    for (let k = 0; k < 12 && sparks.length < 900; k++) sparks.push({ x: x, y: y, vx: -ux * 50 + (FS_R() - 0.5) * 90, vy: -uy * 50 - 20 - FS_R() * 50, life: 0.2 + FS_R() * 0.25, col: k % 3 ? ENV.b.top : '#ffffff', g: 0.9 });
+    smoke(x, y - 2, 2, 0.5, -ux * 8, -6);
+    snd('thud');                                                          // SOUND: sabot into earth: a hard supersonic crack and a deep thump
+  }
   // ---------- explosions and terrain edits ----------
   function throwGrain(x, y, c, cx0, cy0, power, sz) {
     if (grains.length > (SOFT ? 1700 : 700)) return;
@@ -3026,12 +3866,16 @@
       snd('canister'); return;
     }
     if (w.skeet) { sfwLand(x, y, w, s); return; }                        // the cluster bomb: a canister of skeets goes up from here (09c-mirv-cluster)
+    if (w.fwk) { fwBurst(x, y, w, s); return; }                          // fireworks: candle balls, shower bomblets, sprays and shock balls, the finale's canister (09d-fireworks.js)
     if (w.dk) { digLand(x, y, w, s); return; }                          // a digging tool: it works on from here (11b-diggers.js)
+    if (w.elec) { elecBurst(x, y, w, s); return; }                        // lightning rod, shock net, shock bomb (11d-electric.js)
     if (w.emp) { empBurst(x, y, w, s); return; }                          // a pulse, not a blast: knocks tanks offline (11c-emp-portal.js)
     if (w.portal) { portalBurst(x, y, w, s); return; }                    // opens a portal, or brings one out here (11c-emp-portal.js)
     if (w.evap) { evaporate(x, y, w); return; }                           // the evaporator: water to steam, nothing else touched (10b-water.js)
     if (w.geyser || w.storm) { waterBurst(x, y, w, s); return; }          // a geyser, or a storm opened early by striking something (10b-water.js)
+    if (w.kin) { sabotHit(x, y, w, s); return; }                          // a sabot: the dart strikes, no blast (11e-frag-sabot.js)
     blast(x, y, w);
+    if (w.frag) fragBurst(x, y, w, s);                                    // a frag shell: shrapnel out of the blast (11e-frag-sabot.js)
     const own = s ? s.own : null, dir = s && s.dir ? s.dir : 1;
     if (w.scatter) { const sp = w.disco ? 1.5 : 1; for (let k = 0; k < w.scatter; k++) shots.push({ x: x, y: y - w.r - 2, vx: (rnd() - 0.5) * 170 * sp, vy: (-70 - rnd() * 95) * (w.disco ? 1.25 : 1), w: w.disco ? DISCO : BOMBLET, own: own, t: 1, kid: true, wet: false, hue: k }); if (!w.disco) snd('split'); }
     if (w.ball) { balls.push({ x: x, y: y - w.r, y0: y - w.r, t: 0, left: w.ball, next: 0, top: 200, own: own }); snd('discoriff'); }
@@ -3418,6 +4262,115 @@
       line(f.x0 - camXi, f.y0 - camYi, f.x1 - camXi, f.y1 - camYi, time - f.t < 0.06 ? '#fff3c4' : '#ff9a3c');
     }
   }
+  // ---------- POP SMOKE: a smoke screen that hides whatever is in it, for the rest of the round ----------
+  // useItem (13-computer-players.js) calls scrPop: a canister goes off where the tank stands and grey smoke rolls out over SCR_GROW s
+  // to SCR_HW px each side, SCR_H tall, hugging the ground as it lay then (c.b: the ground every SCR_STEP px). It stays put till the
+  // round ends: wind only makes it billow and lean, a blast in it does not clear it. Up to SCR_MAX at once.
+  // A tank whose body is in one (scrIn) is not drawn at all, nor its barrel, shield, damage, health bar, ready tick or damage numbers
+  // (scrHid, used by 16-drawing.js and volMarks); the turn marker sits over the middle of the cloud instead, and the aim guide's dots
+  // show only outside smoke. The computer aims at a random point across the cloud, rolled again each turn (scrAim, plan()).
+  // Each cloud is painted once into four small canvases (four steps of billowing), and again only when the wind changes much.
+  // screens: [{ x, y, t, own, b }] is kept in the online snapshot (scrSnap / scrLoad, 21-online-play.js).
+  const SCR_HW = 60, SCR_H = 34, SCR_MAX = 8, SCR_GROW = 1, SCR_STEP = 4, SCR_N = SCR_HW * 2 / SCR_STEP + 1;   // half width, height, most at once, seconds to spread, ground sampled every 4 px
+  const SCR_COL = [0xffd3cfca, 0xffa8a09a, 0xff857b73, 0xffbdb6b0];   // light, mid, shadow, the dithered rim (ABGR for the pixel buffer): #cacfd3 #9aa0a8 #737b85 #b0b6bd
+  const SCR_R = Math.random;                                              // looks only (puffs, billow shapes), so off the shared dice
+  const screens = [];
+  function scrK(c) { const p = Math.min(1, c.t / SCR_GROW); return 1 - (1 - p) * (1 - p); }   // how far it has spread, 0..1 (fast at first, then easing out)
+  function scrBase(c, x) { const f = clamp((x - c.x + SCR_HW) / SCR_STEP, 0, SCR_N - 1), i = Math.min(SCR_N - 2, f | 0), q = f - i; return c.b[i] * (1 - q) + c.b[i + 1] * q; }   // the cloud's foot at x
+  // the cloud a tank's body is in (geometry only, the same on every screen), or null
+  function scrIn(t) {
+    for (let i = 0; i < screens.length; i++) {
+      const c = screens[i], hw = SCR_HW * scrK(c); if (Math.abs(t.x - c.x) > hw - 12) continue;
+      const b = scrBase(c, t.x), mid = t.y - 8; if (mid >= b - SCR_H + 6 && mid <= b + 6) return c;
+    }
+    return null;
+  }
+  function scrHid(t) { return screens.length > 0 && !!scrIn(t); }       // not to be drawn, or shown in any way
+  function scrAt(x, y) {                                                  // a point in a cloud, rim and all (aim guide dots)
+    for (let i = 0; i < screens.length; i++) { const c = screens[i], hw = SCR_HW * scrK(c); if (Math.abs(x - c.x) > hw) continue; const b = scrBase(c, x); if (y >= b - SCR_H - 8 && y <= b + 6) return true; }
+    return false;
+  }
+  function scrMarkX(t) { const c = screens.length ? scrIn(t) : null; return c ? c.x : t.x; }   // the turn marker: over the cloud, not over the tank in it
+  function scrAim(foe) {                                                  // plan(): where a computer thinks foe is; a point somewhere across the cloud if it cannot be seen
+    const c = screens.length ? scrIn(foe) : null; if (!c) return foe;
+    const hw = SCR_HW * scrK(c) - 8; return { x: clamp(c.x + (rnd() * 2 - 1) * hw, 0, W - 1), y: foe.y, kind: foe.kind, side: foe.side, alive: true };
+  }
+  function scrCan(t) { return screens.length < SCR_MAX; }                // the picker: POP SMOKE can be used
+  function scrPop(t) {                                                    // useItem: false if there are too many already
+    if (screens.length >= SCR_MAX && !NET.ghost) return false;
+    if (screens.length >= SCR_MAX) screens.shift();                       // played back from the tank that popped it: it did happen there
+    const x = Math.round(t.x), y = Math.round(t.y), b = [];
+    for (let i = 0; i < SCR_N; i++) { const sx = x - SCR_HW + i * SCR_STEP; b.push(sx < 0 || sx >= W ? y : clamp(groundAt(sx, y - 30), y - 24, y + 24)); }   // the ground under it as it lies now
+    screens.push(scrMake(x, y, 0, t, b));
+    snd('smokepop');                                                      // SOUND: smoke canister pop (a hollow thunk), then...
+    snd('steam');                                                         // SOUND: ...a long hiss of smoke pouring out (about 1 s)
+    for (let k = 0; k < 8 && sparks.length < 900; k++) sparks.push({ x: x, y: y - 12, vx: (SCR_R() - 0.5) * 60, vy: -40 - SCR_R() * 40, life: 0.3 + SCR_R() * 0.2, col: k & 1 ? '#ffe27a' : '#c8ccd8', g: 0.8 });
+    for (let k = 0; k < 6; k++) puff(x + (SCR_R() - 0.5) * 8, y - 10, 3 + SCR_R() * 2, 0.8 + SCR_R() * 0.5, (SCR_R() - 0.5) * 20, -14 - SCR_R() * 10, k * 0.05, '#c4c8ce');
+    hudDirty = true; return true;
+  }
+  function scrMake(x, y, t, own, b) {
+    const c = { x: x, y: y, t: t, own: own, b: b, fr: [], wb: null, ph: (x * 7) & 3 };
+    let lo = 1e9, hi = -1e9; for (let i = 0; i < b.length; i++) { lo = Math.min(lo, b[i]); hi = Math.max(hi, b[i]); }
+    c.left = x - SCR_HW - 8; c.top = Math.round(lo) - SCR_H - 10; c.cw = SCR_HW * 2 + 17; c.ch = Math.round(hi) - c.top + 8;
+    const r = rngOf(x * 131 + y * 7 + 1); c.bl = [];                      // the billows: three rows, smaller and fewer toward the ends
+    for (let i = -SCR_HW; i <= SCR_HW; i += 5) {
+      const e = Math.abs(i) / SCR_HW, thin = e > 0.72 ? (e - 0.72) / 0.28 : 0, gx = x + i, base = scrBase(c, gx);
+      for (let j = 0; j < 3; j++) {
+        if (j === 2 && (thin > 0.85 || r() < 0.2)) continue;               // the top row is broken: a lumpy skyline
+        const rad = (j === 2 ? 6.5 + r() * 3.5 : 9) - thin * 4 + (r() - 0.5) * 2.4, yy = base - 6 - j * 10 - r() * (j === 2 ? 6 : 2.5);
+        c.bl.push({ x: gx - c.left + (r() - 0.5) * 3, y: yy - c.top, r: Math.max(3, rad), j: j, s: r() * 6.283 });
+      }
+    }
+    c.bl.sort(function (a, b) { return b.y - a.y; });                    // painted from the bottom up, so each billow's shadow falls on the ones below
+    for (let k = 0; k < 4; k++) { const cv = document.createElement('canvas'); cv.width = c.cw; cv.height = c.ch; c.fr.push(cv); }
+    c.im = c.fr[0].getContext('2d').createImageData(c.cw, c.ch); c.px = new Uint32Array(c.im.data.buffer);
+    return c;
+  }
+  function scrPaint(c, wb) {                                              // the four frames, leaning with the wind (only when it changes)
+    c.wb = wb; const w = c.cw, h = c.ch, px = c.px, lean = wb * 1.2;
+    for (let k = 0; k < 4; k++) {
+      px.fill(0); const ph = k * Math.PI / 2;
+      for (let pass = 0; pass < 2; pass++) for (let n = 0; n < c.bl.length; n++) {   // pass 0: the billows, bottom row first so the upper ones shade the lower; pass 1: a dithered rim round the lot
+        const B = c.bl[n], bx = B.x + Math.sin(ph + B.s) * 1.3 + lean * B.j, by = B.y + Math.cos(ph + B.s * 1.3) * 1.1, r = B.r, R = pass ? r + 3 : r;
+        const x0 = Math.max(0, Math.floor(bx - R)), x1 = Math.min(w - 1, Math.ceil(bx + R)), y0 = Math.max(0, Math.floor(by - R)), y1 = Math.min(h - 1, Math.ceil(by + R));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const dx = x - bx, dy = y - by, d2 = dx * dx + dy * dy, i = y * w + x;
+          if (!pass) { if (d2 > r * r) continue; const lx = dx + r * 0.25, ly = dy + r * 0.3, sy = dy + r * 0.35; px[i] = SCR_COL[lx * lx + ly * ly < r * r * 0.38 ? 0 : dy > 0 && dx * dx + sy * sy > r * r ? 2 : 1]; continue; }   // a round highlight up and to the left, a crescent of shadow underneath
+          if (px[i] || d2 > R * R || ((x + y) & 1)) continue;
+          if (d2 > (r + 1.5) * (r + 1.5) && ((x + 2 * y) & 3) !== 0) continue;   // sparser toward the outside
+          px[i] = SCR_COL[3];
+        }
+      }
+      c.fr[k].getContext('2d').putImageData(c.im, 0, 0);
+    }
+  }
+  // step(), every tick: the spread, and a little rolling smoke at its edges while it spreads
+  function scrStep() {
+    for (let i = 0; i < screens.length; i++) {
+      const c = screens[i]; if (c.t >= SCR_GROW + 1) continue; c.t += DT;
+      if (c.t < SCR_GROW && (tickN & 3) === 0) { const hw = SCR_HW * scrK(c); for (let sd = -1; sd <= 1; sd += 2) puff(c.x + sd * hw, scrBase(c, c.x + sd * hw) - 6 - SCR_R() * 16, 4 + SCR_R() * 3, 0.5 + SCR_R() * 0.4, sd * 18, -4, 0, '#b0b6bd'); }
+    }
+  }
+  // draw(), over the shots and blasts: the clouds, as drawn
+  function scrDraw() {
+    const wb = Math.round(clamp(wind, -10, 10) / 3), f = (time * 4) | 0;
+    for (let i = 0; i < screens.length; i++) {
+      const c = screens[i]; if (c.wb !== wb) scrPaint(c, wb);
+      const k = scrK(c); if (k <= 0.02) continue;
+      const dw = Math.max(1, Math.round(c.cw * k)), dl = Math.round(c.x - (c.x - c.left) * k) - camXi;
+      cx.drawImage(c.fr[(f + c.ph) & 3], 0, 0, c.cw, c.ch, dl, c.top - camYi, dw, c.ch);
+    }
+  }
+  // the online snapshot (21-online-play.js)
+  function scrSnap() { return screens.map(function (c) { return { x: c.x, y: c.y, t: Math.min(c.t, SCR_GROW + 1), own: c.own ? c.own.id : -1, b: c.b.map(Math.round) }; }); }
+  function scrLoad(list) {
+    const old = screens.splice(0, screens.length); if (!Array.isArray(list)) return;
+    list.forEach(function (d) {
+      let c = null; for (let i = 0; i < old.length; i++) if (old[i].x === d.x && old[i].y === d.y) { c = old[i]; old.splice(i, 1); break; }   // one already on this screen: keep its frames
+      if (!c) c = scrMake(d.x, d.y, d.t, volById(d.own), d.b);
+      c.t = Math.max(c.t, d.t); screens.push(c);
+    });
+  }
   // ---------- tanks ----------
   function support(t) { let n = 0; for (let x = t.x - 8; x <= t.x + 8; x++) if (solid(cell(x, t.y))) n++; return n; }
   function updateTanks() {
@@ -3435,7 +4388,7 @@
         t.burn += n * 0.0006; if (t.burn >= 3) { if (vol) blame = fireOwner(t); damage(t, t.burn | 0); t.burn -= t.burn | 0; }
       }
       if (support(t) < 6 && t.y < H - FLOOR) {
-        falling = true; if (!t.chute && t.fall > 7 && t.pl.items.chute > 0) { t.chute = true; t.pl.items.chute--; snd('weapon'); }
+        falling = true; if (!t.chute && t.hp > 0 && t.fall > 7 && t.pl.items.chute > 0) { t.chute = true; t.pl.items.chute--; snd('weapon'); }
         t.vy = Math.min(t.vy + GRAV * DT, t.chute ? 26 : 200); t.fy = (t.fy || 0) + t.vy * DT;
         while (t.fy >= 1 && support(t) < 6 && t.y < H - FLOOR) { t.y++; t.fy--; t.fall++; }
       } else if (t.vy) {
@@ -3475,8 +4428,8 @@
   }
 
   // ---------- computer players ----------
-  function simShot(t, a, p, top) {                                        // top: a MIRV, whose warheads come down under the top of the arc
-    const save = { a: t.a }; t.a = a; const m = muzzle(t), v = speedOf(p); t.a = save.a;
+  function simShot(t, a, p, top, vk) {                                    // top: a MIRV, whose warheads come down under the top of the arc; vk: a faster round (the sabot)
+    const save = { a: t.a }; t.a = a; const m = muzzle(t), v = speedOf(p) * (vk || 1); t.a = save.a;
     const s = { x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, own: t, t: 0 };
     for (let k = 0; k < 900; k++) { const vy0 = s.vy, r = stepShot(s, false); if (top && !r && vy0 <= 0 && s.vy > 0 && s.t > 0.25) { if (s.x < 0 || s.x >= W) return null; s.y = groundAt(s.x, Math.max(0, s.y)); return s; } if (r) return r === 1 ? s : null; }
     return null;
@@ -3489,18 +4442,18 @@
     if (A.pick === 'near') foes.forEach(function (o) { if (far(o) < far(foe)) foe = o; });                 // walks its fire in on whoever is closest
     else if (A.pick === 'threat') foes.forEach(function (o) { if (o.threat > foe.threat) foe = o; });      // whoever has fired the most, the biggest and the straightest
     else if (A.pick === 'mass') { let bs = -1; foes.forEach(function (o) { let sc = o.threat * 0.02; foes.forEach(function (q) { if (q !== o && Math.abs(q.x - o.x) < 70) sc += 1; }); if (sc > bs) { bs = sc; foe = o; } }); }   // the thickest clump
-    let w = 0; const own = [], dist = far(foe);
+    let w = 0; const own = [], dist = far(foe), aim = scrAim(foe);       // aim: where it thinks foe is (somewhere across a smoke screen it is in: 12d-smoke.js)
     for (let i = 1; i < WEAPONS.length; i++) { const wp = WEAPONS[i]; if (!(t.ammo[i] > 0) || !(wp.ai || (A.mass && wp.mass))) continue; if (wp.emp && !empWorth(t, foe, wp)) continue; if (wp.tracer && (t.beacon || !WEAPONS.some(function (g, gi) { return (g.guided || g.toma) && t.ammo[gi] > 0; }))) continue;   // a tracer only to light the way for something guided
-      if (dist < (wp.nuke ? 60 + wp.r * 1.6 * (+opts.scale || 1) : wp.call === 'broken' ? 170 : wp.call === 'ac130' ? 110 : wp.mass ? 60 : 30)) continue; own.push(i); if (!wp.util) own.push(i, i); }   // every weapon is fair game; the ones that do no harm (dirt, water, diggers) come up a third as often
+      if (wp.minD && dist < wp.minD) continue; if (dist < (wp.nuke ? 60 + wp.r * 1.6 * (+opts.scale || 1) : wp.call === 'broken' ? 170 : wp.call === 'ac130' ? 110 : wp.mass ? 60 : 30)) continue; own.push(i); if (!wp.util) own.push(i, i); }   // every weapon is fair game; the ones that do no harm (dirt, water, diggers) come up a third as often
     if (own.length && rnd() < A.use) { const big = A.mass ? own.filter(function (i) { return WEAPONS[i].mass; }) : []; const pool = big.length ? big : own; w = pool[(rnd() * pool.length) | 0]; }
     if (w && t.beacon && !WEAPONS[w].guided && !WEAPONS[w].toma) { const gw = WEAPONS.findIndex(function (g, gi) { return (g.guided || g.toma) && t.ammo[gi] > 0; }); if (gw > 0) w = gw; }   // a beacon is lit: send the guided round after it
-    if (w && (WEAPONS[w].beam || WEAPONS[w].gun || WEAPONS[w].cone || WEAPONS[w].bore)) { const d = beamAim(t, w, foe, A); if (d) return d; w = 0; }   // beams, the minigun, the cutter and the drill are pointed, not lobbed
-    if (w && (WEAPONS[w].pellets || WEAPONS[w].bolt)) { const d = dfAim(t, w, foe, A); if (d) return d; w = 0; }   // flat fire: laid straight on, or a shell if nothing would reach (09b-direct-fire)
+    if (w && (WEAPONS[w].beam || WEAPONS[w].gun || WEAPONS[w].cone || WEAPONS[w].bore)) { const d = beamAim(t, w, aim, A); if (d) return d; w = 0; }   // beams, the minigun, the cutter and the drill are pointed, not lobbed
+    if (w && (WEAPONS[w].pellets || WEAPONS[w].bolt)) { const d = dfAim(t, w, aim, A); if (d) return d; w = 0; }   // flat fire: laid straight on, or a shell if nothing would reach (09b-direct-fire)
     let best = null, bd = 1e9; const ok = [];
     for (let a = 8; a <= 172; a += 3) for (let p = 20; p <= 100; p += 4) {
-      const s = simShot(t, a, p, w && (WEAPONS[w].mirv || WEAPONS[w].storm)); if (!s) continue;
+      const s = simShot(t, a, p, w && (WEAPONS[w].mirv || WEAPONS[w].storm || WEAPONS[w].elec === 'net' || WEAPONS[w].fwb), w && WEAPONS[w].vk); if (!s) continue;
       const mine = Math.abs(s.x - t.x) < 24 && Math.abs(s.y - t.y) < 24;
-      const d = Math.abs(s.x - foe.x) + Math.abs(s.y - (foe.y - 6)) + (mine ? 500 : 0);
+      const d = Math.abs(s.x - aim.x) + Math.abs(s.y - (foe.y - 6)) + (mine ? 500 : 0);
       if (d < bd) { bd = d; best = { a: a, p: p }; }
       if (d < 14) ok.push({ a: a, p: p });
     }
@@ -3514,16 +4467,19 @@
   // a straight-line weapon laid on the foe: null if the foe is below the barrel's reach, too far for a short one, or (for what earth stops) behind a hill
   function beamAim(t, w, foe, A) {
     const wp = WEAPONS[w], K = KINDS[t.kind || 0], x0 = t.x, y0 = t.y - K.py * 2, dx = foe.x - x0, dy = (foe.y - 6) - y0, d = Math.sqrt(dx * dx + dy * dy);
+    if (wp.elec === 'prod') return prodAim(t, w, A, x0, y0, dx, dy, d);   // the cattle prod: short, flat at a foe on its own level, stopped by earth (11d-electric.js)
     let a = Math.atan2(-dy, dx) * 180 / Math.PI; if (a < 0 || a > 180 || d < 24) return null;
-    if (wp.cone && d > 66) return null; if (wp.beam && !wp.ray && d > 310) return null;   // the cutter reaches 48 past the muzzle; the lance, at full power, 330 and burns through earth on the way if (wp.bore && d > wp.bore + 30) return null;
+    if (wp.cone && d > 66) return null; if (wp.beam && !wp.ray && d > 310) return null; if (wp.bore && d > wp.bore + 30) return null;   // the cutter reaches 48 past the muzzle; the lance, at full power, 330 and burns through earth on the way; the drill, its own length
     if (wp.gun) { let blocked = 0; for (let q = 22; q < d - 12; q += 3) if (solid(cell(Math.round(x0 + dx * q / d), Math.round(y0 + dy * q / d))) && ++blocked > (wp.gun ? 14 : 4)) return null; }   // bullets want a fairly clear line; the beams burn through earth, the drill is for the hill in the way
     const err = rnd() < A.acc ? 1 : 5; a += (rnd() + rnd() - 1) * err;
     return { a: clamp(Math.round(a), 0, 180), p: wp.beam ? 100 : 70, w: w };
   }
   function aiKit(t) {                                                     // patch up, and raise the best shield it owns
     if (t.hp <= 50) useItem(t, item('health'));
+    if (t.hp < 60 && !scrIn(t)) useItem(t, item('smoke'));               // hurt and out in the open: pop smoke if it has some (12d-smoke.js)
     if (!t.sh) ['sh_heavy', 'sh_med', 'sh_spring', 'canopy', 'sh_light'].some(function (id) { return useItem(t, item(id)); });
     if (!t.pd) useItem(t, item('pdef'));                                  // and point defence for the round, if it has one
+    showAi(t);                                                            // a fireworks show after a kill, or rarely for fun (09e-fireworks-show.js)
   }
   function aiShop(p) {
     const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
@@ -3545,6 +4501,8 @@
     const p = t.pl; if (!it || !(p.items[it.id] > 0)) return false;
     if (it.shield) { if (t.sh) return false; t.sh = { kind: it.shield, hp: it.hp, max: it.hp, col: it.col, flash: 0.4 }; shRaise(t); }
     else if (it.pd) { if (!pdArm(t, it)) return false; }                  // point defence, carried beside any shield (12c-shields.js)
+    else if (it.smoke) { if (!scrPop(t)) return false; }                  // a smoke screen where it stands, for the rest of the round (12d-smoke.js)
+    else if (it.show) { if (!showStart(t)) return false; }                // a fireworks show, just for show (09e-fireworks-show.js)
     else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 24, y: t.y - 8, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
     else return false;
     p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && (vol ? netOwn(t) : netAuth(cur))) netSend({ k: 'item', tank: t.id, id: it.id }); return true;
@@ -3630,9 +4588,13 @@
     if (state === 'aim' && vol) volStep();
     else if (state === 'aim' && turnClk >= 0 && !paused) seqClockStep();  // SEQUENTIAL with the FIRE CLOCK on                                // a volley being planned (08b-volley.js)
     updateMines();
+    if (screens.length) scrStep();                                        // smoke screens spreading (12d-smoke.js)
     for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
     if (shocks.length) updateShocks();
-    if (state === 'flight') { if (vol && vol.ph === 'fire') volStep(); updateCooks(); updateSalvo(); dfStep(); updateShots(); updateBullets(); updateStrikes(); if (digs.length) updateDigs(); if (shots.length || portals.length) empPortalStep();if (sfw.length) updateSfw(); if (!salvos.length && !volBusy() && !cooks.length && !shocks.length && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length && !digs.length && !portals.length &&!dfRays.length && !sfw.length &&!waterBusy()) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
+    if (fwStars.length || fwFl.length || fwFade > 0 || fws.length || state === 'flight') fwTick();   // fireworks: the stars of the breaks, trails, the finale's tubes (09d-fireworks.js)
+    if (fsShow || fsN || fsRacks.length || fsSmoke.length) showStep();   // the FIREWORKS SHOW: in the background, holding nothing up (09e-fireworks-show.js)
+    if (eRods.length || eNets.length || shots.length) elecStep();         // lightning rods and shock nets at work, the canisters crackling (11d-electric.js)
+    if (state === 'flight') { if (vol && vol.ph === 'fire') volStep(); updateCooks(); updateSalvo(); dfStep(); updateShots(); updateBullets(); updateStrikes(); if (digs.length) updateDigs(); if (shots.length || portals.length) empPortalStep();if (sfw.length) updateSfw(); if (!salvos.length && !volBusy() && !cooks.length && !shocks.length && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length && !digs.length && !portals.length &&!dfRays.length && !sfw.length && !elecBusy() && !fwBusy() &&!waterBusy()) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
     else if (state === 'settle') {
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
@@ -3708,7 +4670,7 @@
   // ---------- projectiles in flight: tiny pixel sprites pointed along the flight path ----------
   // Each shape is drawn nose to the right, one character per pixel; it is turned to 16 headings once, the first time it is needed,
   // and outlined in the dark shade after turning, so it reads on pale sky as the old dark-edged block did. No canvases per frame.
-  const PJ_PAL = { o: '#141226', m: '#d8d2bc', w: '#fff3c4', b: '#6e5038', n: '#e0a040', f: '#5d6472', g: '#9aa3b4', G: '#d8dce8', y: '#ffce5c', r: '#e0524a', R: '#ff3a3a', P: '#ffd6d6', O: '#ff9a3c', Y: '#ffe27a', W: '#ffffff', s: '#8a94a6', p: '#ff4fd8', u: '#b06bff', c: '#4ff0ff' };
+  const PJ_PAL = { o: '#141226', m: '#d8d2bc', w: '#fff3c4', b: '#6e5038', n: '#e0a040', f: '#5d6472', g: '#9aa3b4', G: '#d8dce8', y: '#ffce5c', r: '#e0524a', R: '#ff3a3a', P: '#ffd6d6', O: '#ff9a3c', Y: '#ffe27a', W: '#ffffff', s: '#8a94a6', p: '#ff4fd8', u: '#b06bff', c: '#4ff0ff', B: '#4a8fe0' };
   const PJ_ART = {                                                        // rows top to bottom, tail on the left, nose on the right
     shellS: ['bmmmn..', 'bmwwwnn', 'bmmmn..'],                         // a plain shell: base band, body, brass nose
     shellM: ['bmmmmn..', 'bmwwwwnn', 'bmmmmn..'],
@@ -3723,20 +4685,28 @@
     tracer: ['OOYYW'],
     bolt: ['.RRRR.', 'RPPPPR', '.RRRR.'],                                 // blaster: no dark edge, it glows
     pellet: ['G'],
-    mine: ['..r..', '.sss.', 'sGGGs']
+    mine: ['..r..', '.sss.', 'sGGGs'],
+    sabot: ['ffGGGGGGWW', 'ffggggggGY'],                                 // the long-rod penetrator: a thin steel dart, a bright tip
+    frag: ['bmfmfmfn..', 'bGfGfGfGnn', 'bmfmfmfn..'],                    // frag shell: a ribbed (notched) body that breaks into fragments
+    shrap: ['fss'],                                                      // one fragment: a dark steel sliver
+    sbomb: ['..ggg..', '.gBgGg.', 'ggBgGGg', '.gBggg.', '..ggg..'],      // shock bomb: a round shell with a blue band
+    can: ['sgBgGs', 'sGBGGs', 'sgBggs']                                  // lightning rod / shock net: a short grey canister with a blue band
   };
   const PJ_GLOW = { bolt: 1 };                                            // drawn without the dark outline
   const PJ_TURN = { pellet: 0, mine: 0 };                                 // these do not turn with the flight path
-  const PJ_LEN = { rocket: 8, rocketS: 4 };                               // where the flame sits behind the centre (the shape's length)
+  const PJ_LEN = { rocket: 8, rocketS: 4, 'rocket/nw': 8, 'rocket/no': 8, 'rocket/nb': 8, 'rocket/ny': 8 };   // where the flame sits behind the centre (the shape's length)
   const PJ_TINT = { water: { m: '#bfe6ff', n: '#8ac6ef', w: '#ffffff', b: '#4a8fe0' }, dirt: { m: '#c98a4a', n: '#a06a3a', w: '#e8b070', b: '#6e5038' }, mud: { m: '#8a7a5a', n: '#6e6046', w: '#b0a07a', b: '#4e4434' },
-    fire: { m: '#ff9a3c', n: '#e0524a', w: '#ffe27a', b: '#8a3a2a', g: '#ff9a3c', G: '#ffe27a' }, emp: { m: '#8ad4ff', n: '#4a8fe0', w: '#c8fbff', b: '#3a5a90' }, laser: { G: '#ff7a6a' } };   // lgb: a red seeker stripe
+    fire: { m: '#ff9a3c', n: '#e0524a', w: '#ffe27a', b: '#8a3a2a', g: '#ff9a3c', G: '#ffe27a' }, emp: { m: '#8ad4ff', n: '#4a8fe0', w: '#c8fbff', b: '#3a5a90' }, laser: { G: '#ff7a6a' },   // lgb: a red seeker stripe
+    nw: { r: '#ffffff' }, no: { r: '#ff9a3c' }, nb: { r: '#4a8fe0' }, ny: { r: '#ffce5c' } };   // shower rockets and the finale: the nose says what breaks out
   const PJ_SPR = {}, PJ_KIND = new WeakMap();
   // which sprite a weapon flies as: "shape" or "shape/tint"; any missing field falls back to a plain shell
   function projKind(w) {
     if (!w) return 'shellS';
     let k = PJ_KIND.get(w); if (k) return k;
     const id = w.id || '', r = w.r || 0;
-    k = w.mine ? 'mine' : w.tracer ? 'tracer' : w.pball ? 'pball' : id === 'blaster' ? 'bolt' : id === 'buck' ? 'pellet' : id === 'flech' ? 'dart'
+    k = id === 'sabot' ? 'sabot' : id === 'frag' ? 'frag' : id === 'shrap' ? 'shrap' : id === 'sbomb' ? 'sbomb' : id === 'lrod' || id === 'snet' ? 'can'
+      : id === 'shmirv' ? 'rocket/nw' : id === 'shnap' ? 'rocket/no' : id === 'shshock' ? 'rocket/nb' : id === 'finale' ? 'rocket/ny'
+      : w.mine ? 'mine' : w.tracer ? 'tracer' : w.pball ? 'pball' : id === 'blaster' ? 'bolt' : id === 'buck' ? 'pellet' : id === 'flech' ? 'dart'
       : id === 'rsalvo' ? 'rocketS' : w.rocket || id === 'guided' || id === 'tomahawk' ? 'rocket'
       : id === 'nuke' ? 'nuke2' : id === 'bnuke' ? 'nuke1' : id === 'bomblet' ? 'bomblet' : id === 'napalm' ? 'bomb/fire' : id === 'lgb' ? 'bomb/laser' : id === 'mirv' || id === 'airbomb' || w.bomb ? 'bomb'
       : (r > 20 ? 'shellL' : r > 12 ? 'shellM' : 'shellS') + (w.fill === WATER ? '/water' : w.fill ? '/dirt' : w.mud ? '/mud' : w.napalm ? '/fire' : id === 'emp' ? '/emp' : '');
@@ -4009,10 +4979,11 @@
       if ((bl & 3) === 0) { cx.fillStyle = 'rgba(79,240,255,.35)'; cx.fillRect(x - 1, y + 3, 3, 2); }
     }
     });
-    for (let i = 0; i < tanks.length; i++) if (tanks[i].alive) drawTank(tanks[i]);
+    if (fsN || fsSmoke.length) drawShow();                                // the FIREWORKS SHOW's stars, behind the tanks and the ground (09e-fireworks-show.js)
+    for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && !scrHid(tanks[i])) drawTank(tanks[i]);   // one in a smoke screen is not drawn at all (12d-smoke.js)
     drawTerrain();
     if (!paused) stepWeeds(); if (weeds.length) drawWeeds();                  // the Desert's tumbleweeds, over the ground (16c-tumbleweeds.js)
-    for (let i = 0; i < tanks.length; i++) if (tanks[i].alive) drawBuried(tanks[i]);   // a tank under dirt shows through it (12b-buried.js)
+    for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && !scrHid(tanks[i])) drawBuried(tanks[i]);   // a tank under dirt shows through it (12b-buried.js)
     if (VW > W) { cx.fillStyle = 'rgba(12,10,30,.55)'; cx.fillRect(0, 0, -camXi, VH); cx.fillRect(W - camXi, 0, VW - (W - camXi), VH); }
     for (let i = 0; i < smokes.length; i++) {
       const m = smokes[i]; if (m.wait > 0) continue;
@@ -4026,6 +4997,7 @@
       const s = shots[i], x = Math.round(s.x) - camXi, y = Math.round(s.y) - camYi;
       const yT = Math.ceil(camOY), dbl = y >= yT + 2 && (s.w.drone || s.w.disco || s.roll);          // these three are small drawings: scaled up two to one about the shell
       if (y >= yT + 2 && airOwns(s)) continue;                            // the drone, the Tomahawk, the guided bomb, the gunship's tracers: drawn by drawAir (10c-air.js)
+      if (y >= yT + 2 && s.w.fwk) continue;                               // fireworks: drawn by drawFw (09d-fireworks.js)
       if (dbl) { cx.save(); cx.translate(x, y); cx.scale(2, 2); cx.translate(-x, -y); }
       if (s.w.drone && y >= yT + 2) {
         cx.fillStyle = '#141226'; cx.fillRect(x - 3, y - 2, 7, 4); cx.fillStyle = '#8a88a0'; cx.fillRect(x - 2, y - 1, 5, 2);
@@ -4062,6 +5034,7 @@
       } else if (p < 0.5) disc(x, y, r, b.kind === 'water' ? '#bfe6ff' : b.kind === 'mud' ? '#8a7a5a' : '#d0a070', 1 + ((b.t * 30) & 1));
     }
     for (let i = 0; i < bullets.length; i++) { const b = bullets[i], x = Math.round(b.x) - camXi, y = Math.round(b.y) - camYi; if (b.w) { drawProjectile(cx, b, x, y); continue; } cx.fillStyle = '#ff9a3c'; cx.fillRect(Math.round(b.x - b.vx * 0.008) - camXi, Math.round(b.y - b.vy * 0.008) - camYi, 2, 2); cx.fillStyle = '#ffe27a'; cx.fillRect(x, y, 2, 2); }   // a weapon's pellets and bolts (b.w) have their own look
+    if (screens.length) scrDraw();                                        // smoke screens, over every shot, blast and tank in them (12d-smoke.js)
     for (let i = 0; i < tanks.length; i++) {                              // tracer beacons: a blinking marker where the tracer came down
       const t = tanks[i], B = t.beacon; if (!B || !t.alive) continue;
       const x = B.x - camXi, y = B.y - camYi, on = ((time * 4) | 0) & 1;
@@ -4113,7 +5086,10 @@
     }
     if (digs.length) drawDigs();                                          // the digging tools at work (11b-diggers.js)
     if (portals.length || epFx.length) drawEmpPortal();                   // EMP rings and portals (11c-emp-portal.js)
+    if (eRods.length || eNets.length || eFx.length) drawElec();           // electric bolts, poles and nets (11d-electric.js)
     if (sfw.length) drawSfw();                                            // the cluster bomb's canister, skeets and slugs (09c-mirv-cluster.js)
+    if (fsRacks.length) drawRacks();                                      // the FIREWORKS SHOW's launcher racks (09e-fireworks-show.js)
+    if (fwStars.length || fwFl.length || fws.length || shots.length) drawFw();   // fireworks: their shells, the finale's tubes, the stars of the breaks (09d-fireworks.js)
     for (let i = 0; i < cones.length; i++) {
       const k = cones[i], p = k.t / 0.32, x0 = Math.round(k.x) - camXi, y0 = Math.round(k.y) - camYi, L = k.L * Math.min(1, p / 0.25 + 0.3);
       for (let d = 1; d <= L; d++) { const hw = 3 + d * 0.42; for (let q = -hw; q <= hw; q++) { const px = Math.round(x0 + k.c * d - k.s * q * -1 * 0 + q * k.s), py = Math.round(y0 - k.s * d + q * k.c); if (p > 0.45 && ((px + py + tickN) & 1)) continue; if (p > 0.75 && (px & 1)) continue; cx.fillStyle = Math.abs(q) < hw * 0.35 ? '#ffffff' : Math.abs(q) < hw * 0.7 ? '#c8fbff' : ((d + tickN) & 3) ? '#4ff0ff' : '#ff4fd8'; cx.fillRect(px, py, 1, 1); } }
@@ -4129,17 +5105,17 @@
     }
     // aim guide and turn marker
     if (state === 'aim' && cur >= 0 && (!vol || volMarks())) {           // a volley: ticks over the tanks that are READY, the marker only over whoever is setting a shot here
-      const t = tanks[cur], x = t.x - camXi, y = t.y - camYi, bob = Math.round(Math.sin(time * 6));
+      const t = tanks[cur], x = scrMarkX(t) - camXi, y = t.y - camYi, bob = Math.round(Math.sin(time * 6));   // scrMarkX: over the middle of a smoke screen it is in (12d-smoke.js)
       cx.save(); cx.translate(x - 6, y - 60 + bob * 2); cx.scale(2, 2);
       cx.fillStyle = '#141226'; cx.fillRect(0, 0, 7, 3); cx.fillRect(1, 3, 5, 2); cx.fillRect(2, 5, 3, 2);
       cx.fillStyle = t.team.lite; cx.fillRect(1, 1, 5, 1); cx.fillRect(2, 2, 3, 2); cx.fillRect(3, 4, 1, 2); cx.restore();
       if (!t.cpu) {
-        const m = muzzle(t), v = speedOf(t.p); let px = m.x, py = m.y, vx = m.c * v, vy = -m.s * v;
+        const m = muzzle(t), v = speedOf(t.p) * (WEAPONS[t.w].vk || 1); let px = m.x, py = m.y, vx = m.c * v, vy = -m.s * v;
         const beam = WEAPONS[t.w].beam || WEAPONS[t.w].cone || WEAPONS[t.w].pellets || WEAPONS[t.w].bolt || WEAPONS[t.w].bore; if (WEAPONS[t.w].gun) { const v2 = speedOf(100); vx = m.c * v2; vy = -m.s * v2; }
-        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = 'rgba(20,18,38,.5)'; cx.fillRect(dx - 2, dy - 1, 6, 4); cx.fillRect(dx - 1, dy - 2, 4, 6); cx.fillStyle = k % 10 ? '#f2e6bc' : '#ffffff'; cx.fillRect(dx, dy, 2, 2); } }   // four pixels, no outline: a soft shade under each darkens whatever is behind, so it shows on pale sky too
+        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0 && !(screens.length && scrAt(px, py))) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = 'rgba(20,18,38,.5)'; cx.fillRect(dx - 2, dy - 1, 6, 4); cx.fillRect(dx - 1, dy - 2, 4, 6); cx.fillStyle = k % 10 ? '#f2e6bc' : '#ffffff'; cx.fillRect(dx, dy, 2, 2); } }   // four pixels, no outline: a soft shade under each darkens whatever is behind, so it shows on pale sky too
       }
     }
-    if (hpShow && hpShow.alive) {                                         // the tapped tank's health (and shield), over its head
+    if (hpShow && hpShow.alive && !scrHid(hpShow)) {                                      // the tapped tank's health (and shield), over its head
       const t = hpShow, x = t.x - camXi, y = t.y - camYi - Math.max(KINDS[t.kind || 0].hh * 2, 16) - 22;
       cx.fillStyle = '#141226'; cx.fillRect(x - 18, y - 1, 38, t.sh ? 11 : 8); cx.fillStyle = '#3a3850'; cx.fillRect(x - 16, y + 1, 34, 4);
       cx.fillStyle = t.hp > 50 ? '#5cd86a' : t.hp > 25 ? '#ffce5c' : '#e0524a'; cx.fillRect(x - 16, y + 1, Math.max(1, Math.round(34 * clamp(t.hp, 0, 100) / 100)), 4);
@@ -4147,7 +5123,7 @@
       digits(String(Math.max(0, Math.ceil(t.hp))), x + 1, y - 13, t.team.lite);
     }
     drawWeather();
-    for (let i = 0; i < floats.length; i++) { const f = floats[i]; digits('-' + f.n, f.x - camXi, f.y - camYi - f.t * 14, f.t > 1 && ((f.t * 20) | 0) & 1 ? '#141226' : f.col); }
+    for (let i = 0; i < floats.length; i++) { const f = floats[i]; if (f.tank && scrHid(f.tank)) continue; digits('-' + f.n, f.x - camXi, f.y - camYi - f.t * 14, f.t > 1 && ((f.t * 20) | 0) & 1 ? '#141226' : f.col); }
   }
 
   // ---------- HUD ----------
@@ -4159,7 +5135,7 @@
     const K = S / DPR, Z = pxK(); let h = '';
     for (let i = says.length - 1; i >= 0; i--) {
       const q = says[i]; q.t += dt; if (q.t > q.dur) { says.splice(i, 1); continue; }
-      if (q.tank.alive) { q.x = q.tank.x; q.y = q.tank.y; }
+      if (q.tank.alive) { q.x = scrHid(q.tank) ? scrMarkX(q.tank) : q.tank.x; q.y = q.tank.y; }   // a tank in smoke speaks from the middle of the cloud, not from where it really is
       const rise = q.kind === 'pay' ? 64 + q.t * 5 : q.kind === 'die' ? 40 + q.t * 7 : 62, op = q.t < 0.15 ? q.t / 0.15 : q.t > q.dur - 0.5 ? (q.dur - q.t) / 0.5 : 1;
       const sx = clamp((q.x - camXi - camOX) * Z, 150, window.innerWidth - 150), sy = Math.max(64, (q.y - camYi - camOY) * Z - rise * K);
       h += '<div class="say ' + q.kind + '" style="left:' + sx.toFixed(1) + 'px;top:' + sy.toFixed(1) + 'px;opacity:' + op.toFixed(2) + (q.col ? ';color:' + q.col : '') + '">' + q.text + '</div>';
@@ -4252,7 +5228,20 @@
     gnull: '..y......y...yyy....yyy.y.y.y..y.y.y..y.uuuu.y....yuppppu......upwwppu.....uppwppu.....upppppu......uppuu........uu.......u.u..u.u.....u....u...',
     tcloud: '....gggg......ggwwwwgg...gwwwwwwwgg.gggwwwggggggkddddddddddk.kkkkkkkkkk...b..yy..b......yy....b..b.yyyy..........yy..b....b.yy..........y...b...',
     portal: '...w.w.w......w......w...w........w..bbb....ooo.bcccb..oyyyobc.cb..oy.yobc.cb..oy.yobc.cb..oy.yobc.cb..oy.yobcccb..oyyyo.bbb....ooo.............',
-    pdef: '.........o..........oyo........y.o........y..........gd........kgd........kgggk......kgwggdk.....kgggggk......kdddk......kkkkkkk....kdddddddk...'   // point defence: a little turret shooting down a shell
+    pdef: '.........o..........oyo........y.o........y..........gd........kgd........kgggk......kgwggdk.....kgggggk......kdddk......kkkkkkk....kdddddddk...',   // point defence: a little turret shooting down a shell
+    frag: 'd....k.....d.g..kg...gd..........g....kk.kk.kk....kgyoyykg..kg.yowwoy.gk.g.oywwyo.d...kgyooykg....kk.kk.kk....g..........dg...gk..d.d.....k....g',   // a shell bursting, fragments flying out
+    sabot: '..........yw..........wy.........wg...kkk...wg....kggk.wg......kk.wg.........wg.kk......wg.kggk....wg...kkk..ddg.........ddd.........d..........',   // a long-rod dart shedding its petals
+    candle: '.......pp..........pp.........y..........nn..........nn..........o..........kkkk........krrk........kwwk........krrk........kwwk........kkkk....',   // a tube throwing coloured balls
+    shmirv: '..g..gg..g.....g.ww.g....ggwwwwwwgg....g.ww.g.....g..gg..g...............g.....g.....w.....w........g.....g.....w.....w...g.....g.....w.....w...',   // a firework break raining white bomblets
+    shnap: '..o..oo..o.....o.yy.o....ooyywwyyoo....o.yy.o.....o..oo..o...............r.....r.....o.....o........r.....r.....o.....o...r.....r.....o.....o...',   // a break raining flame drops
+    shshock: '..b..bb..b.....b.cc.b....bbccwwccbb....b.cc.b.....b..bb..b...............c.....c....c.....c......w..c..w..c....c.....c......w.c...w......c......',   // a break raining sparks
+    finale: '.p.p....u.u...w..y.y.w...p.p..w..u.u.....y.y......o...........o...o..o........o..o....o.......o..kkk.kkk.kkk.krk.kbk.knk.kwk.kwk.kwk.kkk.kkk.kkk',   // three tubes, three bursts
+    prod: '.....................y.....................kgggw.......k..c.kkkkk..k.w..ktttkddk..c.kkkkk..k.w.........k..c........kgggw.........y..............',   // a two-pronged prod, a spark between the prongs
+    lrod: '....yy.........yy.........yyyyy..........yy.......y...w.y.........grrr........grr.........gr..........g...........g.........kkkkk...mmmmmmmmmmmm',   // a pole with a flag, struck by a bolt
+    snet: '...y....c....c..........kgggwgggwggk.g..g..cg.g..g..g..g..g..wgggwgggggw..g..cw..g....g..g...g....wggggwggw....g..g..g.....kgggggk...y.......c..',   // a wide net with sparks
+    sbomb: '.........yoy........kk......kkkk.......kddcck.....kgdccddk...kgdcwddddk..kdccwccddk..kddddcdddk..kdddccdddk...kdccdddk.....kcdddk.......kkkk....',   // a round bomb with a bolt on it
+    smoke: '.....gggg......ggwwwgg....gwwwgwwgg..gwwggggwgd...ggggddgd.....gddd.......kkkk........kyyk........knnk........knnk........knnk........kkkk......',   // a smoke canister
+    show: '..y..p..c...y..p.w.c..u..p..www..u....wwwywww....c..www..y..c..u.w.p..y...u..o..p........o.......rk.bk.rk.bk.mk.mk.mk.mk.mk.mk.mk.mkdddddddddddd'   // a rack of tubes, a burst over it
   };
   const ICON = {};
   (function () {
@@ -4265,9 +5254,9 @@
   // ---------- weapon picker ----------
   let picking = false, pickMode = 'w';
   // the inventory and the shop list both show weapons and kit under these headings, in this order
-  const GROUPS = [['SHELLS', 'shell heavy bnuke nuke roller skipper'], ['SALVOS AND CLUSTERS', 'barrage rsalvo rbarr pcannon cluster mirv scatter disco'], ['GUNS AND ENERGY', 'minigun buck flech blaster plasma lance mion emp'],
+  const GROUPS = [['SHELLS', 'shell heavy frag sabot bnuke nuke roller skipper'], ['SALVOS AND CLUSTERS', 'barrage rsalvo rbarr pcannon cluster mirv scatter disco'], ['GUNS AND ENERGY', 'minigun buck flech blaster plasma lance mion emp'], ['ELECTRIC', 'prod lrod snet sbomb'], ['FIREWORKS', 'candle shmirv shnap shshock finale'],
     ['AIR AND GUIDED', 'tracer guided tomahawk lgb drone air ac130 rod ion broken'], ['MINES AND FIRE', 'area layer inferno'], ['DIGGING', 'digger buster hog quake excav excav2 excav3 tunnel gnull'],
-    ['EARTH AND WATER', 'dirt mover mother mud rain evap tcloud portal'], ['SHIELDS', 'sh_light sh_med sh_spring sh_heavy canopy'], ['KIT', 'pdef chute health fuel']].map(function (g) { return [g[0], g[1].split(' ')]; });
+    ['EARTH AND WATER', 'dirt mover mother mud rain evap tcloud portal'], ['SHIELDS', 'sh_light sh_med sh_spring sh_heavy canopy'], ['KIT', 'pdef smoke show chute health fuel']].map(function (g) { return [g[0], g[1].split(' ')]; });
   // list: WEAPONS or ITEMS; cell(o, i) gives the html for one, or '' to leave it out. Anything not named in a group lands under OTHER.
   function grouped(list, cell) {
     const at = {}, done = {}; let out = '', h = '';
@@ -4280,7 +5269,7 @@
   function openPicker(mode) {
     if (state !== 'aim' || paused || locked(tanks[cur])) return; const t = tanks[cur]; pickMode = mode || 'w';
     if (pickMode === 'w') el('picker').innerHTML = grouped(WEAPONS, function (w, i) { return t.ammo[i] > 0 || i === t.w ? '<button class="wp' + (i === t.w ? ' sel' : '') + '" data-w="' + i + '"' + (t.ammo[i] > 0 ? '' : ' disabled') + '>' + iconTag(w) + '<span>' + wName(w) + '</span><b>' + (t.ammo[i] === Infinity ? '<i class="inf">\u221E</i>' : t.ammo[i]) + '</b></button>' : ''; });
-    else el('picker').innerHTML = grouped(ITEMS, function (it) { if (it.fuel) return ''; const n = t.pl.items[it.id] || 0, can = n > 0 && !it.passive && (it.shield ? !t.sh : it.pd ? !t.pd : t.hp < 100); return '<button class="wp" data-it="' + it.id + '"' + (can ? '' : ' disabled') + '>' + iconTag(it) + '<span>' + it.name + (it.passive ? ' (AUTO)' : '') + '</span><b>' + n + '</b></button>'; });
+    else el('picker').innerHTML = grouped(ITEMS, function (it) { if (it.fuel) return ''; const n = t.pl.items[it.id] || 0, can = n > 0 && !it.passive && (it.shield ? !t.sh : it.pd ? !t.pd : it.smoke ? scrCan(t) : it.show ? showCan(t) : t.hp < 100); return '<button class="wp" data-it="' + it.id + '"' + (can ? '' : ' disabled') + '>' + iconTag(it) + '<span>' + it.name + (it.passive ? ' (AUTO)' : '') + '</span><b>' + n + '</b></button>'; });
     picking = true; el('picker').hidden = false; snd('ui');
   }
   el('picker').addEventListener('click', function (e) {
@@ -4481,7 +5470,7 @@
     return { full: !!full, W: W, g: packG(full), wind: wind, cur: cur, round: round,
       tanks: tanks.map(function (t) { return { id: t.id, x: t.x, y: t.y, a: t.a, p: t.p, w: t.w, hp: t.hp, alive: t.alive, cpu: t.cpu, ai: t.ai, sh: t.sh ? { kind: t.sh.kind, hp: t.sh.hp, max: t.sh.max, col: t.sh.col, flash: 0 } : null, pd: t.pd ? { left: t.pd.left } : null, beacon: t.beacon, emp: t.emp || 0 }; }),
       players: players.map(function (p) { return { id: p.id, name: p.name || null, money: p.money, earned: p.earned, got: p.got, kills: p.kills, wins: p.wins, fuel: p.fuel, items: p.items, cpu: p.cpu, mode: p.mode, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }; }),
-      mines: mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: m.own ? m.own.id : -1 }; }) };
+      mines: mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: m.own ? m.own.id : -1 }; }), screens: scrSnap() };   // screens: smoke screens (12d-smoke.js)
   }
   function snapLoad(sn) {
     const byId = function (list, id) { for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; };
@@ -4498,7 +5487,7 @@
       if (t.alive && !d.alive) { booms.push({ x: t.x, y: t.y - 6, r: 18, t: 0, kind: 'fire' }); snd('death', 13); say(t, pick(SAY_DIE), 'die'); }
       t.x = d.x; t.y = d.y; t.a = d.a; t.p = d.p; t.w = d.w; t.hp = d.hp; t.alive = d.alive; t.cpu = d.cpu; t.ai = d.ai; t.sh = d.sh; t.pd = d.pd || null; t.beacon = d.beacon; t.emp = d.emp || 0; t.ammo = t.pl.ammo; t.vy = 0; t.fy = 0; t.fall = 0; t.chute = false;
     });
-    mines = sn.mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: byId(tanks, m.own) }; });
+    mines = sn.mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: byId(tanks, m.own) }; }); scrLoad(sn.screens);   // smoke screens (12d-smoke.js)
     hudDirty = true; if (sn.full) snapCam();
   }
   function netKitDone() {
@@ -4813,7 +5802,7 @@
     get net() { return NET; }, get seats() { return seats; }, get kinds() { return kinds; }, KINDS: KINDS, netOpen: netOpen, hostStart: hostStart, get shopPl() { return shopPl; },
     get says() { return says; }, get pot() { return pot; }, get vol() { return vol; }, get paused() { return paused; }, get tickN() { return tickN; }, set hold(v) { testHold = !!v; }, redraw: function () { hudDirty = true; drawHud(); }, get salvos() { return salvos; }, get digs() { return digs; }, get sfw() { return sfw; }, get storms() { return storms; },
     start: start, startGame: startGame, shopNext: shopNext, nextRound: nextRound, get players() { return players; }, get round() { return round; }, get sides() { return sides; }, get setup() { return setup; }, useItem: useItem, item: item, moveTank: moveTank, plan: plan, simShot: simShot, step: step, WEAPONS: WEAPONS, ITEMS: ITEMS, get final() { return final; },
-    fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length }; }, tick: tick, step: step, WEAPONS: WEAPONS, simShot: simShot,
+    fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length, show: fsN, racks: fsRacks.length, showOn: !!fsShow }; }, tick: tick, step: step, WEAPONS: WEAPONS, simShot: simShot,
     count: function () { const n = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < G.length; i++) n[G[i] & 7]++; return n; }
   };
 })();

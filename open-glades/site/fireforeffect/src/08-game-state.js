@@ -76,8 +76,8 @@
         burn: 0, trace: null, beacon: null, ammo: pl.ammo });
     });
     tanks.sort(function (a, b) { return a.id - b.id; });
-    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = [];
-    wind = Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
+    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = []; screens.length = 0;   // screens: smoke lasts the round (12d-smoke.js)
+    wind =Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
     buildTankHud(); if (volMode()) volStart(); else beginTurn(0); camReset(); snd('start'); amb();   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js)
     el('env').textContent = envLabel();
   }

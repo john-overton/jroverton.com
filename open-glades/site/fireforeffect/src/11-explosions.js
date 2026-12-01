@@ -26,12 +26,16 @@
       snd('canister'); return;
     }
     if (w.skeet) { sfwLand(x, y, w, s); return; }                        // the cluster bomb: a canister of skeets goes up from here (09c-mirv-cluster)
+    if (w.fwk) { fwBurst(x, y, w, s); return; }                          // fireworks: candle balls, shower bomblets, sprays and shock balls, the finale's canister (09d-fireworks.js)
     if (w.dk) { digLand(x, y, w, s); return; }                          // a digging tool: it works on from here (11b-diggers.js)
+    if (w.elec) { elecBurst(x, y, w, s); return; }                        // lightning rod, shock net, shock bomb (11d-electric.js)
     if (w.emp) { empBurst(x, y, w, s); return; }                          // a pulse, not a blast: knocks tanks offline (11c-emp-portal.js)
     if (w.portal) { portalBurst(x, y, w, s); return; }                    // opens a portal, or brings one out here (11c-emp-portal.js)
     if (w.evap) { evaporate(x, y, w); return; }                           // the evaporator: water to steam, nothing else touched (10b-water.js)
     if (w.geyser || w.storm) { waterBurst(x, y, w, s); return; }          // a geyser, or a storm opened early by striking something (10b-water.js)
+    if (w.kin) { sabotHit(x, y, w, s); return; }                          // a sabot: the dart strikes, no blast (11e-frag-sabot.js)
     blast(x, y, w);
+    if (w.frag) fragBurst(x, y, w, s);                                    // a frag shell: shrapnel out of the blast (11e-frag-sabot.js)
     const own = s ? s.own : null, dir = s && s.dir ? s.dir : 1;
     if (w.scatter) { const sp = w.disco ? 1.5 : 1; for (let k = 0; k < w.scatter; k++) shots.push({ x: x, y: y - w.r - 2, vx: (rnd() - 0.5) * 170 * sp, vy: (-70 - rnd() * 95) * (w.disco ? 1.25 : 1), w: w.disco ? DISCO : BOMBLET, own: own, t: 1, kid: true, wet: false, hue: k }); if (!w.disco) snd('split'); }
     if (w.ball) { balls.push({ x: x, y: y - w.r, y0: y - w.r, t: 0, left: w.ball, next: 0, top: 200, own: own }); snd('discoriff'); }

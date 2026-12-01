@@ -5,7 +5,9 @@
   const AIR_ART = {}, AIR_NAMES = ['jet-0', 'jet-1', 'jet-2', 'jet-3', 'jet-4', 'bomber-0', 'bomber-1', 'gunship-0', 'gunship-1', 'gunship-2', 'heli-0', 'heli-1', 'heli-2', 'heli-3', 'drone-0', 'drone-1', 'drone-2', 'tomahawk-0', 'tomahawk-1', 'tomahawk-2', 'lgb-0'];
   function airImg(n) {                                                    // fetched once, the first time anything asks
     if (!AIR_ART.ok) { AIR_ART.ok = true; AIR_NAMES.forEach(function (k) { const im = new Image(); im.src = 'art/air/parts/' + k + '.png'; AIR_ART[k] = im; }); }
-    const im = AIR_ART[n]; return im && im.complete && im.naturalWidth ? im : null;
+    const im = AIR_ART[n]; if (!im) return null; if (im.complete && im.naturalWidth) return im;
+    if (im.complete && (im.tries || 0) < 6 && !(time - (im.at || -9) < 2.5)) { im.tries = (im.tries || 0) + 1; im.at = time; im.src = 'art/air/parts/' + n + '.png?r=' + im.tries; }   // it failed to load (a dropped connection, say): ask again every few seconds, or the old drawn fighter stands in for everything all session
+    return null;
   }
   airImg('jet-0');                                                        // fetch them now, while the menu is up, not on the first strike
   // the gunship's three guns: tiny 25 mm pocks, 40 mm blasts, 105 mm shells as big as a heavy shell's
@@ -196,7 +198,7 @@
       if (on) { cx.fillStyle = '#ff7a6a'; cx.fillRect(x - 4, y, 2, 1); cx.fillRect(x + 3, y, 2, 1); cx.fillRect(x, y - 4, 1, 2); }
     }
     for (let i = 0; i < planes.length; i++) {
-      const P = planes[i], S = AIR_SPR[P.kind] || AIR_SPR.jet, im = airImg(S[0] + P.fr);
+      const P = planes[i], S = AIR_SPR[P.kind] || AIR_SPR.jet, im = airImg(S[0] + P.fr) || airImg(S[0] + '0') || airImg(S[0] + '1');   // a frame that is missing borrows another of the same aircraft before falling back
       if (!im) {                                                          // not loaded yet: the old drawn aircraft
         const px = Math.round(P.x) - 12 - camXi, py = Math.round(P.y) - 4 - camYi; cx.drawImage(P.kind === 'heli' ? heliSprite(P.face) : planeSprite(P.face), px, py);
         if (P.kind === 'heli') { const rw = (tickN >> 1) & 1 ? 22 : 8; cx.fillStyle = '#141226'; cx.fillRect(px + (P.face > 0 ? 13 : 11) - (rw >> 1), py, rw, 1); cx.fillRect(px + (P.face > 0 ? 0 : 23), py + 1 + ((tickN >> 1) & 1), 1, 2); }

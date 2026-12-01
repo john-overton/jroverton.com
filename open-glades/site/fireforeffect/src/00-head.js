@@ -37,13 +37,20 @@
   const WEAPONS = [
     { id: 'shell', name: 'SHELL', ammo: Infinity, r: 10, dmg: 32, ai: true },
     { id: 'heavy', name: 'HEAVY SHELL', ammo: 2, r: 21, dmg: 62, rock: true, ai: true },
+    { id: 'frag', name: 'FRAG SHELL', ammo: 2, r: 10, dmg: 32, frag: 20, ai: true },   // frag: pieces of shrapnel thrown out (11e-frag-sabot.js)
+    { id: 'sabot', name: 'SABOT', ammo: 2, dmg: 90, kin: true, vk: 1.6, ai: true },   // kin: a dart, no blast; vk: launched 1.6x as fast as a shell (11e-frag-sabot.js)
     { id: 'bnuke', name: 'BABY NUKE', ammo: 1, r: 32, dmg: 88, nuke: 1, ai: true },
     { id: 'nuke', name: 'NUKE', ammo: 1, r: 50, dmg: 125, nuke: 2, ai: true },
     { id: 'cluster', name: 'CLUSTER', ammo: 2, r: 7, dmg: 20, skeet: 8, slug: 12, ai: true },
     { id: 'mirv', name: 'MIRV', ammo: 1, r: 21, dmg: 52, mirv: 5, nuke: 0.5, ai: true },
+    { id: 'shmirv', name: 'SHOWER MIRV', ammo: 1, r: 10, dmg: 24, fwk: 'rocket', fwb: 'phos', minD: 150, ai: true },   // fwb: breaks at the top of its arc into a shower (09d-fireworks.js); minD: the AI keeps it for foes at least this far off
+    { id: 'shnap', name: 'SHOWER NAPALM', ammo: 1, r: 6, dmg: 10, fwk: 'rocket', fwb: 'spray', minD: 150, ai: true },
+    { id: 'shshock', name: 'SHOWER SHOCK', ammo: 1, r: 8, dmg: 16, energy: true, fwk: 'rocket', fwb: 'shock', minD: 150, ai: true },
+    { id: 'finale', name: 'FINALE', ammo: 1, r: 8, fwk: 'can', minD: 150, ai: true },   // fwk: a firework, drawn and handled in 09d-fireworks.js
     { id: 'area', name: 'AREA DENIAL', ammo: 1, r: 8, dmg: 20, split: 5, mines: 3, ai: true },
     { id: 'layer', name: 'MINE LAYER', ammo: 1, r: 11, dmg: 34, split: 3, kidMine: true, ai: true },
     { id: 'barrage', name: 'BARRAGE', ammo: 1, r: 10, dmg: 26, salvo: 8, ai: true },
+    { id: 'candle', name: 'ROMAN CANDLE', ammo: 1, r: 10, dmg: 22, salvo: 6, gap: 0.22, fwk: 'candle', ai: true },
     { id: 'rsalvo', name: 'ROCKET SALVO', ammo: 1, r: 5, dmg: 13, salvo: 20, rocket: true, fan: 15, gap: 0.06, ai: true },
     { id: 'rbarr', name: 'ROCKET BARRAGE', ammo: 1, r: 10, dmg: 26, salvo: 8, rocket: true, fan: 15, gap: 0.1, ai: true },
     { id: 'pcannon', name: 'PLASMA CANNON', ammo: 1, r: 15, dmg: 46, salvo: 4, pball: true, gap: 0.24, energy: true, ai: true },
@@ -72,6 +79,10 @@
     { id: 'minigun', name: 'MINIGUN', ammo: 1, gun: 3, ai: true },
     { id: 'lance', name: 'LANCE', ammo: 2, dmg: 45, beam: true, energy: true, ai: true },
     { id: 'emp', name: 'EMP CANNON', ammo: 1, r: 21, dmg: 0, ai: true, energy: true, emp: true },   // emp: no crater, no damage; tanks in the ring skip a turn (11c-emp-portal.js)
+    { id: 'prod', name: 'CATTLE PROD', ammo: 2, dmg: 40, beam: true, elec: 'prod', energy: true, ai: true },   // beam: pointed, not lobbed (aim guide, AI, cook-offs); elec: what it does (11d-electric.js)
+    { id: 'lrod', name: 'LIGHTNING ROD', ammo: 1, dmg: 14, elec: 'rod', energy: true, ai: true },   // dmg: per strike, five strikes
+    { id: 'snet', name: 'SHOCK NET', ammo: 1, dmg: 34, elec: 'net', energy: true, ai: true },
+    { id: 'sbomb', name: 'SHOCK BOMB', ammo: 2, r: 15, dmg: 40, elec: 'bomb', energy: true, ai: true },
     { id: 'inferno', name: 'INFERNO', ammo: 2, r: 6, dmg: 10, napalm: 9, ai: true },
     { id: 'excav', name: 'EXCAVATOR', ammo: 2, r: 24, dust: true, ai: true, util: true },
     { id: 'excav2', name: 'EXCAVATOR MK2', ammo: 2, r: 10, dust: true, dk: 'shaft', shaft: 15, ai: true, util: true },   // shaft: the cone's angle, opening straight up
@@ -89,7 +100,7 @@
     { id: 'tracer', name: 'TRACER', ammo: 10, tracer: true, ai: true, util: true }
   ];
   const COST = { heavy: 1500, bnuke: 5000, nuke: 12000, cluster: 1500, mirv: 9000, area: 3000, layer: 2000, barrage: 6000, scatter: 2000, disco: 3500, skipper: 1200, roller: 1500, digger: 1500, buster: 4000, drone: 3500, guided: 3000, air: 5000, rod: 9000, ion: 8000, broken: 14000, plasma: 2000, minigun: 4000, lance: 2500, inferno: 2500, excav: 800, dirt: 500, mover: 1200, mother: 2500, mud: 600, rain: 600, tracer: 100,
-    rsalvo: 4500, rbarr: 6000, pcannon: 5500, buck: 1800, flech: 1500, blaster: 2000, hog: 2500, quake: 8000, tomahawk: 4500, lgb: 3500, ac130: 9000, mion: 6000, emp: 3500, excav2: 600, excav3: 1500, tunnel: 800, gnull: 2500, tcloud: 6000, evap: 800, portal: 7000 };
+    rsalvo: 4500, rbarr: 6000, pcannon: 5500, buck: 1800, flech: 1500, blaster: 2000, hog: 2500, quake: 8000, tomahawk: 4500, lgb: 3500, ac130: 9000, mion: 6000, emp: 3500, excav2: 600, excav3: 1500, tunnel: 800, gnull: 2500, tcloud: 6000, evap: 800, frag: 2000, sabot: 2500, candle: 3000, shmirv: 7000, shnap: 5000, shshock: 6000, finale: 15000, prod: 1200, lrod: 3500, snet: 4000, sbomb: 3000, portal: 7000 };
   WEAPONS.forEach(function (w) { w.cost = COST[w.id] || 0; w.mass = ['bnuke', 'nuke', 'mirv', 'barrage', 'cluster', 'scatter', 'disco', 'area', 'air'].indexOf(w.id) >= 0; });
   // in the Jello Bowl the earth weapons are dessert: same weapons, other names (the shop only knows if the biome is set to Jello, not when it is random)
   const JELLO_NAMES = { dirt: 'JELLO SHOT', mover: 'BOWL O JELLO', mother: 'JELLO EVERYWHERE', mud: 'OREO CRUMBLES' };
@@ -105,6 +116,8 @@
     { id: 'sh_heavy', name: 'ENERGY SHIELD', cost: 6000, shield: 'energy', hp: 160, col: '#ffce5c' },
     { id: 'canopy', name: 'CANOPY PLATFORM', cost: 600, shield: 'canopy', hp: 1, col: '#c8ccd8' },
     { id: 'pdef', name: 'POINT DEFENSE', cost: 3000, pd: 5, col: '#ff9a3c' },
+    { id: 'smoke', name: 'POP SMOKE', cost: 1200, smoke: true, col: '#9aa0a8' },
+    { id: 'show', name: 'FIREWORKS SHOW', cost: 1000, show: true, col: '#ffe14f' },   // just for show: two racks and 30 s of fireworks, harming nothing (09e-fireworks-show.js)
     { id: 'chute', name: 'PARACHUTE', cost: 800, passive: true },
     { id: 'health', name: 'HEALTH PACK', cost: 2500, heal: 50 },
     { id: 'fuel', name: 'FUEL +50', cost: 500, fuel: 50 }

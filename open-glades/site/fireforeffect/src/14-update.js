@@ -59,9 +59,13 @@
     if (state === 'aim' && vol) volStep();
     else if (state === 'aim' && turnClk >= 0 && !paused) seqClockStep();  // SEQUENTIAL with the FIRE CLOCK on                                // a volley being planned (08b-volley.js)
     updateMines();
+    if (screens.length) scrStep();                                        // smoke screens spreading (12d-smoke.js)
     for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
     if (shocks.length) updateShocks();
-    if (state === 'flight') { if (vol && vol.ph === 'fire') volStep(); updateCooks(); updateSalvo(); dfStep(); updateShots(); updateBullets(); updateStrikes(); if (digs.length) updateDigs(); if (shots.length || portals.length) empPortalStep();if (sfw.length) updateSfw(); if (!salvos.length && !volBusy() && !cooks.length && !shocks.length && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length && !digs.length && !portals.length &&!dfRays.length && !sfw.length &&!waterBusy()) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
+    if (fwStars.length || fwFl.length || fwFade > 0 || fws.length || state === 'flight') fwTick();   // fireworks: the stars of the breaks, trails, the finale's tubes (09d-fireworks.js)
+    if (fsShow || fsN || fsRacks.length || fsSmoke.length) showStep();   // the FIREWORKS SHOW: in the background, holding nothing up (09e-fireworks-show.js)
+    if (eRods.length || eNets.length || shots.length) elecStep();         // lightning rods and shock nets at work, the canisters crackling (11d-electric.js)
+    if (state === 'flight') { if (vol && vol.ph === 'fire') volStep(); updateCooks(); updateSalvo(); dfStep(); updateShots(); updateBullets(); updateStrikes(); if (digs.length) updateDigs(); if (shots.length || portals.length) empPortalStep();if (sfw.length) updateSfw(); if (!salvos.length && !volBusy() && !cooks.length && !shocks.length && !shots.length && !bullets.length && !strikes.length && !planes.length && !balls.length && !digs.length && !portals.length &&!dfRays.length && !sfw.length && !elecBusy() && !fwBusy() &&!waterBusy()) { state = 'settle'; stT = 0; quiet = 0; if (AU) AU.whistle(null); } }
     else if (state === 'settle') {
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
