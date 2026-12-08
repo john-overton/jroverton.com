@@ -312,7 +312,72 @@ img { display: block; }
 
 /* ---- responsive: desktop grid vs mobile icon row ------------------------ */
 .og-products-mobile { display: none; }
+/* ---- about: the newspaper ------------------------------------------------ */
+.og-yellow-btn--paper { background: #fbf3e0; }
+.og-paper {
+  position: relative; width: 100%; max-width: 760px; max-height: 90dvh; overflow-y: auto;
+  background: #f6ecd4; color: #1b2236;
+  background-image: repeating-linear-gradient(0deg, rgba(27,34,54,.035) 0 1px, transparent 1px 4px);
+  border: 2px solid #1b2236;
+  box-shadow: 7px 7px 0 rgba(8,12,24,.6);
+  padding: 22px 28px 22px;
+  font-family: 'VT323', monospace;
+}
+.og-paper-close { position: absolute; top: 6px; right: 12px; font-size: 24px; color: #1b2236; }
+.og-paper-mast { text-align: center; }
+.og-paper-name {
+  margin: 0; font-family: 'Silkscreen', monospace; font-weight: 700;
+  font-size: clamp(1.15rem, 4.6vw, 2rem); letter-spacing: .04em; text-transform: uppercase; line-height: 1.1;
+}
+.og-paper-strip {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  margin: 10px 0 0; padding: 6px 2px;
+  border-top: 3px double #1b2236; border-bottom: 3px double #1b2236;
+  font-family: 'Press Start 2P', monospace; font-size: 7px; letter-spacing: .12em; text-transform: uppercase;
+}
+.og-paper-strip span:nth-child(2) { color: #c2542a; }
+.og-paper-headline {
+  margin: 16px 0 0; text-align: center;
+  font-family: 'Silkscreen', monospace; font-weight: 700;
+  font-size: clamp(1.05rem, 3.8vw, 1.6rem); line-height: 1.2; letter-spacing: .02em;
+}
+.og-paper-deck {
+  margin: 8px 0 0; padding-bottom: 12px; text-align: center; font-style: italic;
+  font-size: 1.2rem; line-height: 1.1; color: #4a4f63; border-bottom: 1px solid #1b2236;
+}
+.og-paper-byline {
+  display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 0;
+  font-family: 'Press Start 2P', monospace; font-size: 7px; letter-spacing: .12em; text-transform: uppercase; color: #4a4f63;
+}
+.og-paper-sub {
+  margin: 1em 0 .5em; padding-bottom: 4px; border-bottom: 1px solid #1b2236;
+  font-family: 'Press Start 2P', monospace; font-size: 9px; font-weight: 400; letter-spacing: .1em; text-transform: uppercase; color: #c2542a;
+  clear: left; padding-top: 10px;   /* start below the framed photo and its caption */
+}
+.og-paper-body { margin-top: 14px; font-size: 1.28rem; line-height: 1.16; letter-spacing: .01em; }
+.og-paper-body::after { content: ''; display: block; clear: both; }
+.og-paper-body p { margin: 0 0 .7em; text-align: justify; hyphens: auto; }
+.og-paper-lede::first-letter {
+  float: left; font-family: 'Silkscreen', monospace; font-weight: 700;
+  font-size: 3.1rem; line-height: .82; padding: 4px 7px 0 0; color: #c2542a;
+}
+.og-paper-photo { float: left; width: 44%; margin: 4px 20px 10px 0; }
+.og-paper-photo img {
+  display: block; width: 100%; height: auto; box-sizing: border-box;
+  border: 10px solid #fffaf0;                       /* the cream mat */
+  outline: 3px solid #1b2236;                       /* the frame */
+  box-shadow: 5px 5px 0 rgba(27,34,54,.35);
+}
+.og-paper-photo figcaption { margin-top: 9px; font-size: 1.02rem; font-style: italic; color: #4a4f63; text-align: center; }
+.og-paper-foot {
+  display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 6px; padding-top: 14px; border-top: 3px double #1b2236; font-size: 1.2rem;
+}
+
 @media (max-width: 819px) {
+  .og-paper { padding: 20px 16px 18px; }
+  .og-paper-body p { text-align: left; }
+  .og-paper-photo { float: none; width: min(100%, 300px); margin: 4px auto 14px; }
   .og-products { display: none; }
   .og-products-mobile { display: flex; }
   .og-form-row { grid-template-columns: 1fr; }

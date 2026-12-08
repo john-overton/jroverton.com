@@ -42,7 +42,7 @@
     html, body { margin: 0; padding: 0; height: 100%; background: #0a1020; }
     body { color: #f7eedd; font-family: 'VT323', monospace; }
   </style>
-  <link rel="stylesheet" href="/assets/css/styles.css" />
+  <link rel="stylesheet" href="/assets/css/styles.css?v=3" />
 
   <!-- Structured data -->
   <script type="application/ld+json">
@@ -143,6 +143,7 @@
 
         <div class="og-footer-row">
           <p class="og-footer-text">Built with a purpose, your glade conquered together.</p>
+          <button id="og-about-btn" class="og-yellow-btn og-yellow-btn--paper" type="button">ABOUT</button>
           <button id="og-contact-btn" class="og-yellow-btn" type="button">CONTACT</button>
         </div>
         <p class="og-copy">&copy; OPEN GLADES, LLC 2026</p>
@@ -168,6 +169,40 @@
         <button class="og-mood" type="button" data-mood="Moody">Moody</button>
         <button class="og-mood" type="button" data-mood="Dreamy">Dreamy</button>
       </div>
+    </div>
+
+    <!-- About modal: a front page from the studio's own paper -->
+    <div id="og-about" class="og-overlay" hidden>
+      <article id="og-about-dialog" class="og-paper" role="dialog" aria-modal="true" aria-labelledby="og-paper-headline">
+        <button class="og-x og-paper-close" type="button" data-about-close aria-label="Close">&times;</button>
+        <header class="og-paper-mast">
+          <p class="og-paper-name">The Open Glades Gazette</p>
+          <p class="og-paper-strip"><span>About the studio</span><span>&#9670;</span><span>Open Glades, LLC</span></p>
+        </header>
+        <h2 id="og-paper-headline" class="og-paper-headline">Solo developer, building the tools I actually use</h2>
+        <p class="og-paper-deck">Family trackers, workspaces, ad-free weather, a ski game, and an artillery game on the way</p>
+        <p class="og-paper-byline"><span>By John Overton</span><span>Kansas City</span></p>
+        <div class="og-paper-body">
+          <figure class="og-paper-photo">
+            <img src="/assets/img/about-john.jpg" alt="Pixel-art portrait of John Overton in a red plaid shirt, with a snowy ski village, a gondola lift and mountains behind" width="720" height="900" loading="lazy" />
+            <figcaption>John Overton, founder and the whole staff.</figcaption>
+          </figure>
+          <p class="og-paper-lede">Solo developer who loves building tools that I use personally. Well, tools and games.</p>
+          <p>Sprout Track came from managing my young kids, their activities and their needs. Astryk is for managing my own personal projects and taking notes. Fairweather is a self-hostable weather app that works as a PWA. I just wanted something that wasn&rsquo;t riddled with ads.</p>
+          <p>I&rsquo;m having a little fun with the ski game here on Open Glades, and with the upcoming Fire for Effect, my homage to Scorched Earth and the Worms series. I enjoyed those as a kid and look forward to sharing them with my own kids.</p>
+          <h3 class="og-paper-sub">Why &ldquo;Open Glades&rdquo;</h3>
+          <p>The name just comes from my over-the-top love of skiing. It&rsquo;s cheesy and I like it. I haven&rsquo;t skied much lately because of the young kids, but I plan on doing it a lot more.</p>
+          <p>I also use it as an analogy for hard work. If you have ever skied a glade, you know it can be intimidating. So from a business perspective, you can think of me as a guide, helping you down the mountain.</p>
+          <h3 class="og-paper-sub">The day job</h3>
+          <p>I&rsquo;ve been in public transit for the last 20 years, doing everything from software development to product management to operations consulting.</p>
+          <p>I specialize in data analytics, reporting and custom workflow solutions, the places where software vendors have visibility gaps. The problems between big-name processes, or taking work out of Excel spreadsheets, PDF forms and manual paper tasks.</p>
+          <p>I also take on contract work now and then, building bespoke systems for businesses. It isn&rsquo;t my main goal, but it&rsquo;s fun when I can.</p>
+        </div>
+        <footer class="og-paper-foot">
+          <span>Got a project in mind?</span>
+          <button id="og-about-contact" class="og-yellow-btn" type="button">CONTACT</button>
+        </footer>
+      </article>
     </div>
 
     <!-- Contact modal -->
@@ -215,6 +250,6 @@
 
   <script src="/config.js"></script>
   <script src="/assets/js/scene.js?v=3"></script>
-  <script src="/assets/js/app.js?v=2"></script>
+  <script src="/assets/js/app.js?v=3"></script>
 </body>
 </html>

@@ -144,6 +144,16 @@
     $('#og-contact-dialog').addEventListener('click', function (e) { e.stopPropagation(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.contactOpen) closeContact(); });
 
+    // ---- about modal (the newspaper) ------------------------------------------
+    var about = $('#og-about');
+    function openAbout() { about.hidden = false; $('#og-about-dialog').scrollTop = 0; }
+    function closeAbout() { about.hidden = true; }
+    $('#og-about-btn').addEventListener('click', openAbout);
+    $$('[data-about-close]').forEach(function (el) { el.addEventListener('click', closeAbout); });
+    about.addEventListener('click', function (e) { if (e.target === about) closeAbout(); });
+    $('#og-about-contact').addEventListener('click', function () { closeAbout(); openContact(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !about.hidden) closeAbout(); });
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       errBox.hidden = true;
