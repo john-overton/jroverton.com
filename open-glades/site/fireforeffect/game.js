@@ -2425,20 +2425,36 @@
     if (real) { snd('bounce'); for (let q = 0; q < 7; q++) sparks.push({ x: ix, y: iy - 1, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 50, life: 0.35 + rnd() * 0.3, col: q & 1 ? ENV.b.top : ENV.b.dirt, g: 1 }); }
     return 1;
   }
-  // a roller follows the ground, downhill for preference; it bursts when it meets a tank, a wall or a climb it has no momentum for
+  // A roller rolls on from where it lands as a ball would (the same rules as the main game's roller.rs): it loses a little
+  // speed on the flat and more on every step it climbs, gains it back going down, and turns round at a wall, the edge of the
+  // field or a climb it has no speed for. It keeps going until it comes to rest (in a dip, on the flat once it has run out of
+  // speed, or against a tank); then it beeps three times over half a second and bursts.
+  const ROLL = { speed: 58, top: 110, slow: 10, drag: 0.4, climb: 6, drop: 5, rebound: 0.5, fuse: 30, beep: 10, longest: 12 };   // cells a second; fuse and beep in ticks; longest in seconds
+  function rollDrops(s, dir) { const nx = s.x + dir; return nx >= 1 && nx < W - 1 && !solid(cell(nx, s.y)) && !solid(cell(nx, s.y + 1)); }   // the ground falls away on that side
   function stepRoll(s) {
-    const R = s.roll; s.t += DT; R.acc += 58 * DT;
-    while (R.acc >= 1) {
-      R.acc--; const nx = s.x + R.dir;
-      if (nx < 1 || nx >= W - 1 || ++R.dist > 280) return 1;
-      if (solid(cell(nx, s.y))) { if (!solid(cell(nx, s.y - 1)) && R.climb < 5) { s.y--; R.climb++; } else return 1; }
-      s.x = nx; let d = 0;
-      while (s.y < H - 1 && !solid(cell(s.x, s.y + 1))) { s.y++; d++; }
-      if (d) R.climb = Math.max(0, R.climb - d);
-      if (hitsTank(s.x, s.y, s)) return 1;
-      if (R.dist % 7 === 0) { snd('roll'); if (rnd() < 0.5) sparks.push({ x: s.x, y: s.y, vx: -R.dir * 10, vy: -12, life: 0.3, col: '#c9a070', g: 1 }); }
+    const R = s.roll; s.t += DT; R.run += DT;
+    let fell = 0; while (s.y < H - 1 && !solid(cell(s.x, s.y + 1))) { s.y++; fell++; }       // the ground under it has gone (another blast): it drops
+    if (fell && R.rest > 0 && !hitsTank(s.x, s.y, s)) { R.rest = 0; R.speed = ROLL.slow; }   // and rolls on from there
+    if (R.rest > 0) { R.rest++; if (R.rest > ROLL.fuse) return 1; if ((R.rest - 1) % ROLL.beep === 0) snd('ping'); return 0; }
+    let stop = R.run > ROLL.longest; R.acc += R.speed * DT;
+    while (!stop && R.acc >= 1) {
+      R.acc--; const nx = s.x + R.dir, edge = nx < 1 || nx >= W - 1;
+      const step = !edge && solid(cell(nx, s.y)) && !solid(cell(nx, s.y - 1)) && !solid(cell(s.x, s.y - 1));
+      if (edge || (solid(cell(nx, s.y)) && !(step && R.speed - ROLL.climb >= ROLL.slow))) { R.dir = -R.dir; R.speed *= ROLL.rebound; }   // it turns round
+      else {
+        if (step) { s.y--; R.speed -= ROLL.climb; }
+        s.x = nx; R.dist += R.dir; let d = 0;
+        while (s.y < H - 1 && !solid(cell(s.x, s.y + 1))) { s.y++; d++; }
+        R.speed = d ? Math.min(ROLL.top, R.speed + ROLL.drop * d) : R.speed - ROLL.drag;
+        if (hitsTank(s.x, s.y, s)) stop = true;
+        else if (R.dist % 7 === 0) { snd('roll'); if (rnd() < 0.5) sparks.push({ x: s.x, y: s.y, vx: -R.dir * 10, vy: -12, life: 0.3, col: '#c9a070', g: 1 }); }
+      }
+      if (!stop && R.speed < ROLL.slow) {                              // out of speed: it goes on only where the ground falls away, ahead first
+        if (rollDrops(s, R.dir)) R.speed = ROLL.slow; else if (rollDrops(s, -R.dir)) { R.dir = -R.dir; R.speed = ROLL.slow; } else stop = true;
+      }
     }
-    return 0;
+    if (!stop) return 0;
+    R.speed = 0; R.acc = 0; R.rest = 1; snd('ping'); return 0;        // at rest: the fuse starts with the first beep
   }
   // a digger bores on in the direction it struck, then bursts underground
   function stepDig(s) {
@@ -2504,7 +2520,7 @@
       }
       if (r === 1 && !s.roll && !s.dig && !hitsTank(s.x, s.y, s)) {          // struck the ground: some shells are only getting started
         if (s.w.mine) { mines.push({ x: Math.round(s.x), y: Math.round(s.y), own: s.own, t: 0, fuse: -1 }); shots.splice(i, 1); snd('arm'); continue; }
-        if (s.w.roll) { s.x = Math.round(s.x); s.y = Math.round(s.y); s.roll = { dir: vx0 < 0 ? -1 : 1, climb: 0, dist: 0, acc: 0 }; snd('thud'); continue; }
+        if (s.w.roll) { s.x = Math.round(s.x); s.y = Math.round(s.y); s.roll = { dir: vx0 < 0 ? -1 : 1, speed: ROLL.speed, dist: 0, acc: 0, run: 0, rest: 0 }; snd('thud'); continue; }
         if (s.w.dig) { const v = Math.sqrt(vx0 * vx0 + vy0 * vy0) || 1; s.dig = { ux: vx0 / v, uy: vy0 / v, left: s.w.dig, n: 0, air: 0, acc: 0 }; continue; }
       }
       shots.splice(i, 1); s.dir = vx0 < 0 ? -1 : 1;
@@ -5030,7 +5046,7 @@
         cx.fillStyle = '#d8d2e8'; cx.fillRect(x - ((tickN & 1) ? 4 : 2), y - 3, (tickN & 1) ? 9 : 5, 1); cx.restore(); continue;
       }
       if (s.w.disco && y >= yT + 2) { cx.fillStyle = '#141226'; cx.fillRect(x - 1, y - 1, 3, 3); cx.fillStyle = NEON[((s.hue || 0) + (tickN >> 2)) % NEON.length]; cx.fillRect(x, y, 1, 1); if (tickN % 3 === 0) sparks.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 0.3, col: NEON[((s.hue || 0) + (tickN >> 2)) % NEON.length], g: 0.1 }); cx.restore(); continue; }
-      if (s.roll && y >= yT + 2) { cx.fillStyle = '#141226'; cx.fillRect(x - 2, y - 3, 5, 5); cx.fillStyle = '#8a88a0'; cx.fillRect(x - 1, y - 2, 3, 3); const q = (s.roll.dist >> 1) & 3; cx.fillStyle = '#fff3c4'; cx.fillRect(x - 1 + (q === 1 || q === 2 ? 2 : 0), y - 2 + (q > 1 ? 2 : 0), 1, 1); cx.restore(); continue; }
+      if (s.roll && y >= yT + 2) { cx.fillStyle = '#141226'; cx.fillRect(x - 2, y - 3, 5, 5); cx.fillStyle = '#8a88a0'; cx.fillRect(x - 1, y - 2, 3, 3); const q = (s.roll.dist >> 1) & 3; cx.fillStyle = '#fff3c4'; cx.fillRect(x - 1 + (q === 1 || q === 2 ? 2 : 0), y - 2 + (q > 1 ? 2 : 0), 1, 1); if (s.roll.rest && (s.roll.rest - 1) % ROLL.beep < 5) { cx.fillStyle = '#ff4a3c'; cx.fillRect(x, y - 1, 1, 1); } cx.restore(); continue; }   // at rest its light blinks with each beep
       if (y < yT + 2) { cx.fillStyle = '#fff3c4'; const ax = clamp(x, camOX + 6, camOX + VW / zEff - 8) | 0; cx.fillRect(ax, yT + 3, 2, 2); cx.fillRect(ax - 2, yT + 5, 6, 2); cx.fillRect(ax - 4, yT + 7, 10, 2); digits(String(Math.min(999, Math.round(yT + camYi - s.y))), ax + 1, yT + 13, '#fff3c4'); continue; }   // above the top of the view: an arrow, and how far up
       drawProjectile(cx, s, x, y);                                        // a shell, bomb, rocket... pointed along its flight (16b-projectiles.js)
     }
