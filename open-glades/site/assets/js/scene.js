@@ -835,8 +835,11 @@
       if (S.x === null) S.x = targetX;
       S.x += (targetX - S.x) * 0.07;
       const baseX = Math.round(S.x);
-      const baseY = edge(baseX) + (which === 'A' ? 21 : 23);
-      const amp = Math.max(9, MU * 0.22) * go;
+      // Centre the carve far enough below the slope's top edge that a full turn (skis included)
+      // stays on the foreground snow instead of riding up over the hills behind it.
+      const ampFull = Math.max(9, MU * 0.22), CREST = 9;
+      const baseY = edge(baseX) + Math.max(which === 'A' ? 21 : 23, ampFull + CREST + (which === 'A' ? 0 : 2));
+      const amp = ampFull * go;
       const carve = reduceMotion ? 0 : Math.sin(time * TURN_RATE + (which === 'A' ? 0 : 1.15));
       let targetY = baseY + carve * amp;
       if (S.y === null) S.y = targetY;
@@ -848,7 +851,7 @@
         }
         if (found) { const k = 1 - nd / rx; targetY += (S.y <= ny ? -1 : 1) * k * 8 * go; }
       }
-      targetY = Math.max(baseY - amp - 6, Math.min(baseY + amp + 12, targetY));
+      targetY = Math.max(Math.max(baseY - amp - 6, edge(baseX) + CREST), Math.min(baseY + amp + 12, targetY));
       const prev = S.y; S.y += (targetY - S.y) * 0.12;
       // heading: +1 = cutting down the screen toward us, -1 = heading up and away
       const vy = (S.y - prev) / Math.max(dt, 0.004);
