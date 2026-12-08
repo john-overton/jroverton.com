@@ -6,7 +6,7 @@
     if (AU && AU.music) AU.music(state === 'menu' ? 'menu' : state === 'shop' ? 'shop' : null);
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     const w = watching(); if (w !== watch) { watch = w; hudDirty = true; }
-    const sp = watch ? fast : 1;
+    const sp = watch ? fast : flySpeed(paused || testHold ? 0 : dt);
     if (!paused && !testHold) { acc += dt * sp; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 3 * sp && (n < 3 || performance.now() - t0 < (sp > 1 ? 30 : 14))) { step(); acc -= DT; n++; } if (acc > DT) acc = 0; }
     draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'over' ? 0 : dt * sp);
   }

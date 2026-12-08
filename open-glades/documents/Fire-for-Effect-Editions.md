@@ -36,7 +36,7 @@ Anything limited is still shown, greyed out and unclickable.
 "Random" biome in the free edition only rolls the four free biomes, and a "random" vehicle only
 rolls the four free vehicles.
 
-Not limited: arsenal (buy in shop, or full every round), fire clock, walls, gravity, war won on, tank health, weapon scale,
+Not limited: arsenal (buy in shop, or full every round), flight speed (1×, 2×, 3×), fire clock, walls, gravity, war won on, tank health, weapon scale,
 computer drivers, online play.
 
 ### Weapons (25 of 62, plus the basic Shell)

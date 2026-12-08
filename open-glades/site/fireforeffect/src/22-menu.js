@@ -17,6 +17,8 @@
     stipend: { label: 'ROUND STIPEND', vals: ['1000', '2000', '5000', '10000', '50000', '100000'], names: {}, desc: {} },
     hp: { label: 'TANK HEALTH', vals: ['0.25', '0.5', '0.75', '1', '1.5', '2', '5'], names: { '0.25': '0.25\u00D7', '0.5': '0.5\u00D7', '0.75': '0.75\u00D7', '1': '1\u00D7', '1.5': '1.5\u00D7', '2': '2\u00D7', '5': '5\u00D7' }, desc: {} },
     scale: { label: 'WEAPON SCALE', vals: ['0.5', '1', '2', '5'], names: { '0.5': '0.5\u00D7', '1': '1\u00D7', '2': '2\u00D7', '5': '5\u00D7' }, desc: {} },   // desc is filled in below from DMG_SCALE
+    fly: { label: 'FLIGHT SPEED', vals: ['1', '2', '3'], names: { '1': '1\u00D7', '2': '2\u00D7', '3': '3\u00D7' },
+      desc: { '1': 'Shells fly at normal speed.', '2': 'A moment after firing, shells fly twice as fast until they burst.', '3': 'A moment after firing, shells fly three times as fast until they burst.' } },   // also on the pause card (24-fast-forward.js)
     // two-way options flip on a tap instead of opening a list; their line shows as the button's tooltip
     arms: { label: 'ARSENAL', vals: ['buy', 'all'], names: { buy: 'BUY IN SHOP', all: 'FULL EVERY ROUND' },
       desc: { buy: 'Spend what you earn on weapons in the shop.', all: 'Every weapon is restocked each round. The shop is for shields and kit.' } },
@@ -28,7 +30,7 @@
   function optName(k, v) { const o = OPTS[k]; if (v === undefined) v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
   function drawSetup() {
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
-    optFix();
+    optFix(); if (typeof drawFly === 'function') drawFly();
     const tm = opts.teams === 'on';
     const optX = el('opts').scrollLeft;                                    // the row stays where it was scrolled to when it is redrawn
     el('opts').innerHTML = Object.keys(OPTS).filter(function (k) { return !(FREE && FREE_HIDE[k]); }).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]], fixed = two && FREE && FREE_OPT[k] && FREE_OPT[k].length < 2; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (fixed ? ' disabled title="Not in this edition"' : two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');

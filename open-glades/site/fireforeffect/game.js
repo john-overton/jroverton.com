@@ -1360,7 +1360,7 @@
   const AIRLESS = { moon: null, mars: 'drone', station: 'station' };   // next to no air: the fight is muffled (AU.thin), and this is all there is to hear besides
   function amb(off) { if (AU) AU.thin(!off && ENV.key in AIRLESS); const want = off ? null : ENV.key in AIRLESS ? AIRLESS[ENV.key] : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || (ENV.weather === 'dust' && ENV.key !== 'desert') ? 'wind' : ENV.key === 'grass' || ENV.key === 'jungle' || ENV.key === 'yard' || ENV.key === 'city' ? (ENV.key === 'yard' ? 'grass' : ENV.key) + (ENV.time === 'night' || ENV.time === 'dusk' ? '-night' : '-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : ENV.key === 'mountain' || ENV.key === 'beach' || ENV.key === 'desert' ? ENV.key : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
-  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score', hp: '1', fire: 'seq', clock: 'off' };
+  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score', hp: '1', fire: 'seq', clock: 'off', fly: '1' };
   // what wins the war: the option says which tally counts; score breaks a tie
   function warTally(p) { return opts.win === 'wins' ? p.wins : opts.win === 'kills' ? p.kills : p.earned; }
   function warOrder(a, b) { return warTally(b) - warTally(a) || b.earned - a.earned; }
@@ -5591,6 +5591,8 @@
     stipend: { label: 'ROUND STIPEND', vals: ['1000', '2000', '5000', '10000', '50000', '100000'], names: {}, desc: {} },
     hp: { label: 'TANK HEALTH', vals: ['0.25', '0.5', '0.75', '1', '1.5', '2', '5'], names: { '0.25': '0.25\u00D7', '0.5': '0.5\u00D7', '0.75': '0.75\u00D7', '1': '1\u00D7', '1.5': '1.5\u00D7', '2': '2\u00D7', '5': '5\u00D7' }, desc: {} },
     scale: { label: 'WEAPON SCALE', vals: ['0.5', '1', '2', '5'], names: { '0.5': '0.5\u00D7', '1': '1\u00D7', '2': '2\u00D7', '5': '5\u00D7' }, desc: {} },   // desc is filled in below from DMG_SCALE
+    fly: { label: 'FLIGHT SPEED', vals: ['1', '2', '3'], names: { '1': '1\u00D7', '2': '2\u00D7', '3': '3\u00D7' },
+      desc: { '1': 'Shells fly at normal speed.', '2': 'A moment after firing, shells fly twice as fast until they burst.', '3': 'A moment after firing, shells fly three times as fast until they burst.' } },   // also on the pause card (24-fast-forward.js)
     // two-way options flip on a tap instead of opening a list; their line shows as the button's tooltip
     arms: { label: 'ARSENAL', vals: ['buy', 'all'], names: { buy: 'BUY IN SHOP', all: 'FULL EVERY ROUND' },
       desc: { buy: 'Spend what you earn on weapons in the shop.', all: 'Every weapon is restocked each round. The shop is for shields and kit.' } },
@@ -5602,7 +5604,7 @@
   function optName(k, v) { const o = OPTS[k]; if (v === undefined) v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
   function drawSetup() {
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
-    optFix();
+    optFix(); if (typeof drawFly === 'function') drawFly();
     const tm = opts.teams === 'on';
     const optX = el('opts').scrollLeft;                                    // the row stays where it was scrolled to when it is redrawn
     el('opts').innerHTML = Object.keys(OPTS).filter(function (k) { return !(FREE && FREE_HIDE[k]); }).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]], fixed = two && FREE && FREE_OPT[k] && FREE_OPT[k].length < 2; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (fixed ? ' disabled title="Not in this edition"' : two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
@@ -5820,7 +5822,17 @@
   el('btn-fast').addEventListener('click', function () { setFast(FAST[(FAST.indexOf(fast) + 3) % FAST.length]); });
   el('btn-fast2').addEventListener('click', function () { setFast(FAST[(FAST.indexOf(fast) + 1) % FAST.length]); });
   drawFast();
-
+  // ---------- flight speed: how fast shells fly once they are on their way ----------
+  // A setup option (opts.fly, set in the menu's OPTIONS or on the pause card, and kept with the other options). A quarter
+  // of a second after firing (so the shot is seen leaving), the game runs at this speed until the last shell has burst;
+  // the settle afterwards and everything else are at 1x. Not online yet: every player's game must keep the same time, and
+  // the option already travels with the host's setup for when that is worked out.
+  const FLY_AFTER = 0.25;
+  let flyT = 0;                                                         // seconds of this flight so far
+  function flySpeed(dt) { if (state !== 'flight' || NET.on) { flyT = 0; return 1; } const k = flyT >= FLY_AFTER ? +opts.fly || 1 : 1; flyT += dt * k; return k; }
+  function drawFly() { el('btn-fly').textContent = 'FLIGHT SPEED ' + (NET.on ? '1' : opts.fly) + '\u00D7'; el('btn-fly').disabled = NET.on; el('btn-fly').title = NET.on ? 'Offline games only, for now.' : 'How fast shells fly once fired.'; }
+  el('btn-fly').addEventListener('click', function () { if (NET.on) return; const v = OPTS.fly.vals; opts.fly = v[(v.indexOf(opts.fly) + 1) % v.length]; store(KEY_OPTS, JSON.stringify(opts)); drawFly(); snd('ui'); });
+  drawFly();
   // ---------- main loop ----------
   let last = 0, acc = 0, testHold = false;                                // testHold: a test driving step() itself
   function frame(now) {
@@ -5829,7 +5841,7 @@
     if (AU && AU.music) AU.music(state === 'menu' ? 'menu' : state === 'shop' ? 'shop' : null);
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     const w = watching(); if (w !== watch) { watch = w; hudDirty = true; }
-    const sp = watch ? fast : 1;
+    const sp = watch ? fast : flySpeed(paused || testHold ? 0 : dt);
     if (!paused && !testHold) { acc += dt * sp; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 3 * sp && (n < 3 || performance.now() - t0 < (sp > 1 ? 30 : 14))) { step(); acc -= DT; n++; } if (acc > DT) acc = 0; }
     draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'over' ? 0 : dt * sp);
   }
