@@ -11,11 +11,14 @@
   function warTally(p) { return opts.win === 'wins' ? p.wins : opts.win === 'kills' ? p.kills : p.earned; }
   function warOrder(a, b) { return warTally(b) - warTally(a) || b.earned - a.earned; }
   let opts = {}; for (const k in DEF) opts[k] = DEF[k];
-  try { const so = JSON.parse(store('ffe-opts') || 'null'); if (so) for (const k in DEF) if (typeof so[k] === 'string') opts[k] = so[k]; } catch (e) { /* keep the defaults */ }
+  try { const so = JSON.parse(store(KEY_OPTS) || 'null'); if (so) for (const k in DEF) if (typeof so[k] === 'string') opts[k] = so[k]; } catch (e) { /* keep the defaults */ }
   let setup = [1, 6, 0, 0, 0, 0, 0, 0];   // per colour: an index into MODES
   let kinds = [0, 0, 0, 0, 0, 0, 0, 0], kindsNow = [0, 0, 0, 0, 0, 0, 0, 0];   // per colour: 0 picks one at random, n is KINDS[n - 1]
   let sides = [0, 1, 0, 1, 0, 1, 0, 1];   // per colour: team A-D, used in a team game
-  try { const sv = JSON.parse(store('ffe-setup3') || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); if (Array.isArray(sv.k) && sv.k.length === 8) kinds = sv.k.map(function (v) { return v >= 0 && v <= 9 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
+  try { const sv = JSON.parse(store(KEY_SETUP) || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); if (Array.isArray(sv.k) && sv.k.length === 8) kinds = sv.k.map(function (v) { return v >= 0 && v <= 9 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
+  // keeps the setup inside what this edition offers (the free edition has fewer choices and four colours)
+  function optFix() { if (!FREE) return; for (const k in FREE_OPT) if (!optOk(k, opts[k])) opts[k] = optOk(k, DEF[k]) ? DEF[k] : FREE_OPT[k][0]; for (let i = SLOTS; i < 8; i++) setup[i] = 0; }
+  optFix();
   // a game is several rounds; players carry money, weapons and kit from one to the next
   let players = [], round = 0, RATE = 1, blame = null, final = false, shopQ = [], shopPl = null, shopTab = 'w';
   // what tanks shout: when they fire, when they die, and when a shot pays out

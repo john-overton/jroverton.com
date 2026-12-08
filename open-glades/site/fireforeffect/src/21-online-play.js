@@ -52,7 +52,7 @@
   }
   function netReset() { names = [null, null, null, null, null, null, null, null]; clearInterval(NET.ping); NET.on = false; NET.ws = null; NET.me = 0; NET.host = false; NET.code = ''; NET.peers = []; NET.kits = {}; NET.queue = []; NET.base = null; seats = [null, null, null, null, null, null, null, null]; }
   function netClose() { const ws = NET.ws; netReset(); if (ws) try { ws.close(); } catch (e) { /* already gone */ } }
-  function netLobby(to) { if (NET.on && NET.host) netSend({ k: 'lobby', kinds: kinds, setup: setup, sides: sides, opts: opts, seats: seats, names: names }, to); }
+  function netLobby(to) { if (NET.on && NET.host) netSend({ k: 'lobby', ed: EDITION, kinds: kinds, setup: setup, sides: sides, opts: opts, seats: seats, names: names }, to); }
   function netIn(m) {
     if (m.t === 'room') {
       NET.on = true; NET.me = m.you; NET.host = !!m.host; NET.code = m.code; NET.peers = m.peers || []; NET.note = '';
@@ -63,7 +63,7 @@
     } else if (m.t === 'err') { NET.note = m.why || 'Could not join.'; const ws = NET.ws; NET.ws = null; if (ws) try { ws.close(); } catch (e) { /* gone */ } netReset(); drawSetup(); }
     else if (m.t === 'closed') { netClose(); NET.note = 'The host closed the game.'; toMenu(); }
     else if (m.t === 'peer') {
-      if (m.on) { NET.peers.push(m.id); if (NET.host) { let i = setup.indexOf(0); if (i < 0) for (let k = 0; k < 8; k++) if (setup[k] > 1) { i = k; break; } if (i >= 0) { setup[i] = 1; seats[i] = m.id; } netLobby(); } drawSetup(); snd('ui'); }
+      if (m.on) { NET.peers.push(m.id); if (NET.host) { let i = setup.indexOf(0); if (i >= SLOTS) i = -1; if (i < 0) for (let k = 0; k < SLOTS; k++) if (setup[k] > 1) { i = k; break; } if (i >= 0) { setup[i] = 1; seats[i] = m.id; } netLobby(); } drawSetup(); snd('ui'); }
       else {
         NET.peers = NET.peers.filter(function (p) { return p !== m.id; });
         const i = seats.indexOf(m.id);
@@ -81,7 +81,9 @@
   }
   function netMsg(from, d) {
     if (d.k === 'lobby' || d.k === 'start') {
-      if (from !== 1 || !Array.isArray(d.setup) || !Array.isArray(d.sides) || !Array.isArray(d.seats) || !d.opts) return; setup = d.setup; sides = d.sides; seats = d.seats; names = namesIn(d.names); if (Array.isArray(d.kinds)) { if (d.k === 'start') kindsNow = d.kinds; else kinds = d.kinds; } for (const k in DEF) if (typeof d.opts[k] === 'string') opts[k] = d.opts[k];
+      if (from !== 1 || !Array.isArray(d.setup) || !Array.isArray(d.sides) || !Array.isArray(d.seats) || !d.opts) return;
+      if ((d.ed || 'full') !== EDITION) { netClose(); NET.note = 'That game is running a different edition of Fire for Effect.'; toMenu(); return; }   // the editions have different arsenals: they cannot share a battle
+      setup = d.setup; sides = d.sides; seats = d.seats; names = namesIn(d.names); if (Array.isArray(d.kinds)) { if (d.k === 'start') kindsNow = d.kinds; else kinds = d.kinds; } for (const k in DEF) if (typeof d.opts[k] === 'string') opts[k] = d.opts[k];
       if (d.k === 'start') startGame(); else if (state === 'menu') drawSetup();
     } else if (d.k === 'name') { if (!NET.host) return; const i = seats.indexOf(from); if (i >= 0) { names[i] = cleanName(d.name) || null; netLobby(); drawSetup(); } }   // a player in the lobby says what to call them
     else if (d.k === 'next') { if (from === 1) nextRound(); }

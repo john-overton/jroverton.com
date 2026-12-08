@@ -13,7 +13,8 @@
   var CARD_MAP = {
     sprout: { name: 'Sprout Track', tag: 'Baby & family tracking, self-hosted.', url: 'https://sprout-track.com' },
     astryk: { name: 'Astryk', tag: 'Collaborative workspaces, in real time.', url: 'https://astryk.com' },
-    fairweather: { name: 'Fairweather', tag: 'Ad-free local weather and radar.', url: '/fairweather', cta: 'OPEN APP' }
+    fairweather: { name: 'Fairweather', tag: 'Ad-free local weather and radar.', url: '/fairweather', cta: 'OPEN APP' },
+    ffe: { name: 'Fire for Effect\u2122 Lite', tag: 'Pixel-art artillery. Free to play.', url: '/fireforeffectlite/', cta: 'PLAY NOW' }
   };
 
   function fmtHour(h) {

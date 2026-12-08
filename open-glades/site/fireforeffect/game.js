@@ -138,6 +138,25 @@
   const MINE = { id: 'mine', r: 11, dmg: 34, mine: true }, AIRBOMB = { id: 'airbomb', r: 12, dmg: 32 }, NAPALM = { id: 'napalm', r: 6, dmg: 10, napalm: 8 };
   const NEON = ['#ff4fd8', '#4ff0ff', '#7dff5a', '#ffe14f', '#b06bff', '#ff8a3c'];
 
+  // ---------- editions ----------
+  // The same files are served at more than one address. /fireforeffectlitefull/ is the whole game; anywhere else on the
+  // web it is the free edition, which greys out most of the arsenal and some of the setup. On a developer's own machine
+  // the whole game runs unless the address says ?edition=free (or is /fireforeffectlite/).
+  const FREE = (function () {
+    const p = location.pathname, local = /^(localhost|127\.|192\.168\.|10\.|\[::1\]|$)/.test(location.hostname), q = /[?&]edition=(free|full)\b/.exec(location.search);
+    if (/\/fireforeffectlitefull(\/|$)/.test(p)) return false;
+    if (local) return q ? q[1] === 'free' : /\/fireforeffectlite(\/|$)/.test(p);
+    return true;
+  })();
+  const EDITION = FREE ? 'free' : 'full', SLOTS = FREE ? 4 : 8;       // SLOTS: how many of the eight colours can be played
+  // what the free edition keeps: weapons and kit by id, and for each setup option listed, the values that stay
+  const FREE_KIT = ('shell heavy sabot bnuke roller barrage rsalvo scatter disco minigun plasma lance prod sbomb candle tracer guided drone ion air digger hog excav dirt mover evap ' +
+    'sh_light sh_med health chute').split(' ');
+  const FREE_OPT = { teams: ['off'], fire: ['seq', 'sync'], biome: ['random', 'grass', 'snow', 'moon', 'cheese'], rounds: ['1', '3', '5', '10'], cash: ['0', '5000', '10000', '25000'], stipend: ['1000', '2000', '5000', '10000'], arms: ['buy'] };
+  const FREE_HIDE = { arms: 1 };                                      // options the free edition does not show at all
+  function barred(o) { return FREE && FREE_KIT.indexOf(o.id) < 0; }   // a weapon or piece of kit this edition does not sell
+  function optOk(k, v) { return !FREE || !FREE_OPT[k] || FREE_OPT[k].indexOf(v) >= 0; }
+  const KEY_OPTS = FREE ? 'ffe-opts-free' : 'ffe-opts', KEY_SETUP = FREE ? 'ffe-setup3-free' : 'ffe-setup3';   // each edition remembers its own setup
   // ---------- helpers ----------
   function rngOf(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const rnd = Math.random;
@@ -174,7 +193,7 @@
     thunder: { name: 'THUNDERSTORM', like: 'grass', weather: ['storm'] }
   };
   ['rainy', 'thunder'].forEach(function (k) { const b = BIOMES[k], g = BIOMES[b.like]; for (const f in g) if (!(f in b)) b[f] = g[f]; });
-  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city'];
+  const BIOME_ROLL = ['grass', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city'].filter(function (k) { return optOk('biome', k); });
   const WEATHER = { clear: '', rain: 'RAIN', storm: 'THUNDERSTORM', snow: 'SNOWFALL', dust: 'DUST STORM', meteor: 'METEOR STORM' };
   const SKY = {
     dusk: { bands: ['#171c40', '#232552', '#3a2c66', '#5b3674', '#86417a', '#b55372', '#de7062', '#f39a5c', '#fbc670', '#fde3a0'], hills: [['#6a3f78', '#7d4a80'], ['#3d2a5c', '#4a3168']], cloud: ['#f7c9b0', '#c98a9a', '#ffe9d0'], stars: 1, orb: { c: '#fff3c4', c2: '#ffd27a', halo: '#ffd9a0', x: 0.7, y: 0.5, r: 0.085 } },
@@ -1331,11 +1350,14 @@
   function warTally(p) { return opts.win === 'wins' ? p.wins : opts.win === 'kills' ? p.kills : p.earned; }
   function warOrder(a, b) { return warTally(b) - warTally(a) || b.earned - a.earned; }
   let opts = {}; for (const k in DEF) opts[k] = DEF[k];
-  try { const so = JSON.parse(store('ffe-opts') || 'null'); if (so) for (const k in DEF) if (typeof so[k] === 'string') opts[k] = so[k]; } catch (e) { /* keep the defaults */ }
+  try { const so = JSON.parse(store(KEY_OPTS) || 'null'); if (so) for (const k in DEF) if (typeof so[k] === 'string') opts[k] = so[k]; } catch (e) { /* keep the defaults */ }
   let setup = [1, 6, 0, 0, 0, 0, 0, 0];   // per colour: an index into MODES
   let kinds = [0, 0, 0, 0, 0, 0, 0, 0], kindsNow = [0, 0, 0, 0, 0, 0, 0, 0];   // per colour: 0 picks one at random, n is KINDS[n - 1]
   let sides = [0, 1, 0, 1, 0, 1, 0, 1];   // per colour: team A-D, used in a team game
-  try { const sv = JSON.parse(store('ffe-setup3') || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); if (Array.isArray(sv.k) && sv.k.length === 8) kinds = sv.k.map(function (v) { return v >= 0 && v <= 9 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
+  try { const sv = JSON.parse(store(KEY_SETUP) || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); if (Array.isArray(sv.k) && sv.k.length === 8) kinds = sv.k.map(function (v) { return v >= 0 && v <= 9 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
+  // keeps the setup inside what this edition offers (the free edition has fewer choices and four colours)
+  function optFix() { if (!FREE) return; for (const k in FREE_OPT) if (!optOk(k, opts[k])) opts[k] = optOk(k, DEF[k]) ? DEF[k] : FREE_OPT[k][0]; for (let i = SLOTS; i < 8; i++) setup[i] = 0; }
+  optFix();
   // a game is several rounds; players carry money, weapons and kit from one to the next
   let players = [], round = 0, RATE = 1, blame = null, final = false, shopQ = [], shopPl = null, shopTab = 'w';
   // what tanks shout: when they fire, when they die, and when a shot pays out
@@ -4482,7 +4504,7 @@
     showAi(t);                                                            // a fireworks show after a kill, or rarely for fun (09e-fireworks-show.js)
   }
   function aiShop(p) {
-    const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
+    const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (barred(it) || p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
     if (p.mode !== 'nub') {
       if (!(p.items.chute > 0) && p.money > 5000) buy('chute');
       if (p.money > 8000 && rnd() < 0.7) ['sh_heavy', 'sh_spring', 'sh_med', 'canopy', 'sh_light'].some(function (id) { return !(p.items[id] > 0) && item(id).cost <= p.money * 0.4 && buy(id); });
@@ -4491,7 +4513,7 @@
     }
     if (opts.arms === 'all') return;
     for (let n = 0; n < 40 && p.money >= 1200; n++) {
-      let pool = []; const add = function (mass) { WEAPONS.forEach(function (w, i) { if (w.cost > 0 && w.cost <= p.money && (mass ? w.mass : w.ai) && p.ammo[i] < 4 && (!w.util || rnd() < 0.3)) pool.push(i); }); };
+      let pool = []; const add = function (mass) { WEAPONS.forEach(function (w, i) { if (w.cost > 0 && !barred(w) && w.cost <= p.money && (mass ? w.mass : w.ai) && p.ammo[i] < 4 && (!w.util || rnd() < 0.3)) pool.push(i); }); };
       if (A.mass) add(true); if (!pool.length) add(false); if (!pool.length) break;
       const i = pool[(rnd() * pool.length) | 0]; p.money -= WEAPONS[i].cost; p.ammo[i]++;
       if (rnd() < 0.12) break;
@@ -5281,7 +5303,7 @@
 
   // ---------- the game: players, rounds, the shop, the scoreboard ----------
   function startGame() {
-    store('ffe-setup3', JSON.stringify({ m: setup, s: sides, k: kinds })); RATE = +opts.bounty; players = [];
+    store(KEY_SETUP, JSON.stringify({ m: setup, s: sides, k: kinds })); RATE = +opts.bounty; players = [];
     for (let i = 0; i < 8; i++) if (setup[i]) players.push({ id: i, col: TEAMS[i], mode: MODES[setup[i]], cpu: setup[i] > 1, side: opts.teams === 'on' ? 10 + sides[i] : i, kind: kindsNow[i] > 0 && kindsNow[i] <= KINDS.length ? kindsNow[i] - 1 : 0, seat: NET.on ? seats[i] : 0, name: NET.on ? names[i] || null : setup[i] === 1 && soloHuman() ? myName || null : null, money: +opts.cash, earned: 0, got: 0, kills: 0, wins: 0, ammo: WEAPONS.map(function (w) { return w.id === 'shell' ? Infinity : 0; }), items: {}, fuel: 0 });
     round = 0; nextRound();
   }
@@ -5302,7 +5324,7 @@
     el('shop-title').innerHTML = '<i style="background:' + p.col.main + '"></i>' + esc(pName(p)) + ' \u2014 SHOP'; el('shop-title').style.color = p.col.lite;
     el('shop-cash').textContent = '$' + fmt(p.money); el('shop-round').textContent = 'ROUND ' + round + ' OF ' + opts.rounds;
     el('tab-w').hidden = all; el('tab-w').setAttribute('aria-pressed', shopTab === 'w' ? 'true' : 'false'); el('tab-i').setAttribute('aria-pressed', shopTab === 'i' ? 'true' : 'false');
-    const row = function (key, o, have) { return '<button class="wp buy" data-buy="' + key + '"' + (o.cost <= p.money ? '' : ' disabled') + '>' + iconTag(o) + '<span>' + wName(o) + '</span><em>' + have + '</em><b>$' + fmt(o.cost) + '</b></button>'; };
+    const row = function (key, o, have) { return '<button class="wp buy' + (barred(o) ? ' lock' : '') + '" data-buy="' + key + '"' + (barred(o) ? ' disabled title="Not in this edition"' : o.cost <= p.money ? '' : ' disabled') + '>' + iconTag(o) + '<span>' + wName(o) + '</span><em>' + have + '</em><b>$' + fmt(o.cost) + '</b></button>'; };
     list.innerHTML = shopTab === 'w' ? grouped(WEAPONS, function (w, i) { return w.cost > 0 ? row('w' + i, w, 'x' + p.ammo[i]) : ''; }) : grouped(ITEMS, function (it) { return row('i' + it.id, it, it.fuel ? String(p.fuel) : 'x' + (p.items[it.id] || 0)); });
     list.scrollTop = top; el('btn-shop-done').textContent = shopQ.length ? 'NEXT: ' + pName(shopQ[0]) : 'START ROUND';
   }
@@ -5367,7 +5389,7 @@
   }
   function netReset() { names = [null, null, null, null, null, null, null, null]; clearInterval(NET.ping); NET.on = false; NET.ws = null; NET.me = 0; NET.host = false; NET.code = ''; NET.peers = []; NET.kits = {}; NET.queue = []; NET.base = null; seats = [null, null, null, null, null, null, null, null]; }
   function netClose() { const ws = NET.ws; netReset(); if (ws) try { ws.close(); } catch (e) { /* already gone */ } }
-  function netLobby(to) { if (NET.on && NET.host) netSend({ k: 'lobby', kinds: kinds, setup: setup, sides: sides, opts: opts, seats: seats, names: names }, to); }
+  function netLobby(to) { if (NET.on && NET.host) netSend({ k: 'lobby', ed: EDITION, kinds: kinds, setup: setup, sides: sides, opts: opts, seats: seats, names: names }, to); }
   function netIn(m) {
     if (m.t === 'room') {
       NET.on = true; NET.me = m.you; NET.host = !!m.host; NET.code = m.code; NET.peers = m.peers || []; NET.note = '';
@@ -5378,7 +5400,7 @@
     } else if (m.t === 'err') { NET.note = m.why || 'Could not join.'; const ws = NET.ws; NET.ws = null; if (ws) try { ws.close(); } catch (e) { /* gone */ } netReset(); drawSetup(); }
     else if (m.t === 'closed') { netClose(); NET.note = 'The host closed the game.'; toMenu(); }
     else if (m.t === 'peer') {
-      if (m.on) { NET.peers.push(m.id); if (NET.host) { let i = setup.indexOf(0); if (i < 0) for (let k = 0; k < 8; k++) if (setup[k] > 1) { i = k; break; } if (i >= 0) { setup[i] = 1; seats[i] = m.id; } netLobby(); } drawSetup(); snd('ui'); }
+      if (m.on) { NET.peers.push(m.id); if (NET.host) { let i = setup.indexOf(0); if (i >= SLOTS) i = -1; if (i < 0) for (let k = 0; k < SLOTS; k++) if (setup[k] > 1) { i = k; break; } if (i >= 0) { setup[i] = 1; seats[i] = m.id; } netLobby(); } drawSetup(); snd('ui'); }
       else {
         NET.peers = NET.peers.filter(function (p) { return p !== m.id; });
         const i = seats.indexOf(m.id);
@@ -5396,7 +5418,9 @@
   }
   function netMsg(from, d) {
     if (d.k === 'lobby' || d.k === 'start') {
-      if (from !== 1 || !Array.isArray(d.setup) || !Array.isArray(d.sides) || !Array.isArray(d.seats) || !d.opts) return; setup = d.setup; sides = d.sides; seats = d.seats; names = namesIn(d.names); if (Array.isArray(d.kinds)) { if (d.k === 'start') kindsNow = d.kinds; else kinds = d.kinds; } for (const k in DEF) if (typeof d.opts[k] === 'string') opts[k] = d.opts[k];
+      if (from !== 1 || !Array.isArray(d.setup) || !Array.isArray(d.sides) || !Array.isArray(d.seats) || !d.opts) return;
+      if ((d.ed || 'full') !== EDITION) { netClose(); NET.note = 'That game is running a different edition of Fire for Effect.'; toMenu(); return; }   // the editions have different arsenals: they cannot share a battle
+      setup = d.setup; sides = d.sides; seats = d.seats; names = namesIn(d.names); if (Array.isArray(d.kinds)) { if (d.k === 'start') kindsNow = d.kinds; else kinds = d.kinds; } for (const k in DEF) if (typeof d.opts[k] === 'string') opts[k] = d.opts[k];
       if (d.k === 'start') startGame(); else if (state === 'menu') drawSetup();
     } else if (d.k === 'name') { if (!NET.host) return; const i = seats.indexOf(from); if (i >= 0) { names[i] = cleanName(d.name) || null; netLobby(); drawSetup(); } }   // a player in the lobby says what to call them
     else if (d.k === 'next') { if (from === 1) nextRound(); }
@@ -5547,11 +5571,12 @@
   function optName(k, v) { const o = OPTS[k]; if (v === undefined) v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
   function drawSetup() {
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
+    optFix();
     const tm = opts.teams === 'on';
     const optX = el('opts').scrollLeft;                                    // the row stays where it was scrolled to when it is redrawn
-    el('opts').innerHTML = Object.keys(OPTS).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]]; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
+    el('opts').innerHTML = Object.keys(OPTS).filter(function (k) { return !(FREE && FREE_HIDE[k]); }).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]], fixed = two && FREE && FREE_OPT[k] && FREE_OPT[k].length < 2; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (fixed ? ' disabled title="Not in this edition"' : two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
     el('opts').scrollLeft = optX; el('optbox').classList.toggle('fits', el('opts').clientWidth > 0 && el('opts').scrollWidth <= el('opts').clientWidth + 2);
-    el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '" aria-haspopup="listbox"><i style="background:' + t.main + '"></i><span>' + esc(slotName(i) || t.name) + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name).replace('HUMAN', NET.on ? (seats[i] === NET.me ? 'YOU' : 'ONLINE') : 'HUMAN') + '</b></button>' + (m ? '<button class="slot kind" data-kind="' + i + '" aria-haspopup="listbox" aria-label="Vehicle: ' + (kinds[i] ? KINDS[kinds[i] - 1].name : 'random') + '">' + (kinds[i] ? '<img alt="" src="' + (tm ? tankIcon(SIDE_COL[sides[i]], kinds[i] - 1, t) : tankIcon(t, kinds[i] - 1)) + '">' : '?') + '</button>' : '') + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-haspopup="listbox" aria-label="Team ' + 'ABCD'[sides[i]] + ', ' + SIDE_NAME[sides[i]].toLowerCase() + '" style="color:' + SIDE_COL[sides[i]].main + ';border-color:' + SIDE_COL[sides[i]].main + '">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
+    el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '" aria-haspopup="listbox"' + (i >= SLOTS ? ' disabled title="Not in this edition"' : '') + '><i style="background:' + t.main + '"></i><span>' + esc(slotName(i) || t.name) + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name).replace('HUMAN', NET.on ? (seats[i] === NET.me ? 'YOU' : 'ONLINE') : 'HUMAN') + '</b></button>' + (m ? '<button class="slot kind" data-kind="' + i + '" aria-haspopup="listbox" aria-label="Vehicle: ' + (kinds[i] ? KINDS[kinds[i] - 1].name : 'random') + '">' + (kinds[i] ? '<img alt="" src="' + (tm ? tankIcon(SIDE_COL[sides[i]], kinds[i] - 1, t) : tankIcon(t, kinds[i] - 1)) + '">' : '?') + '</button>' : '') + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-haspopup="listbox" aria-label="Team ' + 'ABCD'[sides[i]] + ', ' + SIDE_NAME[sides[i]].toLowerCase() + '" style="color:' + SIDE_COL[sides[i]].main + ';border-color:' + SIDE_COL[sides[i]].main + '">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
     const on = []; for (let i = 0; i < 8; i++) if (setup[i]) on.push(i);
     const split = on.some(function (i) { return sides[i] !== sides[on[0]]; }), bad = on.length < 2 ? 'Pick at least two tanks.' : tm && !split ? 'Put the tanks on at least two teams.' : '';
     el('btn-start').disabled = !!bad || (NET.on && !NET.host); el('btn-start').hidden = NET.on && !NET.host;
@@ -5580,11 +5605,11 @@
     ddClose();
     const a = document.querySelector(sel), d = el('dd'); if (!a) return;
     d.innerHTML = '<p class="dd-h">' + title + '</p>' + items.map(function (it, i) {
-      return '<button class="dd-o" role="option" data-i="' + i + '" aria-selected="' + (it.v === cur) + '">' + (it.img ? '<img alt="" src="' + it.img + '">' : '') + (it.sw ? '<i style="background:' + it.sw + '"></i>' : '') + '<b>' + it.name + '</b>' + (it.desc ? '<span>' + it.desc + '</span>' : '') + '</button>';
+      return '<button class="dd-o" role="option" data-i="' + i + '" aria-selected="' + (it.v === cur) + '"' + (it.off ? ' disabled aria-disabled="true" title="Not in this edition"' : '') + '>' + (it.img ? '<img alt="" src="' + it.img + '">' : '') + (it.sw ? '<i style="background:' + it.sw + '"></i>' : '') + '<b>' + it.name + '</b>' + (it.desc ? '<span>' + it.desc + '</span>' : '') + '</button>';
     }).join('');
     d.setAttribute('aria-label', title); d.hidden = false; d.scrollTop = 0; a.setAttribute('aria-expanded', 'true');
     ddOpen = { sel: sel, items: items, pick: pick }; ddPlace();
-    const on = d.querySelector('[aria-selected="true"]') || d.querySelector('.dd-o');
+    const on = d.querySelector('[aria-selected="true"]:not(:disabled)') || d.querySelector('.dd-o:not(:disabled)');
     if (on) { on.focus({ preventScroll: true }); if (on.offsetTop + on.offsetHeight > d.clientHeight) d.scrollTop = on.offsetTop - d.clientHeight / 2; }
   }
   function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
@@ -5608,7 +5633,7 @@
       ddShow('[data-side="' + i + '"]', TEAMS[i].name + ' TEAM',
         [0, 1, 2, 3].map(function (n) { return { v: n, name: 'TEAM ' + 'ABCD'[n] + ' \u00B7 ' + SIDE_NAME[n], sw: SIDE_COL[n].main }; }), sides[i], function (v) { sides[i] = v; done(); });
     } else if (b) {
-      const i = +b.getAttribute('data-slot'); if (NET.on && seats[i]) return;       // a seat someone has taken online is theirs
+      const i = +b.getAttribute('data-slot'); if (i >= SLOTS || (NET.on && seats[i])) return;       // a seat someone has taken online is theirs
       const items = []; MODES.forEach(function (m, n) { if (NET.on && n === 1) return; items.push({ v: n, name: n === 0 ? 'OFF' : n === 1 ? 'HUMAN' : AIS[m].name, desc: DRIVERS[m] }); });   // online, people join by code
       ddShow('[data-slot="' + i + '"]', TEAMS[i].name + ' TANK', items, setup[i], function (v) { setup[i] = v; done(); });
     }
@@ -5620,19 +5645,19 @@
   drawSound();
   el('opts').addEventListener('click', function (e) {
     const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return;
-    const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { opts[k] = v; store('ffe-opts', JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
+    const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { if (!optOk(k, v)) return; opts[k] = v; store(KEY_OPTS, JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
     if (o.vals.length < 3) { ddClose(); set(o.vals[(o.vals.indexOf(opts[k]) + 1) % o.vals.length]); const again = document.querySelector('[data-opt="' + k + '"]'); if (again) again.focus(); return; }   // two choices: just flip
-    ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v] }; }), opts[k], set);
+    ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v], off: !optOk(k, v) }; }), opts[k], set);
   });
   // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes
   el('dd').addEventListener('click', function (e) {
     const b = e.target.closest('.dd-o'); if (!b || !ddOpen) return;
-    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; ddOpen = null; el('dd').hidden = true;
+    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; if (it.off) return; ddOpen = null; el('dd').hidden = true;
     o.pick(it.v);                                                   // redraws the setup buttons
     const a = document.querySelector(o.sel); if (a) a.focus();
   });
   el('dd').addEventListener('keydown', function (e) {
-    const os = Array.prototype.slice.call(el('dd').querySelectorAll('.dd-o')), i = os.indexOf(document.activeElement); let n = -1;
+    const os = Array.prototype.slice.call(el('dd').querySelectorAll('.dd-o:not(:disabled)')), i = os.indexOf(document.activeElement); let n = -1;
     if (e.key === 'ArrowDown') n = Math.min(os.length - 1, i + 1); else if (e.key === 'ArrowUp') n = Math.max(0, i - 1); else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = os.length - 1;
     else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); ddClose(true); }
     else if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -5642,7 +5667,7 @@
   document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
   window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
   el('card-menu').addEventListener('scroll', function () { ddClose(); });
-  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
+  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', ed: EDITION, kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
   el('btn-start').addEventListener('click', hostStart);
   el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
   el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });
@@ -5665,8 +5690,8 @@
   el('tab-i').addEventListener('click', function () { shopTab = 'i'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('shop-list').addEventListener('click', function (e) {
     const b = e.target.closest('[data-buy]'); if (!b || !shopPl) return; const key = b.getAttribute('data-buy'), p = shopPl;
-    if (key[0] === 'w') { const i = +key.slice(1), w = WEAPONS[i]; if (p.money < w.cost) return; p.money -= w.cost; p.ammo[i]++; }
-    else { const it = item(key.slice(1)); if (p.money < it.cost) return; p.money -= it.cost; if (it.fuel) p.fuel += it.fuel; else p.items[it.id] = (p.items[it.id] || 0) + 1; }
+    if (key[0] === 'w') { const i = +key.slice(1), w = WEAPONS[i]; if (barred(w) || p.money < w.cost) return; p.money -= w.cost; p.ammo[i]++; }
+    else { const it = item(key.slice(1)); if (barred(it) || p.money < it.cost) return; p.money -= it.cost; if (it.fuel) p.fuel += it.fuel; else p.items[it.id] = (p.items[it.id] || 0) + 1; }
     snd('weapon'); drawShop();
   });
   el('mv-open').addEventListener('click', function () { el('dial-move').classList.remove('shut'); snd('ui'); });   // driving is tucked away on touch screens until asked for, and goes back each turn

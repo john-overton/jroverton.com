@@ -14,7 +14,7 @@
       ddShow('[data-side="' + i + '"]', TEAMS[i].name + ' TEAM',
         [0, 1, 2, 3].map(function (n) { return { v: n, name: 'TEAM ' + 'ABCD'[n] + ' \u00B7 ' + SIDE_NAME[n], sw: SIDE_COL[n].main }; }), sides[i], function (v) { sides[i] = v; done(); });
     } else if (b) {
-      const i = +b.getAttribute('data-slot'); if (NET.on && seats[i]) return;       // a seat someone has taken online is theirs
+      const i = +b.getAttribute('data-slot'); if (i >= SLOTS || (NET.on && seats[i])) return;       // a seat someone has taken online is theirs
       const items = []; MODES.forEach(function (m, n) { if (NET.on && n === 1) return; items.push({ v: n, name: n === 0 ? 'OFF' : n === 1 ? 'HUMAN' : AIS[m].name, desc: DRIVERS[m] }); });   // online, people join by code
       ddShow('[data-slot="' + i + '"]', TEAMS[i].name + ' TANK', items, setup[i], function (v) { setup[i] = v; done(); });
     }
@@ -26,19 +26,19 @@
   drawSound();
   el('opts').addEventListener('click', function (e) {
     const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return;
-    const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { opts[k] = v; store('ffe-opts', JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
+    const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { if (!optOk(k, v)) return; opts[k] = v; store(KEY_OPTS, JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
     if (o.vals.length < 3) { ddClose(); set(o.vals[(o.vals.indexOf(opts[k]) + 1) % o.vals.length]); const again = document.querySelector('[data-opt="' + k + '"]'); if (again) again.focus(); return; }   // two choices: just flip
-    ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v] }; }), opts[k], set);
+    ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v], off: !optOk(k, v) }; }), opts[k], set);
   });
   // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes
   el('dd').addEventListener('click', function (e) {
     const b = e.target.closest('.dd-o'); if (!b || !ddOpen) return;
-    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; ddOpen = null; el('dd').hidden = true;
+    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; if (it.off) return; ddOpen = null; el('dd').hidden = true;
     o.pick(it.v);                                                   // redraws the setup buttons
     const a = document.querySelector(o.sel); if (a) a.focus();
   });
   el('dd').addEventListener('keydown', function (e) {
-    const os = Array.prototype.slice.call(el('dd').querySelectorAll('.dd-o')), i = os.indexOf(document.activeElement); let n = -1;
+    const os = Array.prototype.slice.call(el('dd').querySelectorAll('.dd-o:not(:disabled)')), i = os.indexOf(document.activeElement); let n = -1;
     if (e.key === 'ArrowDown') n = Math.min(os.length - 1, i + 1); else if (e.key === 'ArrowUp') n = Math.max(0, i - 1); else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = os.length - 1;
     else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); ddClose(true); }
     else if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -48,7 +48,7 @@
   document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
   window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
   el('card-menu').addEventListener('scroll', function () { ddClose(); });
-  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
+  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', ed: EDITION, kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
   el('btn-start').addEventListener('click', hostStart);
   el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
   el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });
@@ -71,8 +71,8 @@
   el('tab-i').addEventListener('click', function () { shopTab = 'i'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('shop-list').addEventListener('click', function (e) {
     const b = e.target.closest('[data-buy]'); if (!b || !shopPl) return; const key = b.getAttribute('data-buy'), p = shopPl;
-    if (key[0] === 'w') { const i = +key.slice(1), w = WEAPONS[i]; if (p.money < w.cost) return; p.money -= w.cost; p.ammo[i]++; }
-    else { const it = item(key.slice(1)); if (p.money < it.cost) return; p.money -= it.cost; if (it.fuel) p.fuel += it.fuel; else p.items[it.id] = (p.items[it.id] || 0) + 1; }
+    if (key[0] === 'w') { const i = +key.slice(1), w = WEAPONS[i]; if (barred(w) || p.money < w.cost) return; p.money -= w.cost; p.ammo[i]++; }
+    else { const it = item(key.slice(1)); if (barred(it) || p.money < it.cost) return; p.money -= it.cost; if (it.fuel) p.fuel += it.fuel; else p.items[it.id] = (p.items[it.id] || 0) + 1; }
     snd('weapon'); drawShop();
   });
   el('mv-open').addEventListener('click', function () { el('dial-move').classList.remove('shut'); snd('ui'); });   // driving is tucked away on touch screens until asked for, and goes back each turn

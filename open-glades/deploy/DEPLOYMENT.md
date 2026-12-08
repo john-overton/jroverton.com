@@ -144,6 +144,13 @@ progress. After changing `relay.mjs`, `sudo systemctl restart openglades-ffe-rel
 Locally: `node ffe-relay/relay.mjs --dev` serves the site and the relay together at
 http://localhost:8790/fireforeffect/.
 
+The game is served at two addresses from the same files (`site/fireforeffectlite` and
+`site/fireforeffectlitefull` are symlinks to `site/fireforeffect`): `/fireforeffectlite/` is the
+free edition, `/fireforeffectlitefull/` is the full one behind a password prompt, and the old
+`/fireforeffect/` redirects to the free edition. The password's hash lives in
+`site/fireforeffect/full-access.json`, which is git-ignored and has to be created on the server
+by hand. See `documents/Fire-for-Effect-Editions.md` for that and for what the free edition limits.
+
 ## 5. nginx
 
 ```sh

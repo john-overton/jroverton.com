@@ -53,7 +53,7 @@
     showAi(t);                                                            // a fireworks show after a kill, or rarely for fun (09e-fireworks-show.js)
   }
   function aiShop(p) {
-    const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
+    const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (barred(it) || p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
     if (p.mode !== 'nub') {
       if (!(p.items.chute > 0) && p.money > 5000) buy('chute');
       if (p.money > 8000 && rnd() < 0.7) ['sh_heavy', 'sh_spring', 'sh_med', 'canopy', 'sh_light'].some(function (id) { return !(p.items[id] > 0) && item(id).cost <= p.money * 0.4 && buy(id); });
@@ -62,7 +62,7 @@
     }
     if (opts.arms === 'all') return;
     for (let n = 0; n < 40 && p.money >= 1200; n++) {
-      let pool = []; const add = function (mass) { WEAPONS.forEach(function (w, i) { if (w.cost > 0 && w.cost <= p.money && (mass ? w.mass : w.ai) && p.ammo[i] < 4 && (!w.util || rnd() < 0.3)) pool.push(i); }); };
+      let pool = []; const add = function (mass) { WEAPONS.forEach(function (w, i) { if (w.cost > 0 && !barred(w) && w.cost <= p.money && (mass ? w.mass : w.ai) && p.ammo[i] < 4 && (!w.util || rnd() < 0.3)) pool.push(i); }); };
       if (A.mass) add(true); if (!pool.length) add(false); if (!pool.length) break;
       const i = pool[(rnd() * pool.length) | 0]; p.money -= WEAPONS[i].cost; p.ammo[i]++;
       if (rnd() < 0.12) break;
