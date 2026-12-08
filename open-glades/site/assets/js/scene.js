@@ -71,6 +71,17 @@
     let initMood = opts.initialMood || 'Serene';
     const DAY_LEN = typeof opts.dayLengthSec === 'number' ? opts.dayLengthSec : 120; // seconds per 24h
     const onHourChange = typeof opts.onHourChange === 'function' ? opts.onHourChange : null;
+    // Optional framing overrides (used by banner.html; the home page passes none of these).
+    //   horizon: horizon height as a fraction of the canvas (default 0.58)
+    //   mountainScale: multiplier on the mountain unit (default 1)
+    //   still: { far, mid, lift, cabin } freezes the camera, drops the skiers, and pins each
+    //          parallax layer: far/mid are pan fractions of the width; lift/cabin are the
+    //          screen-x fractions where the lift's top station and the cabin should sit.
+    const HORIZON = typeof opts.horizon === 'number' ? opts.horizon : 0.58;
+    const MU_SCALE = typeof opts.mountainScale === 'number' ? opts.mountainScale : 1;
+    const STILL = opts.still || null;
+    let FIX = null; // per-layer pan offsets when STILL
+    const pan = (i, f) => FIX ? FIX[i] : camX * f;
     if (!cv) return refs;
     const ctx = cv.getContext('2d');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -136,8 +147,8 @@
       W = Math.ceil(vw / PIXEL); H = Math.ceil(vh / PIXEL);
       cv.width = W; cv.height = H; cv.style.width = (W * PIXEL) + 'px'; cv.style.height = (H * PIXEL) + 'px';
       ctx.imageSmoothingEnabled = false;
-      MU = Math.max(64, Math.min(Math.round(W * 0.22), Math.round(H * 0.2)));
-      HOR = Math.round(H * 0.58);
+      MU = Math.round(Math.max(64, Math.min(Math.round(W * 0.22), Math.round(H * 0.2))) * MU_SCALE);
+      HOR = Math.round(H * HORIZON);
       E0 = HOR - Math.round(MU * 0.15); E1 = HOR + Math.round(MU * 0.6);
       buildGeometry(); rebakeRanges();
       bakedHour = dayHour; bakedMood = curMood;
@@ -286,13 +297,21 @@
       const dimP = 0.5 * nightAmt;
       PINEC = { dark: lerp(PINE.dark, '#0b1226', dimP), mid: lerp(PINE.mid, '#0b1226', dimP), lite: lerp(PINE.lite, '#0b1226', dimP), snow: lerp(PINE.snow, PAL.slopeBase, dimP * 1.2), snowSh: lerp(PINE.snowSh, PAL.slopeShade, dimP * 1.2), trunk: lerp(PINE.trunk, '#0b1226', dimP) };
       drawSky(); drawStars(time); drawCelestial(time); drawClouds(time);
-      drawTile(t0, camX * 0.06); drawPlumes(time, layers[0], camX * 0.06);
+      drawTile(t0, pan(0, 0.06)); drawPlumes(time, layers[0], pan(0, 0.06));
       drawMist(time, HOR - MU * 0.95, Math.round(MU * 0.3), 0.3, 5, 0.4);
-      drawTile(t1, camX * 0.12); drawPlumes(time, layers[1], camX * 0.12);
+      drawTile(t1, pan(1, 0.12)); drawPlumes(time, layers[1], pan(1, 0.12));
       drawMist(time, HOR - MU * 0.55, Math.round(MU * 0.34), 0.36, -8, 2.1);
-      drawTile(t2, camX * 0.22); drawLift(time, camX * 0.22);
-      drawTile(t3, camX * 0.40); drawCabin(time, camX * 0.40);
+      drawTile(t2, pan(2, 0.22)); drawLift(time, pan(2, 0.22));
+      drawTile(t3, pan(3, 0.40)); drawCabin(time, pan(3, 0.40));
       drawSlope(); drawMoguls();
+      if (STILL) {   // scenery only: pines back-to-front, then the falling snow
+        const SP = W + 60, pines = [];
+        for (const tr of trees) { const sx = ((((tr.wx - camX) % SP) + SP) % SP); if (sx > W + 34) continue; pines.push({ sx: sx, y: edge(sx) + tr.below, tr: tr }); }
+        pines.sort(function (p, q) { return p.y - q.y; });
+        for (const p of pines) drawPine(p.sx, p.y, p.tr.scale, p.tr.seed);
+        drawSnow(dt);
+        return;
+      }
       const moving = T > INTRO_END;
       const go = reduceMotion ? 1 : clamp01((T - INTRO_END) / 2.2);
       const A = steer(time, 'A', moving, dt, go), B = steer(time, 'B', moving, dt, go);
@@ -324,7 +343,7 @@
       if (!START) START = t;
       const T = (t - START) / 1000;
       const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
-      if (T > INTRO_END) { camSpeed = Math.min(78, camSpeed + dt * 26); camX += dt * camSpeed; stepStreaks(dt); }
+      if (T > INTRO_END && !STILL) { camSpeed = Math.min(78, camSpeed + dt * 26); camX += dt * camSpeed; stepStreaks(dt); }
       // dynamic time of day: advance the clock, recolour the (cheap) sky + bodies every
       // frame, and only re-bake the (cheap, ImageData-based) mountain layers when the hour
       // drifts enough. Frozen while paused.
@@ -405,6 +424,7 @@
       // cabin: on the highest shoulder of the near hills
       let xc = 0; for (let x = 1; x < W; x++) if (rg3[x] < rg3[xc]) xc = x;
       CABIN = { x: xc, y: Math.round(rg3[xc]) + 6 };
+      FIX = STILL ? [(STILL.far || 0) * W, (STILL.mid || 0) * W, LIFT.xt - (STILL.lift == null ? 0.6 : STILL.lift) * W, CABIN.x - (STILL.cabin == null ? 0.3 : STILL.cabin) * W] : null;
       buildLayers();
       const SPAN = W + 60; const sd = { s: 7 }; const R = () => { sd.s = (sd.s * 1103515245 + 12345) & 0x7fffffff; return sd.s / 0x7fffffff; };
       trees = []; const tc = Math.max(20, Math.round(W / 24));

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Open Glades — YouTube banner</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <!--
+    YouTube channel banner (capture at 2048 x 1152). A still version of the home scene with the
+    sky extended upward so the title and the scenery both land in YouTube's centre safe strip
+    (1235 x 338 at this size: "viewable on all devices").
+
+    URL params (all optional):
+      time=8:20  mood=Dreamy|Serene|Vivid|Moody
+      horizon=0.665  mu=0.52      horizon height / mountain size
+      cabin=0.3  lift=0.52        screen-x (0..1) of the cabin and the lift's top station
+      far=0  mid=0                pan the two mountain ranges (0..1)
+      title=0.367                 top of the title block (0..1 of the height)
+      guides=1                    overlay YouTube's TV / desktop / all-devices boxes
+  -->
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1020; }
+    .bn-title { position: fixed; left: 0; right: 0; z-index: 3; text-align: center; pointer-events: none; }
+    .bn-title .og-eyebrow { font-size: .83vw; margin: 0; }
+    .bn-title .og-title { font-size: 3.4vw; }
+    .bn-guide { position: fixed; z-index: 9; border: 2px solid #39a0ff; box-sizing: border-box; pointer-events: none; display: none; }
+    .bn-guides .bn-guide { display: block; }
+    /* desktop strip: full width x 423/1440; all-devices: 1546/2560 x 423/1440, centred */
+    .bn-guide--desktop { left: 0; right: 0; top: 35.3125%; height: 29.375%; }
+    .bn-guide--all { left: 19.8047%; width: 60.3906%; top: 35.3125%; height: 29.375%; border-color: #ff5ca8; }
+  </style>
+</head>
+<body>
+  <div class="og-root">
+    <canvas id="og-canvas" class="og-canvas" aria-hidden="true"></canvas>
+    <header id="bn-title" class="bn-title">
+      <p class="og-eyebrow">An independent software studio</p>
+      <h1 class="og-title"><span class="og-cap">O</span>PEN <span class="og-cap">G</span>LADES</h1>
+    </header>
+    <div class="bn-guide bn-guide--desktop"></div>
+    <div class="bn-guide bn-guide--all"></div>
+  </div>
+
+  <script src="assets/js/scene.js?v=3"></script>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var num = function (k, d) { var v = parseFloat(q.get(k)); return isFinite(v) ? v : d; };
+      var m = /^(\d{1,2}):(\d{2})$/.exec(q.get('time') || '8:20');
+      var hour = m ? (+m[1] + +m[2] / 60) / 24 : 0.34722;
+
+      document.getElementById('bn-title').style.top = (num('title', 0.367) * 100) + '%';
+      if (q.get('guides') === '1') document.body.classList.add('bn-guides');
+
+      var scene = window.OG.scene.start({
+        canvas: document.getElementById('og-canvas'),
+        initialHour: hour, initialMood: q.get('mood') || 'Dreamy',
+        horizon: num('horizon', 0.665), mountainScale: num('mu', 0.52),
+        still: { far: num('far', 0), mid: num('mid', 0), lift: num('lift', 0.52), cabin: num('cabin', 0.3) }
+      });
+      if (scene.setPaused) scene.setPaused(true);
+    })();
+  </script>
+</body>
+</html>
