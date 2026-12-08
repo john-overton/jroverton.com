@@ -194,6 +194,7 @@
     #rotate { display: none; position: fixed; inset: 0; z-index: 9; background: #171c40; align-items: center; justify-content: center; text-align: center; padding: 24px; font: 400 11px/1.9 'Press Start 2P', monospace; }
     @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     .logo.pic .tm { position: absolute; right: -2.5%; top: 12%; font: 400 clamp(5px, 1.2vw, 8px)/1 'Press Start 2P', monospace; letter-spacing: .05em; color: #f7eedd; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; }
+    .logo.pic .lite.friend { right: 50%; bottom: -3%; z-index: 2; transform: translateX(50%) rotate(-3deg); white-space: nowrap; font-size: min(10px, 1.54vh, 1.9vw); }   /* a fiftieth of the logo's width, however the logo is sized */
     /* choices the free edition does not offer */
     .slot:disabled { opacity: .32; filter: grayscale(1); cursor: not-allowed; } .dd-o:disabled { opacity: .32; cursor: not-allowed; } .dd-o:disabled:hover { background: transparent; } .wp.lock:disabled { opacity: .22; filter: grayscale(1); }
     /* the password card in front of the full game */
@@ -295,7 +296,7 @@
     // full-access.json, a file kept on the server and out of the repository: { "sha256": "<hash of the password>" }.
     // That is the whole of it: a courtesy lock, not security.
     (function () {
-      var V = '133', path = location.pathname, local = /^(localhost|127\.|192\.168\.|10\.|\[::1\]|$)/.test(location.hostname);
+      var V = '134', path = location.pathname, local = /^(localhost|127\.|192\.168\.|10\.|\[::1\]|$)/.test(location.hostname);
       var full = /\/fireforeffectlitefull(\/|$)/.test(path);
       if (!local && /\/fireforeffect\/(index\.html)?$/.test(path)) { location.replace('/fireforeffectlite/' + location.search + location.hash); return; }   // the old address
       function boot() {
@@ -303,6 +304,7 @@
         ['audio.js', 'game.js'].forEach(function (f) { var s = document.createElement('script'); s.src = f + '?v=' + V; s.async = false; document.body.appendChild(s); });
       }
       if (!full) { boot(); return; }
+      Array.prototype.forEach.call(document.querySelectorAll('.logo .lite'), function (b) { b.textContent = 'LITE FULL - WELCOME FRIEND :)'; b.classList.add('friend'); });   // the full edition's sticker
       function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
       function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
       function sha(text) {
