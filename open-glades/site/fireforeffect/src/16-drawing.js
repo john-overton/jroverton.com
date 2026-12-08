@@ -71,7 +71,7 @@
     }
   }
   // the gun of vehicle K (or its rocket pod, or gatling tip) raised to `deg`, from the vehicle's ground point x, y, on context g
-  const discoArt = [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/disco-' + n + '.png'; return im; });
+  const discoArt = [0, 1, 2, 3].map(function (n) { const im = artImg('art/fx/parts/disco-' + n + '.png'); return im; });
   function drawBarrel(g, x, y, K, deg, team, flash, sc) {              // sc: 2 on the field, where everything is drawn double; 1 for the menu icon
     sc = sc || 1; const len = K.len * sc, py = K.py * sc;
     if (K.px) x += (deg > 90 ? -K.px : K.px) * sc;                       // the vehicle turns round to aim left, and the pivot goes with it

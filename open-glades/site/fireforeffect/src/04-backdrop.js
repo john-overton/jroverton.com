@@ -31,13 +31,13 @@
   const LEAF = [[122, 128], [130, 126], [140, 125], [150, 125], [158, 130], [165, 136]];   // the top edge of grass-near-2's arching blade, in that sprite's own pixels
   function yardLoad() {
     yardDone = false; if (yardArt) return;
-    yardArt = {}; const add = function (n) { const im = new Image(); im.src = 'art/yard/parts/' + n + '.png'; yardArt[n] = im; };
+    yardArt = {}; const add = function (n) { const im = artImg('art/yard/parts/' + n + '.png'); yardArt[n] = im; };
     YARD.far.concat(YARD.near, YARD.tuft, YARD.tall, YARD.low, YARD.things, YARD.one).forEach(add); for (const n in YARD.anim) for (let f = 0; f < YARD.anim[n]; f++) add(n + '-' + f);
   }
   function yardBase() { return Math.max(VH - 118, Math.min(VH - 40, 240)); }   // where the lawn starts. On a short screen it sits lower, so the fence's top stays in view
   function yardBuild() {                                                  // once the parts are in: paint both layers
     if (yardDone || !yardArt || hills.length < 2) return;
-    for (const n in yardArt) if (!yardArt[n].complete) return;
+    for (const n in yardArt) if (!artIn(yardArt[n])) return;
     yardDone = true; yardSpots = [];
     const A = yardArt, far = hills[0].c.getContext('2d'), near = hills[1].c.getContext('2d'), hw = hills[0].c.width, r = rngOf(4177), base = yardBase();
     const put = function (k, n, x, y) { const im = A[n]; if (im && im.naturalWidth) k.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height)); return im; }, pick = function (a) { return a[(r() * a.length) | 0]; };
@@ -85,7 +85,7 @@
   function roomLoad() {
     if (roomArt) return;
     roomArt = {};
-    [['granny', 4], ['clock', 8]].forEach(function (a) { roomArt[a[0]] = []; for (let n = 0; n < a[1]; n++) { const im = new Image(); im.src = 'art/cheese/' + a[0] + '-' + n + '.png'; roomArt[a[0]].push(im); } });
+    [['granny', 4], ['clock', 8]].forEach(function (a) { roomArt[a[0]] = []; for (let n = 0; n < a[1]; n++) { const im = artImg('art/cheese/' + a[0] + '-' + n + '.png'); roomArt[a[0]].push(im); } });
   }
   function roomFrame(name, n) { const im = roomArt && roomArt[name][n]; return im && im.complete && im.naturalWidth ? im : null; }
   function drawRoom(li, ox, oy) {                                         // what moves, drawn over layer li at that layer's scroll offset
@@ -130,11 +130,11 @@
   let fridgeArt = null, fridgeDone = true;
   function fridgeLoad() {
     fridgeDone = false; if (fridgeArt) return;
-    fridgeArt = {}; ['wall', 'shelf', 'rail', 'lamp', 'glow'].concat(FRIDGE_SMALL, FRIDGE_LEFT, FRIDGE_RIGHT).forEach(function (n) { const im = new Image(); im.src = 'art/jello/parts/' + n + '.png'; fridgeArt[n] = im; });
+    fridgeArt = {}; ['wall', 'shelf', 'rail', 'lamp', 'glow'].concat(FRIDGE_SMALL, FRIDGE_LEFT, FRIDGE_RIGHT).forEach(function (n) { const im = artImg('art/jello/parts/' + n + '.png'); fridgeArt[n] = im; });
   }
   function fridgeBuild() {                                                // once the parts are in: paint both layers. Layer x = screen x + 40 when the camera is at rest
     if (fridgeDone || !fridgeArt || hills.length < 2) return;
-    for (const n in fridgeArt) if (!fridgeArt[n].complete) return;
+    for (const n in fridgeArt) if (!artIn(fridgeArt[n])) return;
     fridgeDone = true;
     const A = fridgeArt, far = hills[0].c.getContext('2d'), near = hills[1].c.getContext('2d'), hw = hills[0].c.width, ok = function (n) { return A[n].naturalWidth > 0; };
     const L = 44, R = VW + 36, floor = VH - 30 - Math.round(clamp((VH - 290) * 0.6, 0, 54)), y1 = Math.max(96, floor - 162);   // the lit width; where the big things stand; the lowest glass shelf
@@ -200,8 +200,8 @@
   function kitLoad() {                                                    // called whenever the backdrop is rebuilt
     kit = KITS[kitKey()] || null; kitDone = !kit; kitAnims = []; if (!kit) return;
     const key = kitKey(); if (kitArt[key]) return;
-    const A = kitArt[key] = {}, add = function (n) { if (A[n]) return; const im = new Image(); im.src = 'art/' + key + '/parts/' + n + '.png'; A[n] = im; };
-    if (kit.strips !== false) { PANOS.forEach(function (n) { const im = new Image(); im.src = 'art/' + key + '/pano/' + n + '.png'; A['pano-' + n] = im; }); }   // ground: the land carrying on below the near range, down the screen (optional)
+    const A = kitArt[key] = {}, add = function (n) { if (A[n]) return; const im = artImg('art/' + key + '/parts/' + n + '.png'); A[n] = im; };
+    if (kit.strips !== false) { PANOS.forEach(function (n) { const im = artImg('art/' + key + '/pano/' + n + '.png'); A['pano-' + n] = im; }); }   // ground: the land carrying on below the near range, down the screen (optional)
     (kit.rules || []).forEach(function (R) { const o = R[5] || {}; R[1].forEach(function (n) { if (o.f) for (let f = 0; f < o.f; f++) add(n + '-' + f); else add(n); }); });
     (kit.movers || []).forEach(function (m) { if (m.f || m.v) for (let f = 0; f < (m.f || m.v); f++) add(m.n + '-' + f); else add(m.n); });   // f: frames of one animation; v: variants, one picked for each pass
   }
@@ -211,7 +211,7 @@
   function kitWash(g, w, h, tint) { if (!tint) return; g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   function kitBuild() {                                                   // once the parts are in: lay the ranges out, lowest and nearest last, and stand the landmarks on them
     if (kitDone || !kit || hills.length < 2) return;
-    const A = kitArt[kitKey()]; for (const n in A) if (!A[n].complete) return;
+    const A = kitArt[kitKey()]; for (const n in A) if (!artIn(A[n])) return;
     kitDone = true; kitAnims = [];
     const r = rngOf(9001 + kitKey().length * 37), tint = kitTint(), hw = VW + 260;
     if (kit.strips !== false && PANOS.every(function (n) { return A['pano-' + n].naturalWidth > 0; })) {

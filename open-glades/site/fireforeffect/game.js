@@ -168,7 +168,19 @@
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private mode */ } return null; }
   function solid(c) { const m = c & 7; return m === DIRT || m === LOOSE || m === MUD || m === ROCK; }
   function cell(x, y) { return (x < 0 || x >= W || y >= H) ? ROCK : y < 0 ? AIR : G[y * W + x]; }
-
+  // A picture that asks again when it does not arrive (a dropped connection, or a server that says "too many requests"):
+  // after a second, then two, four... up to seven times. ART counts them, so the loading card can wait for all of them.
+  const ART = { asked: 0, got: 0, lost: 0 };
+  function artImg(src) {
+    const im = new Image(); let n = 0; ART.asked++;
+    im.onload = function () { ART.got++; im.onload = im.onerror = null; };
+    im.onerror = function () {
+      if (n >= 7) { im.gaveUp = true; ART.lost++; im.onload = im.onerror = null; return; }
+      n++; setTimeout(function () { im.src = src + '?r=' + n; }, Math.min(20000, 500 * Math.pow(2, n)) + Math.random() * 400);
+    };
+    im.src = src; return im;
+  }
+  function artIn(im) { return im.complete && (im.naturalWidth > 0 || !!im.gaveUp || !im.onerror); }   // arrived, or given up on: not merely "between tries"
   // ---------- biomes, skies and weather ----------
   // GOO, the one free material code: what the ground itself melts into. Liquid jello in the jello bowl, molten cheese (always hot) on the cheese board; see 10b-water.js
   const GOO = 7, MOLTEN = ['#ff8a18', '#ff9c22', '#ffae2e', '#ffbe3a', '#ffcc46', '#ffd854', '#ffe266', '#fff08a'];   // molten cheese, from its deepest orange to the white-hot shine
@@ -298,13 +310,13 @@
   const LEAF = [[122, 128], [130, 126], [140, 125], [150, 125], [158, 130], [165, 136]];   // the top edge of grass-near-2's arching blade, in that sprite's own pixels
   function yardLoad() {
     yardDone = false; if (yardArt) return;
-    yardArt = {}; const add = function (n) { const im = new Image(); im.src = 'art/yard/parts/' + n + '.png'; yardArt[n] = im; };
+    yardArt = {}; const add = function (n) { const im = artImg('art/yard/parts/' + n + '.png'); yardArt[n] = im; };
     YARD.far.concat(YARD.near, YARD.tuft, YARD.tall, YARD.low, YARD.things, YARD.one).forEach(add); for (const n in YARD.anim) for (let f = 0; f < YARD.anim[n]; f++) add(n + '-' + f);
   }
   function yardBase() { return Math.max(VH - 118, Math.min(VH - 40, 240)); }   // where the lawn starts. On a short screen it sits lower, so the fence's top stays in view
   function yardBuild() {                                                  // once the parts are in: paint both layers
     if (yardDone || !yardArt || hills.length < 2) return;
-    for (const n in yardArt) if (!yardArt[n].complete) return;
+    for (const n in yardArt) if (!artIn(yardArt[n])) return;
     yardDone = true; yardSpots = [];
     const A = yardArt, far = hills[0].c.getContext('2d'), near = hills[1].c.getContext('2d'), hw = hills[0].c.width, r = rngOf(4177), base = yardBase();
     const put = function (k, n, x, y) { const im = A[n]; if (im && im.naturalWidth) k.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height)); return im; }, pick = function (a) { return a[(r() * a.length) | 0]; };
@@ -352,7 +364,7 @@
   function roomLoad() {
     if (roomArt) return;
     roomArt = {};
-    [['granny', 4], ['clock', 8]].forEach(function (a) { roomArt[a[0]] = []; for (let n = 0; n < a[1]; n++) { const im = new Image(); im.src = 'art/cheese/' + a[0] + '-' + n + '.png'; roomArt[a[0]].push(im); } });
+    [['granny', 4], ['clock', 8]].forEach(function (a) { roomArt[a[0]] = []; for (let n = 0; n < a[1]; n++) { const im = artImg('art/cheese/' + a[0] + '-' + n + '.png'); roomArt[a[0]].push(im); } });
   }
   function roomFrame(name, n) { const im = roomArt && roomArt[name][n]; return im && im.complete && im.naturalWidth ? im : null; }
   function drawRoom(li, ox, oy) {                                         // what moves, drawn over layer li at that layer's scroll offset
@@ -397,11 +409,11 @@
   let fridgeArt = null, fridgeDone = true;
   function fridgeLoad() {
     fridgeDone = false; if (fridgeArt) return;
-    fridgeArt = {}; ['wall', 'shelf', 'rail', 'lamp', 'glow'].concat(FRIDGE_SMALL, FRIDGE_LEFT, FRIDGE_RIGHT).forEach(function (n) { const im = new Image(); im.src = 'art/jello/parts/' + n + '.png'; fridgeArt[n] = im; });
+    fridgeArt = {}; ['wall', 'shelf', 'rail', 'lamp', 'glow'].concat(FRIDGE_SMALL, FRIDGE_LEFT, FRIDGE_RIGHT).forEach(function (n) { const im = artImg('art/jello/parts/' + n + '.png'); fridgeArt[n] = im; });
   }
   function fridgeBuild() {                                                // once the parts are in: paint both layers. Layer x = screen x + 40 when the camera is at rest
     if (fridgeDone || !fridgeArt || hills.length < 2) return;
-    for (const n in fridgeArt) if (!fridgeArt[n].complete) return;
+    for (const n in fridgeArt) if (!artIn(fridgeArt[n])) return;
     fridgeDone = true;
     const A = fridgeArt, far = hills[0].c.getContext('2d'), near = hills[1].c.getContext('2d'), hw = hills[0].c.width, ok = function (n) { return A[n].naturalWidth > 0; };
     const L = 44, R = VW + 36, floor = VH - 30 - Math.round(clamp((VH - 290) * 0.6, 0, 54)), y1 = Math.max(96, floor - 162);   // the lit width; where the big things stand; the lowest glass shelf
@@ -467,8 +479,8 @@
   function kitLoad() {                                                    // called whenever the backdrop is rebuilt
     kit = KITS[kitKey()] || null; kitDone = !kit; kitAnims = []; if (!kit) return;
     const key = kitKey(); if (kitArt[key]) return;
-    const A = kitArt[key] = {}, add = function (n) { if (A[n]) return; const im = new Image(); im.src = 'art/' + key + '/parts/' + n + '.png'; A[n] = im; };
-    if (kit.strips !== false) { PANOS.forEach(function (n) { const im = new Image(); im.src = 'art/' + key + '/pano/' + n + '.png'; A['pano-' + n] = im; }); }   // ground: the land carrying on below the near range, down the screen (optional)
+    const A = kitArt[key] = {}, add = function (n) { if (A[n]) return; const im = artImg('art/' + key + '/parts/' + n + '.png'); A[n] = im; };
+    if (kit.strips !== false) { PANOS.forEach(function (n) { const im = artImg('art/' + key + '/pano/' + n + '.png'); A['pano-' + n] = im; }); }   // ground: the land carrying on below the near range, down the screen (optional)
     (kit.rules || []).forEach(function (R) { const o = R[5] || {}; R[1].forEach(function (n) { if (o.f) for (let f = 0; f < o.f; f++) add(n + '-' + f); else add(n); }); });
     (kit.movers || []).forEach(function (m) { if (m.f || m.v) for (let f = 0; f < (m.f || m.v); f++) add(m.n + '-' + f); else add(m.n); });   // f: frames of one animation; v: variants, one picked for each pass
   }
@@ -478,7 +490,7 @@
   function kitWash(g, w, h, tint) { if (!tint) return; g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   function kitBuild() {                                                   // once the parts are in: lay the ranges out, lowest and nearest last, and stand the landmarks on them
     if (kitDone || !kit || hills.length < 2) return;
-    const A = kitArt[kitKey()]; for (const n in A) if (!A[n].complete) return;
+    const A = kitArt[kitKey()]; for (const n in A) if (!artIn(A[n])) return;
     kitDone = true; kitAnims = [];
     const r = rngOf(9001 + kitKey().length * 37), tint = kitTint(), hw = VW + 260;
     if (kit.strips !== false && PANOS.every(function (n) { return A['pano-' + n].naturalWidth > 0; })) {
@@ -2122,7 +2134,7 @@
   function showCan(t) { return !fsShow; }                                 // the picker: one show at a time
   function showStart(t) {                                                 // useItem: false if a show is already on (a replay from another device starts it regardless)
     if (fsShow && !NET.ghost) return false;
-    if (!fsArt) { fsArt = { f: [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/show-rack-' + n + '.png'; return im; }), fire: new Image() }; fsArt.fire.src = 'art/fx/parts/show-rack-fire.png'; }
+    if (!fsArt) { fsArt = { f: [0, 1, 2, 3].map(function (n) { const im = artImg('art/fx/parts/show-rack-' + n + '.png'); return im; }), fire: artImg('art/fx/parts/show-rack-fire.png') }; }
     if (fsRacks.length > 4) fsRacks.splice(0, fsRacks.length - 4);      // racks from an earlier show this round stay; at most six standing
     const L = fsRack(t, -1), R = fsRack(t, 1);
     fsShow = { t: 0, own: t, R: [L, R], ev: fsProgram(), q: 0, em: [], box: [] };
@@ -2583,7 +2595,7 @@
   // GOO (02-biomes.js), the ground melted: jello runs where it is blasted loose or burnt; napalm melts cheese into molten cheese,
   // hot for the rest of the round, that burns any tank sitting in it at the end of each turn. It lives in G, so it syncs online.
   const GEY_T = 2, STORM_T = 5, STORM_B = 1.4, STORM_BOLTS = 12, DROP_MAX = 1400;   // STORM_B: seconds the cloud takes to build before it breaks (a storm's t runs from -STORM_B)
-  const stormArt = { t: [0, 1, 2], b: [0, 1], w: [0, 1, 2] }; ['t', 'b', 'w'].forEach(function (k) { stormArt[k] = stormArt[k].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/cb-' + { t: 'tower', b: 'base', w: 'wisp' }[k] + '-' + n + '.png'; return im; }); });
+  const stormArt = { t: [0, 1, 2], b: [0, 1], w: [0, 1, 2] }; ['t', 'b', 'w'].forEach(function (k) { stormArt[k] = stormArt[k].map(function (n) { const im = artImg('art/fx/parts/cb-' + { t: 'tower', b: 'base', w: 'wisp' }[k] + '-' + n + '.png'); return im; }); });
   let geysers = [], storms = [], drops = [], meltDone = false, gooPh = 0;   // drops: water in the air that becomes a cell where it lands
   const GOO_GLOW = new Uint32Array(8);
   function waterBusy() { if (geysers.length || drops.length) return true; for (let i = 0; i < storms.length; i++) if (storms[i].t < STORM_T) return true; return false; }
@@ -2790,7 +2802,7 @@
   // Sprites (art/air/parts) all face right; leftward flight draws them mirrored. Until an image has loaded the old drawn ones stand in.
   const AIR_ART = {}, AIR_NAMES = ['jet-0', 'jet-1', 'jet-2', 'jet-3', 'jet-4', 'bomber-0', 'bomber-1', 'gunship-0', 'gunship-1', 'gunship-2', 'heli-0', 'heli-1', 'heli-2', 'heli-3', 'drone-0', 'drone-1', 'drone-2', 'tomahawk-0', 'tomahawk-1', 'tomahawk-2', 'lgb-0'];
   function airImg(n) {                                                    // fetched once, the first time anything asks
-    if (!AIR_ART.ok) { AIR_ART.ok = true; AIR_NAMES.forEach(function (k) { const im = new Image(); im.src = 'art/air/parts/' + k + '.png'; AIR_ART[k] = im; }); }
+    if (!AIR_ART.ok) { AIR_ART.ok = true; AIR_NAMES.forEach(function (k) { const im = artImg('art/air/parts/' + k + '.png'); AIR_ART[k] = im; }); }
     const im = AIR_ART[n]; if (!im) return null; if (im.complete && im.naturalWidth) return im;
     if (im.complete && (im.tries || 0) < 6 && !(time - (im.at || -9) < 2.5)) { im.tries = (im.tries || 0) + 1; im.at = time; im.src = 'art/air/parts/' + n + '.png?r=' + im.tries; }   // it failed to load (a dropped connection, say): ask again every few seconds, or the old drawn fighter stands in for everything all session
     return null;
@@ -4804,7 +4816,7 @@
   // ---------- tumbleweeds: the Desert's own, blown along the battlefield itself ----------
   // Looks only: they roll and hop over the ground the tanks stand on, the way the wind is going, and touch nothing. Not part of the
   // shared game (their dice are Math.random), so each player sees their own.
-  const weedArt = [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/desert/parts/tumbleweed-' + n + '.png'; return im; });
+  const weedArt = [0, 1, 2, 3].map(function (n) { const im = artImg('art/desert/parts/tumbleweed-' + n + '.png'); return im; });
   let weeds = [], weedG = null;
   function weedNew(w, anywhere) {
     const R = Math.random, dir = wind < 0 ? -1 : 1;
@@ -4906,7 +4918,7 @@
     }
   }
   // the gun of vehicle K (or its rocket pod, or gatling tip) raised to `deg`, from the vehicle's ground point x, y, on context g
-  const discoArt = [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/disco-' + n + '.png'; return im; });
+  const discoArt = [0, 1, 2, 3].map(function (n) { const im = artImg('art/fx/parts/disco-' + n + '.png'); return im; });
   function drawBarrel(g, x, y, K, deg, team, flash, sc) {              // sc: 2 on the field, where everything is drawn double; 1 for the menu icon
     sc = sc || 1; const len = K.len * sc, py = K.py * sc;
     if (K.px) x += (deg > 90 ? -K.px : K.px) * sc;                       // the vehicle turns round to aim left, and the pivot goes with it
@@ -5829,10 +5841,12 @@
   layout(); menuScene(); drawSetup(); show('load'); snapCam();
   {
     let done = 0, total = 1;                                        // one step for the fonts, then one per sound file
-    const step = function () { done++; bootBar(done, total); if (done >= total) booted(); };
+    // everything is checked in before the menu shows: every sound, the fonts, and each picture asked for so far
+    const artWait = function () { if (!booting) return; if (ART.got + ART.lost >= ART.asked) booted(); else { el('load-text').textContent = 'LOADING ART ' + ART.got + ' / ' + ART.asked; setTimeout(artWait, 150); } };
+    const step = function () { done++; bootBar(done, total); if (done >= total) artWait(); };
     if (AU && AU.preload) total += AU.preload(step);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(step, step); else step();
-    setTimeout(booted, 12000);                                      // a slow connection gets the menu anyway; the rest keeps loading behind it
+    setTimeout(booted, 60000);                                      // a very slow connection gets the menu anyway; the rest keeps loading behind it
   }
   { const jm = /[?&]join=([0-9a-fA-F]{6})/.exec(location.search); if (jm) { el('join-code').value = jm[1].toUpperCase(); netOpen({ t: 'join', code: jm[1].toUpperCase() }); } }
   requestAnimationFrame(frame);
@@ -5843,7 +5857,7 @@
     get state() { return state; }, get tanks() { return tanks; }, get cur() { return cur; }, get wind() { return wind; }, set wind(v) { wind = v; },
     get moves() { return moves; }, get fireN() { return fireN; }, get bullets() { return bullets; }, get mines() { return mines; }, get strikes() { return strikes; }, get planes() { return planes; }, get balls() { return balls; }, get grains() { return grains; }, get shots() { return shots; }, get W() { return W; }, H: H, get G() { return G; },
     get view() { return { S: S, VW: VW, VH: VH, camX: camX, camY: camY, zoom: zEff, want: zoom, k: pxK(), vx: vx, vy: vy, hold: camHold }; }, camMove: camMove, stepOnce: step, drawOnce: draw,
-    get net() { return NET; }, get seats() { return seats; }, get kinds() { return kinds; }, KINDS: KINDS, netOpen: netOpen, hostStart: hostStart, get shopPl() { return shopPl; },
+    get art() { return ART; }, get net() { return NET; }, get seats() { return seats; }, get kinds() { return kinds; }, KINDS: KINDS, netOpen: netOpen, hostStart: hostStart, get shopPl() { return shopPl; },
     get says() { return says; }, get pot() { return pot; }, get vol() { return vol; }, get paused() { return paused; }, get tickN() { return tickN; }, set hold(v) { testHold = !!v; }, redraw: function () { hudDirty = true; drawHud(); }, get salvos() { return salvos; }, get digs() { return digs; }, get sfw() { return sfw; }, get storms() { return storms; },
     start: start, startGame: startGame, shopNext: shopNext, nextRound: nextRound, get players() { return players; }, get round() { return round; }, get sides() { return sides; }, get setup() { return setup; }, useItem: useItem, item: item, moveTank: moveTank, plan: plan, simShot: simShot, step: step, WEAPONS: WEAPONS, ITEMS: ITEMS, get final() { return final; },
     fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length, show: fsN, racks: fsRacks.length, showOn: !!fsShow }; }, tick: tick, step: step, WEAPONS: WEAPONS, simShot: simShot,

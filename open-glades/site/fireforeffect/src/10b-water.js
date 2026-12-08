@@ -7,7 +7,7 @@
   // GOO (02-biomes.js), the ground melted: jello runs where it is blasted loose or burnt; napalm melts cheese into molten cheese,
   // hot for the rest of the round, that burns any tank sitting in it at the end of each turn. It lives in G, so it syncs online.
   const GEY_T = 2, STORM_T = 5, STORM_B = 1.4, STORM_BOLTS = 12, DROP_MAX = 1400;   // STORM_B: seconds the cloud takes to build before it breaks (a storm's t runs from -STORM_B)
-  const stormArt = { t: [0, 1, 2], b: [0, 1], w: [0, 1, 2] }; ['t', 'b', 'w'].forEach(function (k) { stormArt[k] = stormArt[k].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/cb-' + { t: 'tower', b: 'base', w: 'wisp' }[k] + '-' + n + '.png'; return im; }); });
+  const stormArt = { t: [0, 1, 2], b: [0, 1], w: [0, 1, 2] }; ['t', 'b', 'w'].forEach(function (k) { stormArt[k] = stormArt[k].map(function (n) { const im = artImg('art/fx/parts/cb-' + { t: 'tower', b: 'base', w: 'wisp' }[k] + '-' + n + '.png'); return im; }); });
   let geysers = [], storms = [], drops = [], meltDone = false, gooPh = 0;   // drops: water in the air that becomes a cell where it lands
   const GOO_GLOW = new Uint32Array(8);
   function waterBusy() { if (geysers.length || drops.length) return true; for (let i = 0; i < storms.length; i++) if (storms[i].t < STORM_T) return true; return false; }

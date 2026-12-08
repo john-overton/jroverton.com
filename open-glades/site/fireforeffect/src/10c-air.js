@@ -4,7 +4,7 @@
   // Sprites (art/air/parts) all face right; leftward flight draws them mirrored. Until an image has loaded the old drawn ones stand in.
   const AIR_ART = {}, AIR_NAMES = ['jet-0', 'jet-1', 'jet-2', 'jet-3', 'jet-4', 'bomber-0', 'bomber-1', 'gunship-0', 'gunship-1', 'gunship-2', 'heli-0', 'heli-1', 'heli-2', 'heli-3', 'drone-0', 'drone-1', 'drone-2', 'tomahawk-0', 'tomahawk-1', 'tomahawk-2', 'lgb-0'];
   function airImg(n) {                                                    // fetched once, the first time anything asks
-    if (!AIR_ART.ok) { AIR_ART.ok = true; AIR_NAMES.forEach(function (k) { const im = new Image(); im.src = 'art/air/parts/' + k + '.png'; AIR_ART[k] = im; }); }
+    if (!AIR_ART.ok) { AIR_ART.ok = true; AIR_NAMES.forEach(function (k) { const im = artImg('art/air/parts/' + k + '.png'); AIR_ART[k] = im; }); }
     const im = AIR_ART[n]; if (!im) return null; if (im.complete && im.naturalWidth) return im;
     if (im.complete && (im.tries || 0) < 6 && !(time - (im.at || -9) < 2.5)) { im.tries = (im.tries || 0) + 1; im.at = time; im.src = 'art/air/parts/' + n + '.png?r=' + im.tries; }   // it failed to load (a dropped connection, say): ask again every few seconds, or the old drawn fighter stands in for everything all session
     return null;

@@ -6,4 +6,16 @@
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private mode */ } return null; }
   function solid(c) { const m = c & 7; return m === DIRT || m === LOOSE || m === MUD || m === ROCK; }
   function cell(x, y) { return (x < 0 || x >= W || y >= H) ? ROCK : y < 0 ? AIR : G[y * W + x]; }
-
+  // A picture that asks again when it does not arrive (a dropped connection, or a server that says "too many requests"):
+  // after a second, then two, four... up to seven times. ART counts them, so the loading card can wait for all of them.
+  const ART = { asked: 0, got: 0, lost: 0 };
+  function artImg(src) {
+    const im = new Image(); let n = 0; ART.asked++;
+    im.onload = function () { ART.got++; im.onload = im.onerror = null; };
+    im.onerror = function () {
+      if (n >= 7) { im.gaveUp = true; ART.lost++; im.onload = im.onerror = null; return; }
+      n++; setTimeout(function () { im.src = src + '?r=' + n; }, Math.min(20000, 500 * Math.pow(2, n)) + Math.random() * 400);
+    };
+    im.src = src; return im;
+  }
+  function artIn(im) { return im.complete && (im.naturalWidth > 0 || !!im.gaveUp || !im.onerror); }   // arrived, or given up on: not merely "between tries"

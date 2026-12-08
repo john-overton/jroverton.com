@@ -42,7 +42,7 @@
   function showCan(t) { return !fsShow; }                                 // the picker: one show at a time
   function showStart(t) {                                                 // useItem: false if a show is already on (a replay from another device starts it regardless)
     if (fsShow && !NET.ghost) return false;
-    if (!fsArt) { fsArt = { f: [0, 1, 2, 3].map(function (n) { const im = new Image(); im.src = 'art/fx/parts/show-rack-' + n + '.png'; return im; }), fire: new Image() }; fsArt.fire.src = 'art/fx/parts/show-rack-fire.png'; }
+    if (!fsArt) { fsArt = { f: [0, 1, 2, 3].map(function (n) { const im = artImg('art/fx/parts/show-rack-' + n + '.png'); return im; }), fire: artImg('art/fx/parts/show-rack-fire.png') }; }
     if (fsRacks.length > 4) fsRacks.splice(0, fsRacks.length - 4);      // racks from an earlier show this round stay; at most six standing
     const L = fsRack(t, -1), R = fsRack(t, 1);
     fsShow = { t: 0, own: t, R: [L, R], ev: fsProgram(), q: 0, em: [], box: [] };

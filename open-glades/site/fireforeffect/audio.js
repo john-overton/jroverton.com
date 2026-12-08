@@ -81,13 +81,51 @@
     if (t === undefined || n - t >= gap || n < t) { lastAt[name] = n; sample(name, vol, rate); }
     return true;
   }
+  // ---- fetching recordings ----
+  // Every recording ships twice: on its own in sfx/, and in sfx.pack, one file holding them all (made by build.sh:
+  // four bytes for the length of a JSON index, the index { name: [offset, length] }, then the MP3s end to end).
+  // The pack is one request where there were two hundred, which matters behind a server that counts requests.
+  // Anything not in it is fetched singly. Both ask again when refused or dropped: after a second, two, four...
+  const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  function fetchAgain(url, onPart) {                                  // resolves to an ArrayBuffer, or rejects after seven tries
+    let n = 0;
+    const go = function () {
+      return fetch(url).then(function (r) {
+        if (!r.ok) { const e = new Error(r.status); e.after = +r.headers.get('retry-after') || 0; throw e; }
+        const size = +r.headers.get('content-length') || 0;
+        if (!onPart || !size || !r.body || !r.body.getReader) return r.arrayBuffer();
+        const rd = r.body.getReader(), out = new Uint8Array(size); let at = 0;
+        const more = function () { return rd.read().then(function (x) { if (x.done) return at === size ? out.buffer : out.buffer.slice(0, at); if (at + x.value.length > size) throw new Error('longer than it said'); out.set(x.value, at); at += x.value.length; onPart(at / size); return more(); }); };
+        return more();
+      }).catch(function (e) {
+        if (++n > 7) throw e;
+        return wait(Math.min(30000, Math.max((e.after || 0) * 1000, 500 * Math.pow(2, n))) + Math.random() * 400).then(go);
+      });
+    };
+    return go();
+  }
+  let packWait = null, packData = null, packAt = {}, packPart = null;
+  function pack() {                                                   // resolves true once the pack is in memory, false if it cannot be had
+    if (!packWait) packWait = !window.fetch ? Promise.resolve(false) : fetchAgain('sfx.pack', function (f) { if (packPart) packPart(f); }).then(function (ab) {
+      const n = new DataView(ab).getUint32(0, true), idx = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, n)));
+      packData = ab; for (const k in idx) packAt[k] = [4 + n + idx[k][0], idx[k][1]];
+      return true;
+    }).catch(function () { return false; });
+    return packWait;
+  }
+  const queue = []; let busy = 0;                                     // single files go four at a time
+  function single(file) { return new Promise(function (ok, no) { queue.push(function () { busy++; fetchAgain('sfx/' + file + '.mp3').then(ok, no).then(function () { busy--; pump(); }); }); pump(); }); }
+  function pump() { while (busy < 4 && queue.length) queue.shift()(); }
+  // one recording's MP3, as its own ArrayBuffer (decoding empties the buffer it is given, so each caller gets a copy)
+  function grab(file) { return pack().then(function () { const a = packAt[file]; return a ? packData.slice(a[0], a[0] + a[1]) : single(file); }); }
+
   function loadSamples() {
     if (loading || !ctx || !window.fetch) return;
     loading = true;
     Object.keys(SAMPLES).forEach(function (name) {
       bufs[name] = [];
       SAMPLES[name].forEach(function (file, i) {
-        fetch('sfx/' + file + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        grab(file)
           .then(function (ab) { ctx.decodeAudioData(ab, function (b) { bufs[name][i] = b; }, function () { /* keep the synth */ }); })
           .catch(function () { /* offline or missing: keep the synth */ });
       });
@@ -122,7 +160,7 @@
       ready = false;
       if (loopBufs[file] || !window.fetch) return;
       loopBufs[file] = 1;
-      fetch('sfx/' + file + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      grab(file)
         .then(function (ab) { ctx.decodeAudioData(ab, function (b) { loopBufs[file] = b; if (amKind === kind && loopsReady(kind)) window.FFEAudio.ambient(kind); }, function () { /* keep the synth */ }); })
         .catch(function () { loopBufs[file] = 0; /* offline or missing: keep the synth, try again next time */ });
     });
@@ -169,9 +207,9 @@
     let dc = null; try { dc = OffCtx ? new OffCtx(2, 1, 44100) : null; } catch (e) { /* decode later instead */ }
     const get = function (file, blob, keep, fail) {
       jobs.push(function () {
-        fetch('sfx/' + file + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return blob ? r.blob() : r.arrayBuffer(); })
+        grab(file)
           .then(function (d) {
-            if (blob) { keep(URL.createObjectURL(d)); step(); return; }
+            if (blob) { keep(URL.createObjectURL(new Blob([d], { type: 'audio/mpeg' }))); step(); return; }
             if (!dc) throw new Error('no decoder');
             dc.decodeAudioData(d, function (b) { keep(b); step(); }, function () { fail(); step(); });
           }).catch(function () { fail(); step(); });
@@ -180,8 +218,12 @@
     Object.keys(SAMPLES).forEach(function (name) { bufs[name] = bufs[name] || []; SAMPLES[name].forEach(function (file, i) { get(file, false, function (b) { bufs[name][i] = b; }, function () { missed = true; }); }); });
     Object.keys(LOOPS).forEach(function (kind) { LOOPS[kind].forEach(function (l) { const file = l[0]; if (loopBufs[file]) return; loopBufs[file] = 1; get(file, false, function (b) { loopBufs[file] = b; if (amKind === kind && loopsReady(kind)) window.FFEAudio.ambient(kind); }, function () { loopBufs[file] = 0; }); }); });
     Object.keys(MUSIC).forEach(function (name) { get(MUSIC[name], true, function (u) { musicUrl[MUSIC[name]] = u; }, function () { /* streams from the network instead */ }); });
-    jobs.forEach(function (j) { j(); });
-    return jobs.length;
+    // the bar's first half is the pack coming down, its second half the recordings being decoded
+    const half = jobs.length; let fed = 0;
+    const feed = function (f) { const want = Math.floor(f * half); while (fed < want) { fed++; if (onStep) onStep(fed); } };
+    packPart = feed;
+    pack().then(function () { packPart = null; feed(1); jobs.forEach(function (j) { j(); }); });
+    return jobs.length * 2;
   }
 
   // a pitched voice: type, start/end frequency, length, level
