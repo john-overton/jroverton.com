@@ -7,8 +7,8 @@
     if (kd) {
       const i = +kd.getAttribute('data-kind');
       ddShow('[data-kind="' + i + '"]', TEAMS[i].name + ' VEHICLE',
-        [{ v: 0, name: 'RANDOM' }].concat(KINDS.map(function (K, n) { return { v: n + 1, name: K.name, img: opts.teams === 'on' ? tankIcon(SIDE_COL[sides[i]], n, TEAMS[i]) : tankIcon(TEAMS[i], n) }; })),
-        kinds[i], function (v) { kinds[i] = v; done(); });
+        [{ v: 0, name: 'RANDOM' }].concat(KINDS.map(function (K, n) { return { v: n + 1, name: K.name, off: n >= kindCount(), img: opts.teams === 'on' ? tankIcon(SIDE_COL[sides[i]], n, TEAMS[i]) : tankIcon(TEAMS[i], n) }; })),
+        kinds[i], function (v) { if (v > kindCount()) return; kinds[i] = v; done(); });
     } else if (c) {
       const i = +c.getAttribute('data-side');
       ddShow('[data-side="' + i + '"]', TEAMS[i].name + ' TEAM',
@@ -48,7 +48,7 @@
   document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
   window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
   el('card-menu').addEventListener('scroll', function () { ddClose(); });
-  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', ed: EDITION, kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
+  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', ed: EDITION, kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
   el('btn-start').addEventListener('click', hostStart);
   el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
   el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });

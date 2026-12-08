@@ -7,7 +7,7 @@
   function nextRound() {
     if (NET.on && NET.host && round >= 1) netSend({ k: 'next' });
     NET.kits = {}; NET.queue = [];
-    round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return w.ammo; }); });
+    round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return barred(w) ? 0 : w.ammo; }); });
     if (!NET.on || NET.host) players.forEach(function (p) { if (p.cpu) aiShop(p); });
     shopQ = players.filter(function (p) { return !p.cpu && (!NET.on || p.seat === NET.me); }); shopTab = opts.arms === 'all' ? 'i' : 'w'; shopNext();
   }

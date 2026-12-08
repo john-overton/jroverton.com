@@ -71,6 +71,6 @@
   }
   function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
   function toMenu() { rollTagline(); says = []; NET.queue = []; NET.kits = {}; shopPl = null; shopQ = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); camReset(); }
-  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
+  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
   function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 

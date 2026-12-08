@@ -16,25 +16,28 @@ The rules live in `site/fireforeffect/src/01b-edition.js` (`FREE_KIT`, `FREE_OPT
 
 ## What the free edition limits
 
-Anything limited is still shown, greyed out and unclickable, unless marked *hidden*.
+Anything limited is still shown, greyed out and unclickable.
 
 ### Setup
 
 | Setting | Free edition | Full edition |
 |---|---|---|
 | Players | First 4 colours (Red, Blue, Green, Gold) | All 8 |
+| Vehicles | Random, Classic, Abrams, Field Gun, Mark I | + Leopard, Howitzer, Mech, Gatling Dome, HIMARS |
+| Battlefield | 25% narrower (75% of the full width) | Full width |
 | Teams | Free for all only | Free for all or team game |
 | Firing | Sequential, Synchronous | + By team |
 | Biome | Random, Grassland, Snow, The Moon, Swiss Cheese | + Jungle, Mountains, Mars, Beach, Desert, Jello Bowl, Back Yard, Station, City, Rainy, Thunderstorm |
 | Rounds | 1, 3, 5, 10 | + 15, 20 |
+| Bounty rate | 50%, 100% | + 150%, 200%, 300% |
 | Start cash | $0, $5,000, $10,000, $25,000 | + $50,000, $100,000 |
 | Round stipend | $1,000, $2,000, $5,000, $10,000 | + $50,000, $100,000 |
-| Arsenal | Always "Buy in shop" (*hidden*) | Buy in shop, or full every round |
 
-"Random" biome in the free edition only rolls the four free biomes.
+"Random" biome in the free edition only rolls the four free biomes, and a "random" vehicle only
+rolls the four free vehicles.
 
-Not limited: fire clock, walls, gravity, war won on, bounty rate, tank health, weapon scale,
-computer drivers, vehicles, online play.
+Not limited: arsenal (buy in shop, or full every round), fire clock, walls, gravity, war won on, tank health, weapon scale,
+computer drivers, online play.
 
 ### Weapons (25 of 62, plus the basic Shell)
 
@@ -56,7 +59,8 @@ computer drivers, vehicles, online play.
 |---|---|
 | Forcefield, Reactive Armor, Health Pack, Parachute | Springy Shield, Energy Shield, Canopy Platform, Point Defense, Pop Smoke, Fireworks Show, Fuel +50 |
 
-Computer players only buy what the edition sells.
+Computer players only buy what the edition sells. With the arsenal set to "full every round", the free
+edition restocks only its own weapons.
 
 ### Other differences
 

@@ -152,8 +152,11 @@
   // what the free edition keeps: weapons and kit by id, and for each setup option listed, the values that stay
   const FREE_KIT = ('shell heavy sabot bnuke roller barrage rsalvo scatter disco minigun plasma lance prod sbomb candle tracer guided drone ion air digger hog excav dirt mover evap ' +
     'sh_light sh_med health chute').split(' ');
-  const FREE_OPT = { teams: ['off'], fire: ['seq', 'sync'], biome: ['random', 'grass', 'snow', 'moon', 'cheese'], rounds: ['1', '3', '5', '10'], cash: ['0', '5000', '10000', '25000'], stipend: ['1000', '2000', '5000', '10000'], arms: ['buy'] };
-  const FREE_HIDE = { arms: 1 };                                      // options the free edition does not show at all
+  const FREE_OPT = { teams: ['off'], fire: ['seq', 'sync'], biome: ['random', 'grass', 'snow', 'moon', 'cheese'], rounds: ['1', '3', '5', '10'], bounty: ['0.5', '1'], cash: ['0', '5000', '10000', '25000'], stipend: ['1000', '2000', '5000', '10000'] };
+  const FREE_HIDE = {};
+  const FREE_KINDS = 4;                                               // vehicles: the first four in KINDS (Classic, Abrams, Field Gun, Mark I)
+  const FIELD_K = FREE ? 0.75 : 1;                                    // the battlefield's width, as a share of the full game's
+  function kindCount() { return FREE ? FREE_KINDS : KINDS.length; }   // how many vehicles can be picked, or rolled when one is left to chance                                      // options the free edition does not show at all
   function barred(o) { return FREE && FREE_KIT.indexOf(o.id) < 0; }   // a weapon or piece of kit this edition does not sell
   function optOk(k, v) { return !FREE || !FREE_OPT[k] || FREE_OPT[k].indexOf(v) >= 0; }
   const KEY_OPTS = FREE ? 'ffe-opts-free' : 'ffe-opts', KEY_SETUP = FREE ? 'ffe-setup3-free' : 'ffe-setup3';   // each edition remembers its own setup
@@ -812,7 +815,7 @@
     const r = rngOf(seed), B = ENV.b;
     cityStreet = null; cityBld = null;                                    // last round's street plan must not hold this round's ground up
     SOFT = B.soft || 0; FIRM = !!B.firm; JELLO = !!B.jello;
-    W = clamp(VW, 780, 1260); G = new Uint8Array(W * H);   // half as wide again as the screen: the tanks are big now, and the view can be moved
+    W = Math.round(clamp(VW, 780, 1260) * FIELD_K); G = new Uint8Array(W * H);   // half as wide again as the screen: the tanks are big now, and the view can be moved
     const n1 = noise1(r, 64), n2 = noise1(r, 64), n3 = noise1(r, 64), n4 = noise1(r, 64), n5 = noise1(r, 64), n6 = noise1(r, 256);
     const surf = new Int16Array(W), rock = new Int16Array(W), tilt = B.sea ? (r() < 0.5 ? 1 : -1) : 0;
     for (let x = 0; x < W; x++) {
@@ -1356,7 +1359,7 @@
   let sides = [0, 1, 0, 1, 0, 1, 0, 1];   // per colour: team A-D, used in a team game
   try { const sv = JSON.parse(store(KEY_SETUP) || 'null'); if (sv && Array.isArray(sv.m) && sv.m.length === 8) { setup = sv.m.map(function (v) { return v >= 0 && v < MODES.length ? v | 0 : 0; }); sides = sv.s.map(function (v) { return v >= 0 && v < 4 ? v | 0 : 0; }); if (Array.isArray(sv.k) && sv.k.length === 8) kinds = sv.k.map(function (v) { return v >= 0 && v <= 9 ? v | 0 : 0; }); } } catch (e) { /* keep the default */ }
   // keeps the setup inside what this edition offers (the free edition has fewer choices and four colours)
-  function optFix() { if (!FREE) return; for (const k in FREE_OPT) if (!optOk(k, opts[k])) opts[k] = optOk(k, DEF[k]) ? DEF[k] : FREE_OPT[k][0]; for (let i = SLOTS; i < 8; i++) setup[i] = 0; }
+  function optFix() { if (!FREE) return; for (const k in FREE_OPT) if (!optOk(k, opts[k])) opts[k] = optOk(k, DEF[k]) ? DEF[k] : FREE_OPT[k][0]; for (let i = SLOTS; i < 8; i++) setup[i] = 0; for (let i = 0; i < 8; i++) if (kinds[i] > FREE_KINDS) kinds[i] = 0; }
   optFix();
   // a game is several rounds; players carry money, weapons and kit from one to the next
   let players = [], round = 0, RATE = 1, blame = null, final = false, shopQ = [], shopPl = null, shopTab = 'w';
@@ -5310,7 +5313,7 @@
   function nextRound() {
     if (NET.on && NET.host && round >= 1) netSend({ k: 'next' });
     NET.kits = {}; NET.queue = [];
-    round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return w.ammo; }); });
+    round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return barred(w) ? 0 : w.ammo; }); });
     if (!NET.on || NET.host) players.forEach(function (p) { if (p.cpu) aiShop(p); });
     shopQ = players.filter(function (p) { return !p.cpu && (!NET.on || p.seat === NET.me); }); shopTab = opts.arms === 'all' ? 'i' : 'w'; shopNext();
   }
@@ -5614,7 +5617,7 @@
   }
   function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
   function toMenu() { rollTagline(); says = []; NET.queue = []; NET.kits = {}; shopPl = null; shopQ = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); camReset(); }
-  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
+  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
   function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 
   // ---------- input ----------
@@ -5626,8 +5629,8 @@
     if (kd) {
       const i = +kd.getAttribute('data-kind');
       ddShow('[data-kind="' + i + '"]', TEAMS[i].name + ' VEHICLE',
-        [{ v: 0, name: 'RANDOM' }].concat(KINDS.map(function (K, n) { return { v: n + 1, name: K.name, img: opts.teams === 'on' ? tankIcon(SIDE_COL[sides[i]], n, TEAMS[i]) : tankIcon(TEAMS[i], n) }; })),
-        kinds[i], function (v) { kinds[i] = v; done(); });
+        [{ v: 0, name: 'RANDOM' }].concat(KINDS.map(function (K, n) { return { v: n + 1, name: K.name, off: n >= kindCount(), img: opts.teams === 'on' ? tankIcon(SIDE_COL[sides[i]], n, TEAMS[i]) : tankIcon(TEAMS[i], n) }; })),
+        kinds[i], function (v) { if (v > kindCount()) return; kinds[i] = v; done(); });
     } else if (c) {
       const i = +c.getAttribute('data-side');
       ddShow('[data-side="' + i + '"]', TEAMS[i].name + ' TEAM',
@@ -5667,7 +5670,7 @@
   document.addEventListener('pointerdown', function (e) { if (ddOpen && !e.target.closest('#dd') && !e.target.closest(ddOpen.sel)) ddClose(); }, true);
   window.addEventListener('resize', function () { if (ddOpen) ddPlace(); });     // phones fire this when the address bar slides
   el('card-menu').addEventListener('scroll', function () { ddClose(); });
-  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * KINDS.length) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', ed: EDITION, kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
+  function hostStart() { if (booting) return; kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); if (NET.on) { if (!NET.host) return; netRaw({ t: 'lock', on: true }); netSend({ k: 'start', ed: EDITION, kinds: kindsNow, setup: setup, sides: sides, opts: opts, seats: seats, names: names }); } startGame(); }
   el('btn-start').addEventListener('click', hostStart);
   el('btn-again').addEventListener('click', function () { if (NET.on && !NET.host) return; if (final) { if (NET.on) quitMatch(); else hostStart(); } else nextRound(); });
   el('btn-host').addEventListener('click', function () { netOpen({ t: 'host' }); });
