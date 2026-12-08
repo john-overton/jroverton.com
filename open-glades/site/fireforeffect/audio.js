@@ -149,7 +149,8 @@
   // seconds of its own wrap-around on both ends, so the loop points sit clear of any MP3 padding.
   const LOOPS = { rain: [['rain', 0.7]], storm: [['storm-rain', 0.8]], 'grass-day': [['grass-day', 0.7]], 'grass-night': [['grass-night', 1]], fridge: [['fridge', 1]], 'jungle-day': [['jungle-day', 0.7]], 'jungle-night': [['jungle-night', 0.8]], mountain: [['mountain', 0.7]], station: [['station', 1, 15]], beach: [['beach', 0.8]],
     'city-day': [['city', 0.7], ['city-traffic', 0.7], ['city-people', 0.6], ['city-birds', 0.6]], 'city-night': [['city', 0.7], ['city-traffic', 0.7], ['city-people', 0.6]] };   // a third entry is the loop's length, where it is not LOOP_LEN
-  const SYNTH_BED = { rain: 1, storm: 1, wind: 1, drone: 1, desert: 1 }, THIN_HZ = 380, THIN_VOL = 0.5;                    // beds with a synthesised stand-in; biome beds stay silent until their recording loads
+  const SYNTH_BED = { rain: 1, storm: 1, wind: 1, drone: 1, desert: 1 }, THIN_HZ = 380, THIN_VOL = 0.665;   // where there is next to no air: the same cutoff, and a third louder than it was (0.5)
+                     // beds with a synthesised stand-in; biome beds stay silent until their recording loads
   const LOOP_PAD = 0.25, LOOP_LEN = 20, loopBufs = {};
   // true once every layer of `kind` is decoded; otherwise starts fetching them and restarts the bed when they arrive
   function loopsReady(kind) {
