@@ -357,6 +357,8 @@ img { display: block; }
 .og-paper-body { margin-top: 14px; font-size: 1.28rem; line-height: 1.16; letter-spacing: .01em; }
 .og-paper-body::after { content: ''; display: block; clear: both; }
 .og-paper-body p { margin: 0 0 .7em; text-align: justify; hyphens: auto; }
+.og-paper-body a { color: #b0431d; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.og-paper-body a:hover, .og-paper-body a:focus-visible { color: #1b2236; background: #ffce5c; }
 .og-paper-lede::first-letter {
   float: left; font-family: 'Silkscreen', monospace; font-weight: 700;
   font-size: 3.1rem; line-height: .82; padding: 4px 7px 0 0; color: #c2542a;
