@@ -353,7 +353,7 @@
     // full-access.json, a file kept on the server and out of the repository: { "sha256": "<hash of the password>" }.
     // That is the whole of it: a courtesy lock, not security.
     (function () {
-      var V = '139', path = location.pathname, local = /^(localhost|127\.|192\.168\.|10\.|\[::1\]|$)/.test(location.hostname);
+      var V = '140', path = location.pathname, local = /^(localhost|127\.|192\.168\.|10\.|\[::1\]|$)/.test(location.hostname);
       var full = /\/fireforeffectlitefull(\/|$)/.test(path);
       if (!local && /\/fireforeffect\/(index\.html)?$/.test(path)) { location.replace('/fireforeffectlite/' + location.search + location.hash); return; }   // the old address
       function boot() {
