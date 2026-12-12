@@ -8,6 +8,11 @@
   // device plans its own tank at the same time and sends {k:'plan'} (an item is asked of the host: netItem, 21-online-play.js); the
   // host (one shared clock) sends {k:'volley'} with its start snapshot, every device plays the volley out from that, and the host's
   // sync then says how it ended and who plans next, as after any turn.
+  // Nobody sees another side's aim until the volley goes (volSees): online a plan goes whole only to the host and to the planner's own
+  // team (k 'plan'), the rest hear only where the tank is and whether it is READY (k 'seen'); the host keeps the others' plans out of
+  // sight (vol.live, vol.plans) and its snapshots show the barrels as they stood when the planning began (vol.hold). On one device a
+  // human's READY shot is put back out of sight while a human of another side is still to aim, and a computer's barrel swings round
+  // only once none is. The volley's start sets every gun the same on every device (volFire).
   // Credit: with several shooters at once, `blame` (and with it kills and the bounty pot) is set wherever damage is done, from
   // whatever did it (cred: a shot's by or own, a strike's, a dig's, a storm's...); each shooter keeps its own pot (t.vpot) until
   // the volley is paid.
@@ -60,8 +65,9 @@
     }
     off.forEach(function (t) { for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 26, y: t.y - 4 - vrnd() * 12, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 40, life: 0.3 + vrnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 }); });
     grp.forEach(function (t) { if (t.beacon && t.beacon.spent) t.beacon = null; if (t.ammo[t.w] <= 0) t.w = 0; });   // a beacon lasts for the one shot after the tracer
-    vol = { ph: 'plan', n: n, side: side, grp: grp, off: off.map(function (t) { return t.id; }), plans: {}, q: [], fq: [], clk: -1, cpuT: 0.3, gap: 0, t: 0, ghost: false, sig: '' };
-    if (nv) { (nv.rdy || []).forEach(function (id) { const t = volById(id); if (t) vol.plans[id] = { a: t.a, p: t.p, w: t.w, ready: true }; }); }
+    vol = { ph: 'plan', n: n, side: side, grp: grp, off: off.map(function (t) { return t.id; }), plans: {}, live: {}, hold: {}, q: [], fq: [], clk: -1, cpuT: 0.3, gap: 0, t: 0, ghost: false, sig: '' };
+    grp.forEach(function (t) { vol.hold[t.id] = { a: t.a, p: t.p, w: t.w }; });   // the barrels as everyone sees them until the volley goes
+    if (nv) { (nv.rdy || []).forEach(function (id) { const t = volById(id); if (t) vol.plans[id] = { a: t.a, p: t.p, w: t.w, ready: true }; }); volKeep(); }
     vol.q = grp.filter(function (t) { return !t.cpu && (!NET.on || t.pl.seat === NET.me) && !vol.plans[t.id]; });   // the humans who set their shots on this device
     if (NET.on) vol.clk = nv ? nv.clk : clockSecs();                     // online: one clock for everyone in the group, the host's
     hudDirty = true;
@@ -83,8 +89,9 @@
     if (!vol || vol.ph !== 'plan' || state !== 'aim' || paused || goReq) return;
     const t = tanks[cur]; if (!t || locked(t)) return;
     vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true }; closePicker(); snd('arm'); say(t, 'READY', ''); hudDirty = true;
-    if (NET.on) netSend({ k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: true });
+    if (NET.on) volSend(t, true);
     const i = vol.q.indexOf(t); if (i >= 0) vol.q.splice(i, 1);
+    if (!NET.on && !volSees(t)) { const H = vol.hold[t.id]; if (H) { t.a = H.a; t.p = H.p; t.w = H.w; } }   // one device: out of sight of the next human to aim, if they are on another side
     if (vol.q.length) volTurn(vol.q[0]);
   }
   // every tick of a volley (from step): planning while state is 'aim', the guns going off while it is 'flight'
@@ -95,7 +102,8 @@
     }
     let swung = true; vol.t += DT;
     for (let i = 0; i < vol.grp.length; i++) {                            // the computer's barrels swing round to what it has planned
-      const t = vol.grp[i], P = vol.plans[t.id]; if (!P || !t.cpu || (P.a === t.a && P.p === t.p)) continue;
+      const t = vol.grp[i], P = vol.plans[t.id]; if (!P || !t.cpu || !volSees(t)) continue;   // (not where its aim is not to be seen: it is set when the volley goes)
+      t.w = P.w; if (P.a === t.a && P.p === t.p) continue;
       t.a += Math.sign(P.a - t.a); t.p += Math.sign(P.p - t.p); swung = false; if ((tickN & 3) === 0) snd('tick');
     }
     const run = !NET.on || NET.host;
@@ -110,14 +118,21 @@
     }
     if (run && vol.ph === 'plan' && (swung || vol.t > 2) && vol.grp.every(function (t) { const P = vol.plans[t.id]; return !t.alive || (P && P.ready); })) volGo();
   }
-  function volPlanCpu(t) { aiKit(t); const P = airPlan(t, plan(t)); vol.plans[t.id] = { a: P.a, p: P.p, w: P.w, ready: true }; t.w = P.w; hudDirty = true; }
+  function volPlanCpu(t) { aiKit(t); const P = airPlan(t, plan(t)); vol.plans[t.id] = { a: P.a, p: P.p, w: P.w, ready: true }; hudDirty = true; }   // (its weapon shows with its barrel: volStep)
+  // may this device show t's aim while the volley is planned? Online: its own tank's and its team's. On one device: unless a human
+  // of another side is still to set a shot here
+  function volSees(t) {
+    if (NET.on) return ownSide(t);
+    for (let i = 0; i < vol.q.length; i++) if (vol.q[i] !== t && vol.q[i].side !== t.side) return false;
+    return true;
+  }
   // the host (or the one device) has every plan it is going to get: fire the volley, and tell the others to
   // (it goes at the top of the next step, with the start snapshot: goRun, 21-online-play.js). A gun out of the planned shell fires
   // its plain shell, settled here so that the list everyone fires says so
   function volGo() {
     if (goReq) return;
     vol.grp.forEach(function (t) { if (t.alive && t.cpu && !vol.plans[t.id] && (!NET.on || NET.host)) volPlanCpu(t); });
-    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || t, w = clamp(P.w | 0, 0, WEAPONS.length - 1); return { id: t.id, a: P.a, p: P.p, w: t.ammo[w] > 0 ? w : 0, x: t.x, y: t.y }; });
+    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || vol.live[t.id] || t, w = clamp(P.w | 0, 0, WEAPONS.length - 1); return { id: t.id, a: P.a, p: P.p, w: t.ammo[w] > 0 ? w : 0, x: t.x, y: t.y }; });
     goReq = { k: 'volley', list: list };
   }
   // every gun in the list goes, left to right, VOL_GAP ticks apart; ghost: a client playing back the host's volley
@@ -150,29 +165,50 @@
     state = 'aim'; hits = []; deathFocus = null; ai = null;
     vol.grp = vol.grp.filter(function (t) { return t.alive; }); vol.q = vol.q.filter(function (t) { return t.alive; });
     if (!vol.grp.length) { nextTurn(); return; }
+    volKeep();
     if (vol.q.length) { if (tanks[cur] !== vol.q[0]) volTurn(vol.q[0]); }
     else if (!tanks[cur] || !tanks[cur].alive) cur = tanks.indexOf(vol.grp[0]);
     hudDirty = true;
     if (NET.on && NET.host) netSync(false);
   }
+  // online: weather got someone while the volley was planned, and the snapshots of it (snapLoad) set every barrel as it was when the
+  // planning began, the same everywhere; as the planning goes on, this device's own aims (and its team's) are put back as they were
+  function volKeep() {
+    const K = NET.keep; NET.keep = null; if (!K || !NET.on || K.n !== vol.n) return;
+    for (const id in K.t) { const t = volById(+id); if (t && t.alive) { t.a = K.t[id].a; t.p = K.t[id].p; t.w = K.t[id].w; } }
+  }
   function volSnap() {                                                    // what the clients need to know of the volley (in the snapshot)
     const rdy = []; for (const k in vol.plans) if (vol.plans[k].ready) rdy.push(+k);
     return { n: vol.n, side: vol.side, grp: vol.grp.map(function (t) { return t.id; }), off: vol.off, rdy: rdy, clk: vol.clk };
   }
-  // online: a player's plan as it is being set, and when it is READY
+  // online: this device's plan for t, as it is set and when it is READY: whole to the host and to t's team, to anyone else only
+  // where the tank is (it may drive) and whether it is READY. One message to each peer (the relay passes one to one peer, or to all)
+  function volSend(t, ready) {
+    for (let i = 0; i < NET.peers.length; i++) {
+      const to = NET.peers[i], whole = to === 1 || players.some(function (q) { return !q.cpu && q.seat === to && q.side === t.side; });
+      netSend(whole ? { k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: ready } : { k: 'seen', id: t.id, x: t.x, y: t.y, ready: ready }, to);
+    }
+  }
+  // online: a player's plan as it is being set, and when it is READY (k 'plan': whole; 'seen': where it is and whether it is READY).
+  // Its barrel, power and weapon show only where they may be seen (volSees); the host keeps every plan, out of sight (vol.live)
   function volPlanIn(from, d) {
     const t = volById(d.id); if (!t || !vol || vol.ph !== 'plan' || state !== 'aim' || t.cpu || t.pl.seat !== from || vol.grp.indexOf(t) < 0) return;
-    t.a = clamp(+d.a || 0, 0, 180); t.p = clamp(+d.p || 5, 5, 100); if (WEAPONS[d.w | 0]) t.w = d.w | 0;
+    const whole = d.k === 'plan'; if (!whole && NET.host) return;       // the host hears every plan whole
     if (typeof d.x === 'number' && typeof d.y === 'number') { t.x = clamp(Math.round(d.x), 16, W - 17); t.y = clamp(Math.round(d.y), 0, H - 1); }
-    if (NET.host && typeof d.f === 'number') t.pl.fuel = Math.max(0, d.f | 0);   // driving is paid for on the driver's device
-    if (d.ready) vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true };
+    if (whole && NET.host && typeof d.f === 'number') t.pl.fuel = Math.max(0, d.f | 0);   // driving is paid for on the driver's device
+    if (whole) {
+      const a = clamp(+d.a || 0, 0, 180), p = clamp(+d.p || 5, 5, 100), w = WEAPONS[d.w | 0] ? d.w | 0 : t.w;
+      if (NET.host) vol.live[t.id] = { a: a, p: p, w: w };              // what goes if the clock runs out first (volGo)
+      if (volSees(t)) { t.a = a; t.p = p; t.w = w; }
+      if (d.ready) vol.plans[t.id] = { a: a, p: p, w: w, ready: true };
+    } else if (d.ready && !vol.plans[t.id]) vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true };   // a client: only that it is READY (its tick)
     hudDirty = true;
   }
   function volTick() {                                                    // netTick: this device's own tank, while it sets its shot
     if (vol.ph !== 'plan' || state !== 'aim' || (tickN & 7) !== 0) return;
     const t = tanks[cur]; if (!t || t.cpu || t.pl.seat !== NET.me || vol.grp.indexOf(t) < 0 || (vol.plans[t.id] && vol.plans[t.id].ready)) return;
     const sig = t.a + '|' + t.p + '|' + t.w + '|' + t.x + '|' + t.y; if (sig === vol.sig) return; vol.sig = sig;
-    netSend({ k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: false });
+    volSend(t, false);
   }
   // the strip over the field while a volley is planned: whose shot it is, the clock, who is READY
   function volBar() {

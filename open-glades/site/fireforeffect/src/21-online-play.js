@@ -28,7 +28,7 @@
   function netOwner(t) { return !t || t.cpu ? 1 : t.pl.seat; }            // the peer who drives t (1: the host, for the computer)
   function netLog(s) { NET.log.push(s); if (NET.log.length > 40) NET.log.splice(0, NET.log.length - 40); }
   function num(v) { return typeof v === 'number' && isFinite(v); }        // a number from a peer that the game can use
-  function netCalm() { NET.queue = []; NET.inShot = false; NET.dp = null; NET.dpH = null; NET.taking = false; NET.ask = []; NET.needs = []; NET.first = false; goReq = null; }   // nothing of a battle outlives it (toMenu, nextRound)
+  function netCalm() { NET.queue = []; NET.inShot = false; NET.dp = null; NET.dpH = null; NET.taking = false; NET.ask = []; NET.needs = []; NET.first = false; NET.keep = null; goReq = null; }   // nothing of a battle outlives it (toMenu, nextRound)
   function netUtilReset() { NET.utilNeed = []; NET.utilDone = []; NET.deps = []; NET.depN = 0; }   // nor of a utility phase (toMenu, nextRound, netReset)
   function netSend(d, to) { d.ser = ++NET.ser; if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(to ? { t: 'msg', d: d, to: to } : { t: 'msg', d: d })); }
   function netRaw(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
@@ -153,7 +153,7 @@
     else if (d.k === 'evc') { if (from === 1 && state !== 'menu' && lookOk(d)) envLook(d); }   // looks only: at once
     else if (d.k === 'need') { NET.full = true; if (NET.host && NET.needs.length < 8) NET.needs.push({ to: from, seq: num(d.seq) ? d.seq : 0 }); }   // someone's terrain is wrong: the next snapshot from here goes whole, and the host sends its own (netTick)
     else if (d.k === 'terr') { if (from === 1) terrIn(d); }
-    else if (d.k === 'plan') volPlanIn(from, d);                          // a player's shot in a volley being planned (08b-volley.js)
+    else if (d.k === 'plan' || d.k === 'seen') volPlanIn(from, d);        // a player's shot in a volley being planned, or only where it is and whether it is READY (08b-volley.js)
     else if (d.k === 'aim') {
       if (vol) return;
       const t = tanks[cur]; if (!t || state !== 'aim' || netAuth(cur) || from !== netOwner(t) || !num(d.a) || !num(d.p) || !num(d.x) || !num(d.y) || !WEAPONS[d.w]) return;
@@ -419,10 +419,12 @@
     const sn = { full: full, nf: !!NET.fresh, W: W, seq: ++NET.seq, bc: full ? 0 : NET.bh };
     sn.g = packG(full); if (full) NET.bad = false;
     f(wind); sn.cur = cur; sn.round = round;                              // (wind among the exact numbers: it can be -0)
+    const hold = vol && vol.ph === 'plan' ? vol.hold : null;              // a volley being planned: every barrel as it stood when the planning began (08b-volley.js)
     sn.tanks = tanks.map(function (t) {
-      f(t.x); f(t.y); f(t.a); f(t.p); f(t.hp); f(t.burn); f(t.vy); f(t.fy); f(t.fall); f(t.soft); f(t.mvT); f(t.threat); f(t.hitN);
+      const H = hold && hold[t.id];
+      f(t.x); f(t.y); f(H ? H.a : t.a); f(H ? H.p : t.p); f(t.hp); f(t.burn); f(t.vy); f(t.fy); f(t.fall); f(t.soft); f(t.mvT); f(t.threat); f(t.hitN);
       f(t.sh ? t.sh.hp : NaN); f(t.sh ? t.sh.max : NaN); f(t.pd ? t.pd.left : NaN); f(t.pd ? t.pd.cd : NaN); f(t.pd ? t.pd.a : NaN); f(t.emp || 0);
-      return { id: t.id, w: t.w, alive: t.alive, cpu: t.cpu, ai: t.ai, chute: !!t.chute, dying: !!t.dying, sh: t.sh ? { kind: t.sh.kind, col: t.sh.col } : null, pp: !!(t.pd && t.pd.pre), beacon: t.beacon ? { x: t.beacon.x, y: t.beacon.y, spent: !!t.beacon.spent } : null, lh: t.lastHit ? t.lastHit.id : -1 };
+      return { id: t.id, w: H ? H.w : t.w, alive: t.alive, cpu: t.cpu, ai: t.ai, chute: !!t.chute, dying: !!t.dying, sh: t.sh ? { kind: t.sh.kind, col: t.sh.col } : null, pp: !!(t.pd && t.pd.pre), beacon: t.beacon ? { x: t.beacon.x, y: t.beacon.y, spent: !!t.beacon.spent } : null, lh: t.lastHit ? t.lastHit.id : -1 };
     });
     sn.players = players.map(function (p) { return { id: p.id, name: p.name || null, money: p.money, earned: p.earned, got: p.got, kills: p.kills, wins: p.wins, fuel: p.fuel, items: Object.assign({}, p.items), cpu: p.cpu, mode: p.mode, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }; });
     sn.mines = mines.map(function (m) { f(m.x); f(m.y); f(m.t); f(m.fuse); return m.own ? m.own.id : -1; });
@@ -483,6 +485,9 @@
       NET.seq = sn.seq;
     }
     const F = V.F; let k = 0; const g = function () { return F[k++]; };
+    if (vol && vol.ph === 'plan' && !(NET.keep && NET.keep.n === vol.n)) {   // a volley being planned (weather got someone): this device's own aims, put back when the planning goes on (volKeep)
+      NET.keep = { n: vol.n, t: {} }; tanks.forEach(function (t) { if (t.alive && vol.grp.indexOf(t) >= 0 && ownSide(t)) NET.keep.t[t.id] = { a: t.a, p: t.p, w: t.w }; });
+    }
     wind = g(); round = sn.round;
     sn.players.forEach(function (d) { const p = byId(players, d.id); if (!p) return; if (d.name !== undefined) p.name = cleanName(d.name) || null; p.money = d.money; p.earned = d.earned; p.got = d.got; p.kills = d.kills; p.wins = d.wins; p.fuel = d.fuel; p.items = Object.assign({}, d.items); p.cpu = d.cpu; p.mode = d.mode; p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; }); });
     if (sn.full && sn.nf && !own) {

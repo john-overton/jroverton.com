@@ -24,7 +24,7 @@
       if (vol && state === 'flight') { add(20, H - 60); add(W - 20, H - 60); }   // a volley: the whole field, not one shell of many (08b-volley.js)
     }
     const one = n < 2;
-    if (!n) { if (cur >= 0 && tanks[cur] && state !== 'menu') add(tanks[cur].x, zoom > ZB ? tanks[cur].y - 20 : H); else add(W / 2, H); }
+    if (!n) { if (cur >= 0 && tanks[cur] && state !== 'menu') add(scrMarkX(tanks[cur]), zoom > ZB ? tanks[cur].y - 20 : H); else add(W / 2, H); }   // (scrMarkX: one in smoke that may not be seen here, its cloud)
     else if (!one) z = clamp(Math.min(VW / (x1 - x0 + 150), VH / ((y1 - y0) / 0.6 + 60)), 1, zoom);   // pull back until they all fit, with room to spare
     const L = camLimits(z), tx = clamp((x0 + x1) / 2 - L.vw / 2, L.xmin, L.xmax + VW - L.vw), base = H - L.vh;
     let ty = base; if (y0 < base + L.vh * 0.25) ty = Math.max(y0 - L.vh * (zoom > ZB && one ? 0.4 : 0.25), L.ymin);

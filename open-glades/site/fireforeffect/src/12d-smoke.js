@@ -3,8 +3,10 @@
   // to SCR_HW px each side, SCR_H tall, hugging the ground as it lay then (c.b: the ground every SCR_STEP px). It stays put till the
   // round ends: wind only makes it billow and lean, a blast in it does not clear it. Up to SCR_MAX at once.
   // A tank whose body is in one (scrIn) is not drawn at all, nor its barrel, shield, damage, health bar, ready tick or damage numbers
-  // (scrHid, used by 16-drawing.js and volMarks); the turn marker sits over the middle of the cloud instead, and the aim guide's dots
-  // show only outside smoke. The computer aims at a random point across the cloud, rolled again each turn (scrAim, plan()).
+  // (scrHid, used by 16-drawing.js and volMarks); the turn marker sits over the middle of the cloud instead, and it has no aim guide
+  // (another's guide shows only outside smoke). Except on a device that may see it through cover (seeThru, 12b-buried.js): there it
+  // is drawn as usual, with a ghost and edge over the cloud (drawSeen), and its marker and aim guide are on the tank itself.
+  // The computer aims at a random point across the cloud, rolled again each turn (scrAim, plan()).
   // Each cloud is painted once into four small canvases (four steps of billowing), and again only when the wind changes much.
   // screens: [{ x, y, t, own, b }] is kept in the online snapshot (scrSnap / scrLoad, 21-online-play.js).
   const SCR_HW = 60, SCR_H = 34, SCR_MAX = 8, SCR_GROW = 1, SCR_STEP = 4, SCR_N = SCR_HW * 2 / SCR_STEP + 1;   // half width, height, most at once, seconds to spread, ground sampled every 4 px
@@ -21,12 +23,12 @@
     }
     return null;
   }
-  function scrHid(t) { return screens.length > 0 && !!scrIn(t); }       // not to be drawn, or shown in any way
+  function scrHid(t) { return screens.length > 0 && !!scrIn(t) && !seeThru(t); }   // not to be drawn, or shown in any way, here
   function scrAt(x, y) {                                                  // a point in a cloud, rim and all (aim guide dots)
     for (let i = 0; i < screens.length; i++) { const c = screens[i], hw = SCR_HW * scrK(c); if (Math.abs(x - c.x) > hw) continue; const b = scrBase(c, x); if (y >= b - SCR_H - 8 && y <= b + 6) return true; }
     return false;
   }
-  function scrMarkX(t) { const c = screens.length ? scrIn(t) : null; return c ? c.x : t.x; }   // the turn marker: over the cloud, not over the tank in it
+  function scrMarkX(t) { const c = screens.length && !seeThru(t) ? scrIn(t) : null; return c ? c.x : t.x; }   // the turn marker (and the camera, and speech): over the cloud, not over the tank in it
   function scrAim(foe) {                                                  // plan(): where a computer thinks foe is; a point somewhere across the cloud if it cannot be seen
     const c = screens.length ? scrIn(foe) : null; if (!c) return foe;
     const hw = SCR_HW * scrK(c) - 8; return { x: clamp(c.x + (rnd() * 2 - 1) * hw, 0, W - 1), y: foe.y, kind: foe.kind, side: foe.side, alive: true };

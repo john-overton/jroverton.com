@@ -1252,6 +1252,11 @@
   // device plans its own tank at the same time and sends {k:'plan'} (an item is asked of the host: netItem, 21-online-play.js); the
   // host (one shared clock) sends {k:'volley'} with its start snapshot, every device plays the volley out from that, and the host's
   // sync then says how it ended and who plans next, as after any turn.
+  // Nobody sees another side's aim until the volley goes (volSees): online a plan goes whole only to the host and to the planner's own
+  // team (k 'plan'), the rest hear only where the tank is and whether it is READY (k 'seen'); the host keeps the others' plans out of
+  // sight (vol.live, vol.plans) and its snapshots show the barrels as they stood when the planning began (vol.hold). On one device a
+  // human's READY shot is put back out of sight while a human of another side is still to aim, and a computer's barrel swings round
+  // only once none is. The volley's start sets every gun the same on every device (volFire).
   // Credit: with several shooters at once, `blame` (and with it kills and the bounty pot) is set wherever damage is done, from
   // whatever did it (cred: a shot's by or own, a strike's, a dig's, a storm's...); each shooter keeps its own pot (t.vpot) until
   // the volley is paid.
@@ -1304,8 +1309,9 @@
     }
     off.forEach(function (t) { for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 26, y: t.y - 4 - vrnd() * 12, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 40, life: 0.3 + vrnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 }); });
     grp.forEach(function (t) { if (t.beacon && t.beacon.spent) t.beacon = null; if (t.ammo[t.w] <= 0) t.w = 0; });   // a beacon lasts for the one shot after the tracer
-    vol = { ph: 'plan', n: n, side: side, grp: grp, off: off.map(function (t) { return t.id; }), plans: {}, q: [], fq: [], clk: -1, cpuT: 0.3, gap: 0, t: 0, ghost: false, sig: '' };
-    if (nv) { (nv.rdy || []).forEach(function (id) { const t = volById(id); if (t) vol.plans[id] = { a: t.a, p: t.p, w: t.w, ready: true }; }); }
+    vol = { ph: 'plan', n: n, side: side, grp: grp, off: off.map(function (t) { return t.id; }), plans: {}, live: {}, hold: {}, q: [], fq: [], clk: -1, cpuT: 0.3, gap: 0, t: 0, ghost: false, sig: '' };
+    grp.forEach(function (t) { vol.hold[t.id] = { a: t.a, p: t.p, w: t.w }; });   // the barrels as everyone sees them until the volley goes
+    if (nv) { (nv.rdy || []).forEach(function (id) { const t = volById(id); if (t) vol.plans[id] = { a: t.a, p: t.p, w: t.w, ready: true }; }); volKeep(); }
     vol.q = grp.filter(function (t) { return !t.cpu && (!NET.on || t.pl.seat === NET.me) && !vol.plans[t.id]; });   // the humans who set their shots on this device
     if (NET.on) vol.clk = nv ? nv.clk : clockSecs();                     // online: one clock for everyone in the group, the host's
     hudDirty = true;
@@ -1327,8 +1333,9 @@
     if (!vol || vol.ph !== 'plan' || state !== 'aim' || paused || goReq) return;
     const t = tanks[cur]; if (!t || locked(t)) return;
     vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true }; closePicker(); snd('arm'); say(t, 'READY', ''); hudDirty = true;
-    if (NET.on) netSend({ k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: true });
+    if (NET.on) volSend(t, true);
     const i = vol.q.indexOf(t); if (i >= 0) vol.q.splice(i, 1);
+    if (!NET.on && !volSees(t)) { const H = vol.hold[t.id]; if (H) { t.a = H.a; t.p = H.p; t.w = H.w; } }   // one device: out of sight of the next human to aim, if they are on another side
     if (vol.q.length) volTurn(vol.q[0]);
   }
   // every tick of a volley (from step): planning while state is 'aim', the guns going off while it is 'flight'
@@ -1339,7 +1346,8 @@
     }
     let swung = true; vol.t += DT;
     for (let i = 0; i < vol.grp.length; i++) {                            // the computer's barrels swing round to what it has planned
-      const t = vol.grp[i], P = vol.plans[t.id]; if (!P || !t.cpu || (P.a === t.a && P.p === t.p)) continue;
+      const t = vol.grp[i], P = vol.plans[t.id]; if (!P || !t.cpu || !volSees(t)) continue;   // (not where its aim is not to be seen: it is set when the volley goes)
+      t.w = P.w; if (P.a === t.a && P.p === t.p) continue;
       t.a += Math.sign(P.a - t.a); t.p += Math.sign(P.p - t.p); swung = false; if ((tickN & 3) === 0) snd('tick');
     }
     const run = !NET.on || NET.host;
@@ -1354,14 +1362,21 @@
     }
     if (run && vol.ph === 'plan' && (swung || vol.t > 2) && vol.grp.every(function (t) { const P = vol.plans[t.id]; return !t.alive || (P && P.ready); })) volGo();
   }
-  function volPlanCpu(t) { aiKit(t); const P = airPlan(t, plan(t)); vol.plans[t.id] = { a: P.a, p: P.p, w: P.w, ready: true }; t.w = P.w; hudDirty = true; }
+  function volPlanCpu(t) { aiKit(t); const P = airPlan(t, plan(t)); vol.plans[t.id] = { a: P.a, p: P.p, w: P.w, ready: true }; hudDirty = true; }   // (its weapon shows with its barrel: volStep)
+  // may this device show t's aim while the volley is planned? Online: its own tank's and its team's. On one device: unless a human
+  // of another side is still to set a shot here
+  function volSees(t) {
+    if (NET.on) return ownSide(t);
+    for (let i = 0; i < vol.q.length; i++) if (vol.q[i] !== t && vol.q[i].side !== t.side) return false;
+    return true;
+  }
   // the host (or the one device) has every plan it is going to get: fire the volley, and tell the others to
   // (it goes at the top of the next step, with the start snapshot: goRun, 21-online-play.js). A gun out of the planned shell fires
   // its plain shell, settled here so that the list everyone fires says so
   function volGo() {
     if (goReq) return;
     vol.grp.forEach(function (t) { if (t.alive && t.cpu && !vol.plans[t.id] && (!NET.on || NET.host)) volPlanCpu(t); });
-    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || t, w = clamp(P.w | 0, 0, WEAPONS.length - 1); return { id: t.id, a: P.a, p: P.p, w: t.ammo[w] > 0 ? w : 0, x: t.x, y: t.y }; });
+    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || vol.live[t.id] || t, w = clamp(P.w | 0, 0, WEAPONS.length - 1); return { id: t.id, a: P.a, p: P.p, w: t.ammo[w] > 0 ? w : 0, x: t.x, y: t.y }; });
     goReq = { k: 'volley', list: list };
   }
   // every gun in the list goes, left to right, VOL_GAP ticks apart; ghost: a client playing back the host's volley
@@ -1394,29 +1409,50 @@
     state = 'aim'; hits = []; deathFocus = null; ai = null;
     vol.grp = vol.grp.filter(function (t) { return t.alive; }); vol.q = vol.q.filter(function (t) { return t.alive; });
     if (!vol.grp.length) { nextTurn(); return; }
+    volKeep();
     if (vol.q.length) { if (tanks[cur] !== vol.q[0]) volTurn(vol.q[0]); }
     else if (!tanks[cur] || !tanks[cur].alive) cur = tanks.indexOf(vol.grp[0]);
     hudDirty = true;
     if (NET.on && NET.host) netSync(false);
   }
+  // online: weather got someone while the volley was planned, and the snapshots of it (snapLoad) set every barrel as it was when the
+  // planning began, the same everywhere; as the planning goes on, this device's own aims (and its team's) are put back as they were
+  function volKeep() {
+    const K = NET.keep; NET.keep = null; if (!K || !NET.on || K.n !== vol.n) return;
+    for (const id in K.t) { const t = volById(+id); if (t && t.alive) { t.a = K.t[id].a; t.p = K.t[id].p; t.w = K.t[id].w; } }
+  }
   function volSnap() {                                                    // what the clients need to know of the volley (in the snapshot)
     const rdy = []; for (const k in vol.plans) if (vol.plans[k].ready) rdy.push(+k);
     return { n: vol.n, side: vol.side, grp: vol.grp.map(function (t) { return t.id; }), off: vol.off, rdy: rdy, clk: vol.clk };
   }
-  // online: a player's plan as it is being set, and when it is READY
+  // online: this device's plan for t, as it is set and when it is READY: whole to the host and to t's team, to anyone else only
+  // where the tank is (it may drive) and whether it is READY. One message to each peer (the relay passes one to one peer, or to all)
+  function volSend(t, ready) {
+    for (let i = 0; i < NET.peers.length; i++) {
+      const to = NET.peers[i], whole = to === 1 || players.some(function (q) { return !q.cpu && q.seat === to && q.side === t.side; });
+      netSend(whole ? { k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: ready } : { k: 'seen', id: t.id, x: t.x, y: t.y, ready: ready }, to);
+    }
+  }
+  // online: a player's plan as it is being set, and when it is READY (k 'plan': whole; 'seen': where it is and whether it is READY).
+  // Its barrel, power and weapon show only where they may be seen (volSees); the host keeps every plan, out of sight (vol.live)
   function volPlanIn(from, d) {
     const t = volById(d.id); if (!t || !vol || vol.ph !== 'plan' || state !== 'aim' || t.cpu || t.pl.seat !== from || vol.grp.indexOf(t) < 0) return;
-    t.a = clamp(+d.a || 0, 0, 180); t.p = clamp(+d.p || 5, 5, 100); if (WEAPONS[d.w | 0]) t.w = d.w | 0;
+    const whole = d.k === 'plan'; if (!whole && NET.host) return;       // the host hears every plan whole
     if (typeof d.x === 'number' && typeof d.y === 'number') { t.x = clamp(Math.round(d.x), 16, W - 17); t.y = clamp(Math.round(d.y), 0, H - 1); }
-    if (NET.host && typeof d.f === 'number') t.pl.fuel = Math.max(0, d.f | 0);   // driving is paid for on the driver's device
-    if (d.ready) vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true };
+    if (whole && NET.host && typeof d.f === 'number') t.pl.fuel = Math.max(0, d.f | 0);   // driving is paid for on the driver's device
+    if (whole) {
+      const a = clamp(+d.a || 0, 0, 180), p = clamp(+d.p || 5, 5, 100), w = WEAPONS[d.w | 0] ? d.w | 0 : t.w;
+      if (NET.host) vol.live[t.id] = { a: a, p: p, w: w };              // what goes if the clock runs out first (volGo)
+      if (volSees(t)) { t.a = a; t.p = p; t.w = w; }
+      if (d.ready) vol.plans[t.id] = { a: a, p: p, w: w, ready: true };
+    } else if (d.ready && !vol.plans[t.id]) vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true };   // a client: only that it is READY (its tick)
     hudDirty = true;
   }
   function volTick() {                                                    // netTick: this device's own tank, while it sets its shot
     if (vol.ph !== 'plan' || state !== 'aim' || (tickN & 7) !== 0) return;
     const t = tanks[cur]; if (!t || t.cpu || t.pl.seat !== NET.me || vol.grp.indexOf(t) < 0 || (vol.plans[t.id] && vol.plans[t.id].ready)) return;
     const sig = t.a + '|' + t.p + '|' + t.w + '|' + t.x + '|' + t.y; if (sig === vol.sig) return; vol.sig = sig;
-    netSend({ k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: false });
+    volSend(t, false);
   }
   // the strip over the field while a volley is planned: whose shot it is, the clock, who is READY
   function volBar() {
@@ -4255,9 +4291,24 @@
     }
   }
 
-  // ---------- buried tanks ----------
+  // ---------- buried tanks, and tanks this device may see through cover ----------
   // A tank under dirt is drawn again over the ground as a dimmed ghost with a team-coloured edge (only where it is covered),
   // and a computer player under dirt spends its turn digging out instead of blowing itself up at the muzzle.
+  // Only a tank this device may see through cover gets that ghost (seeThru): online its own and its team's; on one device the human
+  // whose turn it is (aiming, and its shot under way), in a volley the human setting a shot. Any other tank under dirt is just under dirt,
+  // in a smoke screen is not drawn at all (scrHid, 12d-smoke.js), behind a fireworks rack is behind it. A tank that may be seen gets
+  // the same ghost and edge over a smoke screen or a rack too (drawSeen, after them). Looks only: nothing here touches the battle.
+  function ownSide(t) {                                                   // online: t is this device's tank or on its team (teams off: a side is one tank)
+    for (let i = 0; i < players.length; i++) { const p = players[i]; if (!p.cpu && p.seat === NET.me && p.side === t.side) return true; }
+    return false;
+  }
+  function seeThru(t) {
+    if (!t || !t.alive) return false;
+    if (NET.on) return ownSide(t);
+    if (t.cpu || cur < 0 || tanks[cur] !== t) return false;
+    if (vol) return state === 'aim' && vol.ph === 'plan' && !volLocked(t);
+    return state === 'aim' || state === 'flight' || state === 'settle';
+  }
   const BURY_PTS = [-5, -10, 0, -13, 5, -10, 0, -7];                        // sample cells (dx, dy from the ground point), high and central: a slope under the tracks is not burial
   function tankCovered(t) {                                               // a handful of cells, not a scan
     for (let i = 0; i < BURY_PTS.length; i += 2) if (solid(cell(t.x + BURY_PTS[i], t.y + BURY_PTS[i + 1]))) return true;
@@ -4273,21 +4324,54 @@
     for (let y = -1; y <= h; y++) for (let x = -1; x <= 30; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) out.push(x, y);
     return (buryEdge[key] = out);
   }
+  function dirtAt(x, y) { return solid(cell(x, y)); }
+  function allAt() { return true; }
   function drawBuried(t) {                                                // after the ground: where it hides the tank, show it through
-    if (!tankCovered(t)) return;
+    if (seeThru(t) && tankCovered(t)) ghost(t, dirtAt);
+  }
+  // the ghost: the tank at 0.6 over whatever is drawn on it, and its edge (the barrel's too) in its team colour wherever hid(x, y) says it is covered
+  function ghost(t, hid) {
     const x = t.x - camXi, y = t.y - camYi, K = KINDS[t.kind || 0], body = bodyCol(t), flip = t.a > 90, dents = Math.min(9, (100 - t.hp) / 10 | 0), spr0 = tankSprite(body, t.kind || 0, flip, t.team), spr = dents > 0 ? battered(spr0, tanks.indexOf(t) + 1, dents, flip) : spr0, sh2 = spr.height;
     if (!buryCv) { buryCv = document.createElement('canvas'); buryCv.width = buryCv.height = 72; buryG = buryCv.getContext('2d'); }
     buryG.clearRect(0, 0, 72, 72); drawBarrel(buryG, 36, 48, K, t.a, body, t.flash > 0, 2); buryG.drawImage(spr, 22, 48 - sh2);   // one flat layer first, so
     cx.globalAlpha = 0.6; cx.drawImage(buryCv, x - 36, y - 48);           // the same pixels over themselves change nothing: the open part of the tank looks as it did
     cx.globalAlpha = 1; cx.fillStyle = t.team.lite;
     const e = buriedEdge(t.kind || 0, flip), ox = t.x - 14, oy = t.y - sh2;
-    for (let i = 0; i < e.length; i += 2) if (solid(cell(ox + e[i], oy + e[i + 1]))) cx.fillRect(x - 14 + e[i], y - sh2 + e[i + 1], 1, 1);
+    for (let i = 0; i < e.length; i += 2) if (hid(ox + e[i], oy + e[i + 1])) cx.fillRect(x - 14 + e[i], y - sh2 + e[i + 1], 1, 1);
     const a = t.a * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), px = x + (K.px ? (flip ? -K.px : K.px) * 2 : 0), py = y - K.py * 2, len = K.len * 2;
     for (let d = 3; d <= len + 3; d++) for (let q = -3; q <= 3; q++) {      // the barrel's two edges (3 off its line) and its end cap
       if (d <= len ? (q !== -3 && q !== 3) : (d !== len + 3 || q === -3 || q === 3)) continue;
       const ex = Math.round(ca * d + sa * q), ey = Math.round(-sa * d + ca * q);
-      if (solid(cell(t.x + (px - x) + ex, t.y + (py - y) + ey))) cx.fillRect(px + ex, py + ey, 1, 1);
+      if (hid(t.x + (px - x) + ex, t.y + (py - y) + ey)) cx.fillRect(px + ex, py + ey, 1, 1);
     }
+  }
+  // ---- through smoke and fireworks racks ----
+  // drawn after the smoke screens and the racks (16-drawing.js): in smoke the whole edge (the cloud hides all of it), behind a rack
+  // the edge wherever the rack's picture is opaque
+  function drawSeen() {
+    for (let i = 0; i < tanks.length; i++) {
+      const t = tanks[i]; if (!t.alive || !seeThru(t)) continue;
+      if (screens.length && scrIn(t)) ghost(t, allAt);
+      else if (fsRacks.length && rackNear(t)) ghost(t, rackAt);
+    }
+  }
+  function rackNear(t) { for (let i = 0; i < fsRacks.length; i++) { const r = fsRacks[i]; if (Math.abs(r.x - t.x) < 54 && t.y > r.y - 64 && t.y - 40 < r.y) return true; } return false; }
+  const rackMask = new Map();                                             // per picture: its alpha, read once (null: not readable, the box is used)
+  function rackAlpha(im) {
+    if (!im || !im.complete || !im.naturalWidth) return null;
+    if (rackMask.has(im)) return rackMask.get(im);
+    let m = null;
+    try { const c = document.createElement('canvas'); c.width = 72; c.height = 60; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 72, 60).data; m = new Uint8Array(72 * 60); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 40 ? 1 : 0; } catch (e) { m = null; }
+    rackMask.set(im, m); return m;
+  }
+  function rackAt(x, y) {                                                 // the world cell x, y is behind a rack, as drawRacks draws them (09e-fireworks-show.js)
+    for (let i = 0; i < fsRacks.length; i++) {
+      const r = fsRacks[i], p = Math.min(1, r.t / 0.4), q = p - 1, sc = p < 1 ? Math.max(0.05, 1 + 2.7 * q * q * q + 1.7 * q * q) : 1;
+      const lx = Math.floor((x - r.x) * (r.dir < 0 ? -1 : 1)) + 36, ly = Math.floor((y - r.y) / sc) + 60; if (lx < 0 || lx >= 72 || ly < 0 || ly >= 60) continue;
+      const im = fsArt ? (r.fire > 0 ? fsArt.fire : fsArt.f[((fsClock * 8) | 0) & 3]) : null, m = rackAlpha(im);
+      if (m ? m[ly * 72 + lx] : lx >= 12 && lx <= 70 && ly >= 12) return true;   // no picture yet: the drawn stand's box
+    }
+    return false;
   }
   // ---- computer players dig out ----
   function muzzleBlocked(t) {                                             // every upward aim meets ground within a short way of the muzzle
@@ -4508,8 +4592,10 @@
   // to SCR_HW px each side, SCR_H tall, hugging the ground as it lay then (c.b: the ground every SCR_STEP px). It stays put till the
   // round ends: wind only makes it billow and lean, a blast in it does not clear it. Up to SCR_MAX at once.
   // A tank whose body is in one (scrIn) is not drawn at all, nor its barrel, shield, damage, health bar, ready tick or damage numbers
-  // (scrHid, used by 16-drawing.js and volMarks); the turn marker sits over the middle of the cloud instead, and the aim guide's dots
-  // show only outside smoke. The computer aims at a random point across the cloud, rolled again each turn (scrAim, plan()).
+  // (scrHid, used by 16-drawing.js and volMarks); the turn marker sits over the middle of the cloud instead, and it has no aim guide
+  // (another's guide shows only outside smoke). Except on a device that may see it through cover (seeThru, 12b-buried.js): there it
+  // is drawn as usual, with a ghost and edge over the cloud (drawSeen), and its marker and aim guide are on the tank itself.
+  // The computer aims at a random point across the cloud, rolled again each turn (scrAim, plan()).
   // Each cloud is painted once into four small canvases (four steps of billowing), and again only when the wind changes much.
   // screens: [{ x, y, t, own, b }] is kept in the online snapshot (scrSnap / scrLoad, 21-online-play.js).
   const SCR_HW = 60, SCR_H = 34, SCR_MAX = 8, SCR_GROW = 1, SCR_STEP = 4, SCR_N = SCR_HW * 2 / SCR_STEP + 1;   // half width, height, most at once, seconds to spread, ground sampled every 4 px
@@ -4526,12 +4612,12 @@
     }
     return null;
   }
-  function scrHid(t) { return screens.length > 0 && !!scrIn(t); }       // not to be drawn, or shown in any way
+  function scrHid(t) { return screens.length > 0 && !!scrIn(t) && !seeThru(t); }   // not to be drawn, or shown in any way, here
   function scrAt(x, y) {                                                  // a point in a cloud, rim and all (aim guide dots)
     for (let i = 0; i < screens.length; i++) { const c = screens[i], hw = SCR_HW * scrK(c); if (Math.abs(x - c.x) > hw) continue; const b = scrBase(c, x); if (y >= b - SCR_H - 8 && y <= b + 6) return true; }
     return false;
   }
-  function scrMarkX(t) { const c = screens.length ? scrIn(t) : null; return c ? c.x : t.x; }   // the turn marker: over the cloud, not over the tank in it
+  function scrMarkX(t) { const c = screens.length && !seeThru(t) ? scrIn(t) : null; return c ? c.x : t.x; }   // the turn marker (and the camera, and speech): over the cloud, not over the tank in it
   function scrAim(foe) {                                                  // plan(): where a computer thinks foe is; a point somewhere across the cloud if it cannot be seen
     const c = screens.length ? scrIn(foe) : null; if (!c) return foe;
     const hw = SCR_HW * scrK(c) - 8; return { x: clamp(c.x + (rnd() * 2 - 1) * hw, 0, W - 1), y: foe.y, kind: foe.kind, side: foe.side, alive: true };
@@ -4884,7 +4970,7 @@
       if (vol && state === 'flight') { add(20, H - 60); add(W - 20, H - 60); }   // a volley: the whole field, not one shell of many (08b-volley.js)
     }
     const one = n < 2;
-    if (!n) { if (cur >= 0 && tanks[cur] && state !== 'menu') add(tanks[cur].x, zoom > ZB ? tanks[cur].y - 20 : H); else add(W / 2, H); }
+    if (!n) { if (cur >= 0 && tanks[cur] && state !== 'menu') add(scrMarkX(tanks[cur]), zoom > ZB ? tanks[cur].y - 20 : H); else add(W / 2, H); }   // (scrMarkX: one in smoke that may not be seen here, its cloud)
     else if (!one) z = clamp(Math.min(VW / (x1 - x0 + 150), VH / ((y1 - y0) / 0.6 + 60)), 1, zoom);   // pull back until they all fit, with room to spare
     const L = camLimits(z), tx = clamp((x0 + x1) / 2 - L.vw / 2, L.xmin, L.xmax + VW - L.vw), base = H - L.vh;
     let ty = base; if (y0 < base + L.vh * 0.25) ty = Math.max(y0 - L.vh * (zoom > ZB && one ? 0.4 : 0.25), L.ymin);
@@ -5270,7 +5356,7 @@
     for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && !scrHid(tanks[i])) drawTank(tanks[i]);   // one in a smoke screen is not drawn at all (12d-smoke.js)
     drawTerrain();
     if (!paused) stepWeeds(); if (weeds.length) drawWeeds();                  // the Desert's tumbleweeds, over the ground (16c-tumbleweeds.js)
-    for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && !scrHid(tanks[i])) drawBuried(tanks[i]);   // a tank under dirt shows through it (12b-buried.js)
+    for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && !scrHid(tanks[i])) drawBuried(tanks[i]);   // a tank under dirt shows through it, to whoever may see it (12b-buried.js)
     if (VW > W) { cx.fillStyle = 'rgba(12,10,30,.55)'; cx.fillRect(0, 0, -camXi, VH); cx.fillRect(W - camXi, 0, VW - (W - camXi), VH); }
     for (let i = 0; i < smokes.length; i++) {
       const m = smokes[i]; if (m.wait > 0) continue;
@@ -5377,6 +5463,7 @@
     if (sfw.length) drawSfw();                                            // the cluster bomb's canister, skeets and slugs (09c-mirv-cluster.js)
     if (fsRacks.length) drawRacks();                                      // the FIREWORKS SHOW's launcher racks (09e-fireworks-show.js)
     if (fwStars.length || fwFl.length || fws.length || shots.length) drawFw();   // fireworks: their shells, the finale's tubes, the stars of the breaks (09d-fireworks.js)
+    if (screens.length || fsRacks.length) drawSeen();                     // over smoke and racks: a tank this device may see through them (12b-buried.js)
     for (let i = 0; i < cones.length; i++) {
       const k = cones[i], p = k.t / 0.32, x0 = Math.round(k.x) - camXi, y0 = Math.round(k.y) - camYi, L = k.L * Math.min(1, p / 0.25 + 0.3);
       for (let d = 1; d <= L; d++) { const hw = 3 + d * 0.42; for (let q = -hw; q <= hw; q++) { const px = Math.round(x0 + k.c * d - k.s * q * -1 * 0 + q * k.s), py = Math.round(y0 - k.s * d + q * k.c); if (p > 0.45 && ((px + py + tickN) & 1)) continue; if (p > 0.75 && (px & 1)) continue; cx.fillStyle = Math.abs(q) < hw * 0.35 ? '#ffffff' : Math.abs(q) < hw * 0.7 ? '#c8fbff' : ((d + tickN) & 3) ? '#4ff0ff' : '#ff4fd8'; cx.fillRect(px, py, 1, 1); } }
@@ -5396,10 +5483,10 @@
       cx.save(); cx.translate(x - 6, y - 60 + bob * 2); cx.scale(2, 2);
       cx.fillStyle = '#141226'; cx.fillRect(0, 0, 7, 3); cx.fillRect(1, 3, 5, 2); cx.fillRect(2, 5, 3, 2);
       cx.fillStyle = t.team.lite; cx.fillRect(1, 1, 5, 1); cx.fillRect(2, 2, 3, 2); cx.fillRect(3, 4, 1, 2); cx.restore();
-      if (!t.cpu) {
-        const m = muzzle(t), v = speedOf(t.p) * (WEAPONS[t.w].vk || 1); let px = m.x, py = m.y, vx = m.c * v, vy = -m.s * v;
+      if (!t.cpu && !scrHid(t)) {                                         // in smoke, and not to be seen here: no guide to give it away
+        const m = muzzle(t), see = seeThru(t), v = speedOf(t.p) * (WEAPONS[t.w].vk || 1); let px = m.x, py = m.y, vx = m.c * v, vy = -m.s * v;
         const beam = WEAPONS[t.w].beam || WEAPONS[t.w].cone || WEAPONS[t.w].pellets || WEAPONS[t.w].bolt || WEAPONS[t.w].bore; if (WEAPONS[t.w].gun) { const v2 = speedOf(100); vx = m.c * v2; vy = -m.s * v2; }
-        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0 && !(screens.length && scrAt(px, py))) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = 'rgba(20,18,38,.5)'; cx.fillRect(dx - 2, dy - 1, 6, 4); cx.fillRect(dx - 1, dy - 2, 4, 6); cx.fillStyle = k % 10 ? '#f2e6bc' : '#ffffff'; cx.fillRect(dx, dy, 2, 2); } }   // four pixels, no outline: a soft shade under each darkens whatever is behind, so it shows on pale sky too
+        for (let k = 1; k <= 30; k++) { if (beam) { vx = m.c * 110; vy = -m.s * 110; } else { vy += GRAV * DT; vx += wind * WIND_K * DT; } px += vx * DT; py += vy * DT; if (k % 5 === 0 && (see || !(screens.length && scrAt(px, py)))) { const dx = Math.round(px) - camXi, dy = Math.round(py) - camYi; cx.fillStyle = 'rgba(20,18,38,.5)'; cx.fillRect(dx - 2, dy - 1, 6, 4); cx.fillRect(dx - 1, dy - 2, 4, 6); cx.fillStyle = k % 10 ? '#f2e6bc' : '#ffffff'; cx.fillRect(dx, dy, 2, 2); } }   // four pixels, no outline: a soft shade under each darkens whatever is behind, so it shows on pale sky too
       }
     }
     if (hpShow && hpShow.alive && !scrHid(hpShow)) {                                      // the tapped tank's health (and shield), over its head
@@ -5695,7 +5782,7 @@
   function netOwner(t) { return !t || t.cpu ? 1 : t.pl.seat; }            // the peer who drives t (1: the host, for the computer)
   function netLog(s) { NET.log.push(s); if (NET.log.length > 40) NET.log.splice(0, NET.log.length - 40); }
   function num(v) { return typeof v === 'number' && isFinite(v); }        // a number from a peer that the game can use
-  function netCalm() { NET.queue = []; NET.inShot = false; NET.dp = null; NET.dpH = null; NET.taking = false; NET.ask = []; NET.needs = []; NET.first = false; goReq = null; }   // nothing of a battle outlives it (toMenu, nextRound)
+  function netCalm() { NET.queue = []; NET.inShot = false; NET.dp = null; NET.dpH = null; NET.taking = false; NET.ask = []; NET.needs = []; NET.first = false; NET.keep = null; goReq = null; }   // nothing of a battle outlives it (toMenu, nextRound)
   function netUtilReset() { NET.utilNeed = []; NET.utilDone = []; NET.deps = []; NET.depN = 0; }   // nor of a utility phase (toMenu, nextRound, netReset)
   function netSend(d, to) { d.ser = ++NET.ser; if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(to ? { t: 'msg', d: d, to: to } : { t: 'msg', d: d })); }
   function netRaw(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
@@ -5820,7 +5907,7 @@
     else if (d.k === 'evc') { if (from === 1 && state !== 'menu' && lookOk(d)) envLook(d); }   // looks only: at once
     else if (d.k === 'need') { NET.full = true; if (NET.host && NET.needs.length < 8) NET.needs.push({ to: from, seq: num(d.seq) ? d.seq : 0 }); }   // someone's terrain is wrong: the next snapshot from here goes whole, and the host sends its own (netTick)
     else if (d.k === 'terr') { if (from === 1) terrIn(d); }
-    else if (d.k === 'plan') volPlanIn(from, d);                          // a player's shot in a volley being planned (08b-volley.js)
+    else if (d.k === 'plan' || d.k === 'seen') volPlanIn(from, d);        // a player's shot in a volley being planned, or only where it is and whether it is READY (08b-volley.js)
     else if (d.k === 'aim') {
       if (vol) return;
       const t = tanks[cur]; if (!t || state !== 'aim' || netAuth(cur) || from !== netOwner(t) || !num(d.a) || !num(d.p) || !num(d.x) || !num(d.y) || !WEAPONS[d.w]) return;
@@ -6086,10 +6173,12 @@
     const sn = { full: full, nf: !!NET.fresh, W: W, seq: ++NET.seq, bc: full ? 0 : NET.bh };
     sn.g = packG(full); if (full) NET.bad = false;
     f(wind); sn.cur = cur; sn.round = round;                              // (wind among the exact numbers: it can be -0)
+    const hold = vol && vol.ph === 'plan' ? vol.hold : null;              // a volley being planned: every barrel as it stood when the planning began (08b-volley.js)
     sn.tanks = tanks.map(function (t) {
-      f(t.x); f(t.y); f(t.a); f(t.p); f(t.hp); f(t.burn); f(t.vy); f(t.fy); f(t.fall); f(t.soft); f(t.mvT); f(t.threat); f(t.hitN);
+      const H = hold && hold[t.id];
+      f(t.x); f(t.y); f(H ? H.a : t.a); f(H ? H.p : t.p); f(t.hp); f(t.burn); f(t.vy); f(t.fy); f(t.fall); f(t.soft); f(t.mvT); f(t.threat); f(t.hitN);
       f(t.sh ? t.sh.hp : NaN); f(t.sh ? t.sh.max : NaN); f(t.pd ? t.pd.left : NaN); f(t.pd ? t.pd.cd : NaN); f(t.pd ? t.pd.a : NaN); f(t.emp || 0);
-      return { id: t.id, w: t.w, alive: t.alive, cpu: t.cpu, ai: t.ai, chute: !!t.chute, dying: !!t.dying, sh: t.sh ? { kind: t.sh.kind, col: t.sh.col } : null, pp: !!(t.pd && t.pd.pre), beacon: t.beacon ? { x: t.beacon.x, y: t.beacon.y, spent: !!t.beacon.spent } : null, lh: t.lastHit ? t.lastHit.id : -1 };
+      return { id: t.id, w: H ? H.w : t.w, alive: t.alive, cpu: t.cpu, ai: t.ai, chute: !!t.chute, dying: !!t.dying, sh: t.sh ? { kind: t.sh.kind, col: t.sh.col } : null, pp: !!(t.pd && t.pd.pre), beacon: t.beacon ? { x: t.beacon.x, y: t.beacon.y, spent: !!t.beacon.spent } : null, lh: t.lastHit ? t.lastHit.id : -1 };
     });
     sn.players = players.map(function (p) { return { id: p.id, name: p.name || null, money: p.money, earned: p.earned, got: p.got, kills: p.kills, wins: p.wins, fuel: p.fuel, items: Object.assign({}, p.items), cpu: p.cpu, mode: p.mode, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }; });
     sn.mines = mines.map(function (m) { f(m.x); f(m.y); f(m.t); f(m.fuse); return m.own ? m.own.id : -1; });
@@ -6150,6 +6239,9 @@
       NET.seq = sn.seq;
     }
     const F = V.F; let k = 0; const g = function () { return F[k++]; };
+    if (vol && vol.ph === 'plan' && !(NET.keep && NET.keep.n === vol.n)) {   // a volley being planned (weather got someone): this device's own aims, put back when the planning goes on (volKeep)
+      NET.keep = { n: vol.n, t: {} }; tanks.forEach(function (t) { if (t.alive && vol.grp.indexOf(t) >= 0 && ownSide(t)) NET.keep.t[t.id] = { a: t.a, p: t.p, w: t.w }; });
+    }
     wind = g(); round = sn.round;
     sn.players.forEach(function (d) { const p = byId(players, d.id); if (!p) return; if (d.name !== undefined) p.name = cleanName(d.name) || null; p.money = d.money; p.earned = d.earned; p.got = d.got; p.kills = d.kills; p.wins = d.wins; p.fuel = d.fuel; p.items = Object.assign({}, d.items); p.cpu = d.cpu; p.mode = d.mode; p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; }); });
     if (sn.full && sn.nf && !own) {
@@ -6645,6 +6737,7 @@
     get says() { return says; }, get pot() { return pot; }, get vol() { return vol; }, get paused() { return paused; }, get tickN() { return tickN; }, set hold(v) { testHold = !!v; }, redraw: function () { hudDirty = true; drawHud(); }, get salvos() { return salvos; }, get digs() { return digs; }, get sfw() { return sfw; }, get storms() { return storms; },
     start: start, startGame: startGame, shopNext: shopNext, nextRound: nextRound, get players() { return players; }, get round() { return round; }, get sides() { return sides; }, get setup() { return setup; }, useItem: useItem, item: item, moveTank: moveTank, plan: plan, simShot: simShot, step: step, WEAPONS: WEAPONS, ITEMS: ITEMS, get final() { return final; },
     fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length, show: fsN, racks: fsRacks.length, showOn: !!fsShow }; }, tick: tick, step: step, WEAPONS: WEAPONS, simShot: simShot,
+    seeThru: seeThru, scrHid: scrHid, scrIn: scrIn, scrMarkX: scrMarkX, camTarget: camTarget, volSees: function (t) { return vol ? volSees(t) : null; }, get screens() { return screens; }, get racks() { return fsRacks; }, get camXi() { return camXi; }, get camYi() { return camYi; },
     count: function () { const n = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < G.length; i++) n[G[i] & 7]++; return n; }
   };
 })();
