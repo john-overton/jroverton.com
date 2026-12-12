@@ -19,7 +19,7 @@
   // as many ticks as the clock says it owes), and never draws
   setInterval(function () {
     const now = performance.now(), gap = (now - bgLast) / 1000; if (!document.hidden || !NET.on || testHold) { if (document.hidden) bgLast = now; return; }
-    bgLast = now; let n = Math.min(3600, Math.round(gap / DT)); while (n-- > 0 && performance.now() - now < 1000) step();
+    bgLast = now; let n = Math.min(3600, Math.round(gap / DT * flySpeed(gap))); while (n-- > 0 && performance.now() - now < 1000) step();   // (at the flight speed, as a tab in view would)
     while (netBehind() && performance.now() - now < 80) step();
   }, 250);
 

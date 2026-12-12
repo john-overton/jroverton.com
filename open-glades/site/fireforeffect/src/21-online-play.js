@@ -141,6 +141,7 @@
     } else if (d.k === 'hello') { if (NET.host) { NET.pv[from] = Number.isInteger(d.pv) ? d.pv : 0; if (state === 'menu') { drawSetup(); netPvNote(); } } }
     else if (d.k === 'name') { if (!NET.host) return; const i = seats.indexOf(from); if (i >= 0) { names[i] = cleanName(d.name) || null; netLobby(); drawSetup(); netPvNote(); } }   // a player in the lobby says what to call them
     else if (d.k === 'lobby0') { if (from === 1) toMenu(); }
+    else if (d.k === 'fly') { if (from === 1 && !NET.host && OPTS.fly.vals.indexOf(d.v) >= 0) { opts.fly = d.v; drawFly(); } }   // the host changed the flight speed during the game (24-fast-forward.js)
     else if (d.k === 'kits') { if (from === 1 && Array.isArray(d.done) && d.done.length <= 8) { NET.kitsDone = d.done.filter(function (n) { return typeof n === 'number'; }); netWaitDraw(); } }   // who has finished shopping, from the host
     else if (d.k === 'utils') netUtilIn(from, d);                         // the utility phase, from the host: who must choose, who is done, what has gone up
     else if (d.k === 'dep') netDepIn(from, d);                            // a player's choice in the utility phase, to the host

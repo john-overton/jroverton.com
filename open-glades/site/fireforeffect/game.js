@@ -5895,6 +5895,7 @@
     } else if (d.k === 'hello') { if (NET.host) { NET.pv[from] = Number.isInteger(d.pv) ? d.pv : 0; if (state === 'menu') { drawSetup(); netPvNote(); } } }
     else if (d.k === 'name') { if (!NET.host) return; const i = seats.indexOf(from); if (i >= 0) { names[i] = cleanName(d.name) || null; netLobby(); drawSetup(); netPvNote(); } }   // a player in the lobby says what to call them
     else if (d.k === 'lobby0') { if (from === 1) toMenu(); }
+    else if (d.k === 'fly') { if (from === 1 && !NET.host && OPTS.fly.vals.indexOf(d.v) >= 0) { opts.fly = d.v; drawFly(); } }   // the host changed the flight speed during the game (24-fast-forward.js)
     else if (d.k === 'kits') { if (from === 1 && Array.isArray(d.done) && d.done.length <= 8) { NET.kitsDone = d.done.filter(function (n) { return typeof n === 'number'; }); netWaitDraw(); } }   // who has finished shopping, from the host
     else if (d.k === 'utils') netUtilIn(from, d);                         // the utility phase, from the host: who must choose, who is done, what has gone up
     else if (d.k === 'dep') netDepIn(from, d);                            // a player's choice in the utility phase, to the host
@@ -6468,7 +6469,7 @@
   function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'util', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
   function toMenu() { rollTagline(); says = []; netCalm(); NET.kits = {}; NET.kitsDone = []; netUtilReset(); phaseEnd(); amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); netWaitDraw(); camReset(); }
   function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); for (let n = 0; n < 99 && (state === 'shop' || state === 'util'); n++) if (state === 'shop') shopNext(); else utilNext(); }   // straight to the field, for tests (nothing deployed)
-  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop' || state === 'util') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
+  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop' || state === 'util') return; paused = on; if (on) drawFly(); closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 
   // ---------- input ----------
   // the tank cards: driver, vehicle and (in a team game) team each open a dropdown
@@ -6677,13 +6678,13 @@
   // ---------- flight speed: how fast shells fly once they are on their way ----------
   // A setup option (opts.fly, set in the menu's OPTIONS or on the pause card, and kept with the other options). A quarter
   // of a second after firing (so the shot is seen leaving), the game runs at this speed until the last shell has burst;
-  // the settle afterwards and everything else are at 1x. Not online yet: every player's game must keep the same time, and
-  // the option already travels with the host's setup for when that is worked out.
+  // the settle afterwards and everything else are at 1x. Online it is the host's to set, before the game or on the pause card
+  // during it ('fly' message): only the pace of playing a shot out changes, never what happens in it, so devices stay in step.
   const FLY_AFTER = 0.25;
   let flyT = 0;                                                         // seconds of this flight so far
-  function flySpeed(dt) { if (state !== 'flight' || NET.on) { flyT = 0; return 1; } const k = flyT >= FLY_AFTER ? +opts.fly || 1 : 1; flyT += dt * k; return k; }
-  function drawFly() { el('btn-fly').textContent = 'FLIGHT SPEED ' + (NET.on ? '1' : opts.fly) + '\u00D7'; el('btn-fly').disabled = NET.on; el('btn-fly').title = NET.on ? 'Offline games only, for now.' : 'How fast shells fly once fired.'; }
-  el('btn-fly').addEventListener('click', function () { if (NET.on) return; const v = OPTS.fly.vals; opts.fly = v[(v.indexOf(opts.fly) + 1) % v.length]; store(KEY_OPTS, JSON.stringify(opts)); drawFly(); snd('ui'); });
+  function flySpeed(dt) { if (state !== 'flight') { flyT = 0; return 1; } const k = flyT >= FLY_AFTER ? +opts.fly || 1 : 1; flyT += dt * k; return k; }
+  function drawFly() { const guest = NET.on && !NET.host; el('btn-fly').textContent = 'FLIGHT SPEED ' + opts.fly + '\u00D7'; el('btn-fly').disabled = guest; el('btn-fly').title = guest ? 'The host sets this.' : 'How fast shells fly once fired.'; }
+  el('btn-fly').addEventListener('click', function () { if (NET.on && !NET.host) return; const v = OPTS.fly.vals; opts.fly = v[(v.indexOf(opts.fly) + 1) % v.length]; store(KEY_OPTS, JSON.stringify(opts)); drawFly(); snd('ui'); if (NET.on) netSend({ k: 'fly', v: opts.fly }); });
   drawFly();
   // ---------- main loop ----------
   // Online the game never stops for one player: the pause card is this device's own and the battle carries on under it, and a
@@ -6706,7 +6707,7 @@
   // as many ticks as the clock says it owes), and never draws
   setInterval(function () {
     const now = performance.now(), gap = (now - bgLast) / 1000; if (!document.hidden || !NET.on || testHold) { if (document.hidden) bgLast = now; return; }
-    bgLast = now; let n = Math.min(3600, Math.round(gap / DT)); while (n-- > 0 && performance.now() - now < 1000) step();
+    bgLast = now; let n = Math.min(3600, Math.round(gap / DT * flySpeed(gap))); while (n-- > 0 && performance.now() - now < 1000) step();   // (at the flight speed, as a tab in view would)
     while (netBehind() && performance.now() - now < 80) step();
   }, 250);
 

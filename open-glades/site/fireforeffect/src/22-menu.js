@@ -106,5 +106,5 @@
   function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'util', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
   function toMenu() { rollTagline(); says = []; netCalm(); NET.kits = {}; NET.kitsDone = []; netUtilReset(); phaseEnd(); amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); netWaitDraw(); camReset(); }
   function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); for (let n = 0; n < 99 && (state === 'shop' || state === 'util'); n++) if (state === 'shop') shopNext(); else utilNext(); }   // straight to the field, for tests (nothing deployed)
-  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop' || state === 'util') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
+  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop' || state === 'util') return; paused = on; if (on) drawFly(); closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 
