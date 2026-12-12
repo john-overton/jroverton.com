@@ -35,7 +35,7 @@
   // ---- computer players dig out ----
   function muzzleBlocked(t) {                                             // every upward aim meets ground within a short way of the muzzle
     for (let a = 45; a <= 135; a += 15) {
-      const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); let hit = false;
+      const c = DM.cos(a * Math.PI / 180), s = DM.sin(a * Math.PI / 180); let hit = false;
       for (let d = 18; d <= 34 && !hit; d += 4) hit = solid(cell(Math.round(t.x + c * d), Math.round(t.y - 10 - s * d)));
       if (!hit) return false;
     }

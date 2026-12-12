@@ -30,7 +30,7 @@
   function fwVolley(t, sv) {                                              // one ball of a roman candle (salvoStep); false if this salvo is not one
     const w = sv.w; if (w.fwk !== 'candle') return false;
     const m = muzzle(t), n = w.salvo - sv.left, a = (t.a + (rnd() * 2 - 1) * 2) * Math.PI / 180, v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.03);   // each ball within 3% of the power and 2 degrees of the aim
-    const hue = n % NEON.length, c = Math.cos(a), s = Math.sin(a), col = NEON[hue];
+    const hue = n % NEON.length, c = DM.cos(a), s = DM.sin(a), col = NEON[hue];
     shots.push({ x: m.x, y: m.y, vx: c * v, vy: -s * v, w: w, own: t, t: 0, wet: false, kid: true, hue: hue });
     for (let i = 0; i < 9; i++) fwSpark(m.x, m.y, c * (30 + FW_R() * 60) + (FW_R() - 0.5) * 40, -s * (30 + FW_R() * 60) + (FW_R() - 0.5) * 40, 0.3 + FW_R() * 0.3, fwPal(col), 0.3, i & 1);
     smoke(m.x, m.y, 1.5 + FW_R() * 1.5, 0.5 + FW_R() * 0.4, c * 10, -s * 10 - 4);
@@ -88,7 +88,7 @@
   // ---- the FINALE ----
   function fwCan(x, y, w, s) {                                            // the canister has landed: it sits up, and soon throws out its two partners
     let y0 = y; for (let q = 0; q < 30 && y0 > 6 && solid(cell(x, y0)); q++) y0--;   // up out of whatever it sank into
-    for (let q = 0; q < 6; q++) smoke(x + (rnd() - 0.5) * 8, y0, 2 + rnd() * 2, 0.6 + rnd() * 0.4, (rnd() - 0.5) * 14, -8 - rnd() * 8);
+    for (let q = 0; q < 6; q++) smoke(x + (vrnd() - 0.5) * 8, y0, 2 + vrnd() * 2, 0.6 + vrnd() * 0.4, (vrnd() - 0.5) * 14, -8 - vrnd() * 8);
     for (let q = 0; q < 8; q++) fwSpark(x, y0 - 2, (FW_R() - 0.5) * 60, -20 - FW_R() * 40, 0.3 + FW_R() * 0.2, FW_EMBER, 0.6, 0);
     const own = s ? s.own || null : null, by = s && s.by !== undefined ? s.by : undefined;
     const ev = [], OFF = [0.9, 1.5, 2.0], ORD = [1, 0, 2];               // the middle tube opens the show, then the left, then the right
@@ -156,7 +156,7 @@
   function fwRing(x, y, n, V, cols, life, drag, g, tr, gl, cr, hot, solidR) {   // n stars thrown out as from a sphere (thickest at the rim); solidR: all at the rim, a ring
     for (let i = 0; i < n; i++) {
       const a = (i + FW_R() * 0.7) / n * 6.283, u = FW_R() * 2 - 1, sp = V * (solidR ? 0.92 + FW_R() * 0.08 : Math.sqrt(1 - u * u) * (0.9 + FW_R() * 0.1)), col = cols[i % cols.length];
-      fwStar(x, y, Math.cos(a) * sp, Math.sin(a) * sp, life * (0.8 + FW_R() * 0.4), col, gl ? FW_GOLD : fwPal(col), drag, g, tr, gl, cr, hot);
+      fwStar(x, y, DM.cos(a) * sp, DM.sin(a) * sp, life * (0.8 + FW_R() * 0.4), col, gl ? FW_GOLD : fwPal(col), drag, g, tr, gl, cr, hot);
     }
   }
   function fwShow(x, y, kind, sz, col) {                                  // sz: 1 full size, less for the finale's and the impacts'
@@ -168,7 +168,7 @@
     if (kind === 'zap') { fwRing(x, y, 6, 60, FW_ICE, 0.35, 3, 0.1, 6, false, false, false); fwFl.push({ x: x, y: y, r: 4, t: 0, dur: 0.18, col: '#c8fbff', zap: 3 }); return; }
     const big = kind === 'big', R = big ? 1 : sz;
     if (kind === 'phos') {                                                // multicoloured peony round a white-gold glitter heart that crackles as it dies
-      const c0 = (rnd() * NEON.length) | 0, cols = [NEON[c0], NEON[(c0 + 2) % NEON.length], NEON[(c0 + 4) % NEON.length], '#ffffff'];
+      const c0 = (vrnd() * NEON.length) | 0, cols = [NEON[c0], NEON[(c0 + 2) % NEON.length], NEON[(c0 + 4) % NEON.length], '#ffffff'];
       fwRing(x, y, Math.round(40 * R), 150 * Math.sqrt(R), cols, 1.4, 2.2, 0.16, 4, false, false, false);
       fwRing(x, y, Math.round(10 * R), 70 * Math.sqrt(R), FW_GOLD, 1.7, 2, 0.12, 3, true, true, false);
       fwFl.push({ x: x, y: y, r: 7 * R + 3, t: 0, dur: 0.14, col: '#ffffff', cr: 1.15 });
@@ -182,7 +182,7 @@
       fwFl.push({ x: x, y: y, r: 10 * R + 4, t: 0, dur: 0.35, col: '#c8fbff', zap: 7, cr: 0.6 });
       light(x, y, Math.round(100 * R), 0.4); snd('shockblast');                 // SOUND: electric firework break (a sharp crack and a buzz)
     } else if (big) {                                                     // the grand finale: rings in three colours and a golden willow, crackling
-      const c0 = (rnd() * NEON.length) | 0; fwBig = true;
+      const c0 = (vrnd() * NEON.length) | 0; fwBig = true;
       fwRing(x, y, 40, 190, [NEON[c0], NEON[(c0 + 3) % NEON.length]], 1.8, 1.9, 0.14, 3, false, false, false, true);
       fwRing(x, y, 28, 120, [NEON[(c0 + 1) % NEON.length], '#ffffff'], 1.6, 2, 0.14, 3, false, false, false, true);
       fwRing(x, y, 30, 90, FW_GOLD, 2.6, 1.4, 0.3, 2, true, true, false);

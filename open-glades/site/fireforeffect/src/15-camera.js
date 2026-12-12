@@ -54,7 +54,7 @@
   }
   // the player's hand on the camera. dx, dy: a drag in page pixels. f: zoom by this factor about the page point px, py
   function camMove(dx, dy, f, px, py) {
-    if (state === 'menu' || state === 'shop' || state === 'over') return;
+    if (state === 'menu' || state === 'over' || ((state === 'shop' || state === 'util') && !mini)) return;   // the shop tucked away (mini): look round the new field
     camHold = true; camManT = performance.now();
     if (f && f !== 1) { const k0 = pxK(), wx = vx + px / k0, wy = vy + py / k0; zoom = zEff = clamp(zEff * f, 1, ZOOM_MAX); const k1 = pxK(); vx = wx - px / k1; vy = wy - py / k1; }
     const k = pxK(); vx -= dx / k; vy -= dy / k; syncCam();

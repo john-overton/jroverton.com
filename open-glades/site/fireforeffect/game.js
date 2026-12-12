@@ -160,9 +160,118 @@
   function barred(o) { return FREE && FREE_KIT.indexOf(o.id) < 0; }   // a weapon or piece of kit this edition does not sell
   function optOk(k, v) { return !FREE || !FREE_OPT[k] || FREE_OPT[k].indexOf(v) >= 0; }
   const KEY_OPTS = FREE ? 'ffe-opts-free' : 'ffe-opts', KEY_SETUP = FREE ? 'ffe-setup3-free' : 'ffe-setup3';   // each edition remembers its own setup
+  // ---------- the same sums on every browser ----------
+  // Math.sin, cos, atan2, exp, pow and the rest may differ in their last bits from one browser to the next (Chrome, Firefox and
+  // Safari each have their own, and every browser on an iPhone is Safari underneath), and a shot played out on two devices has to
+  // land on the same pixel on both. DM gives the same answers everywhere because it is made only of + - * / and Math.sqrt, floor,
+  // round and abs, which every browser must work out exactly alike (doubles, rounded to nearest): the angle is brought into a
+  // small range in fixed steps, then fixed polynomials (fdlibm's, the library most browsers' own Math began from) do the rest.
+  // Error about one part in 1e16, far finer than the game can see. Everything the battle itself works out uses DM: where shells
+  // fly, what they hit, how tanks, debris, aircraft and shields move. Pictures, the backdrop, sound and the menus keep Math.
+  const DM = (function () {
+    const abs = Math.abs, sqrt = Math.sqrt, floor = Math.floor, round = Math.round, PI = Math.PI;
+    // every power of two a double can hold, 2^-1074 to 2^1023, each made exactly by doubling or halving: P2[k + 1074] = 2^k
+    const P2 = new Array(2098); P2[1074] = 1; for (let k = 1075; k < 2098; k++) P2[k] = P2[k - 1] * 2; for (let k = 1073; k >= 0; k--) P2[k] = P2[k + 1] * 0.5;
+    // sin and cos: x = n * pi/2 + r, |r| <= pi/4, pi/2 split in three parts of 33 bits so that n * part is exact (for |n| < 2^20,
+    // that is |x| up to about 1.6 million; past that the answer is still the same everywhere, only less exact)
+    const IPIO2 = 6.36619772367581382433e-01, PIO2_1 = 1.57079632673412561417e+00, PIO2_2 = 6.07710050630396597660e-11, PIO2_3 = 2.02226624871116645580e-21, PIO2_3T = 8.47842766036889956997e-32;
+    const S1 = -1.66666666666666324348e-01, S2 = 8.33333333332248946124e-03, S3 = -1.98412698298579493134e-04, S4 = 2.75573137070700676789e-06, S5 = -2.50507602534068634195e-08, S6 = 1.58969099521155010221e-10;
+    const C1 = 4.16666666666666019037e-02, C2 = -1.38888888888741095749e-03, C3 = 2.48015872894767294178e-05, C4 = -2.75573143513906633035e-07, C5 = 2.08757232129817482790e-09, C6 = -1.13596475577881948265e-11;
+    let rr = 0, rq = 0;                                                    // the last reduction: the small angle and its quarter turn (0..3)
+    function reduce(x) {
+      if (abs(x) <= 0.7853981633974483) { rr = x; rq = 0; return; }
+      const n = round(x * IPIO2); rr = (((x - n * PIO2_1) - n * PIO2_2) - n * PIO2_3) - n * PIO2_3T; rq = n - 4 * floor(n / 4);
+    }
+    function ksin(x) { const z = x * x, w = z * z, r = S2 + z * (S3 + z * S4) + z * w * (S5 + z * S6); return x + z * x * (S1 + z * r); }
+    function kcos(x) { const z = x * x, w = z * z, r = z * (C1 + z * (C2 + z * C3)) + w * w * (C4 + z * (C5 + z * C6)), hz = 0.5 * z, v = 1 - hz; return v + (((1 - v) - hz) + z * r); }
+    function sin(x) { if (x !== x || abs(x) === Infinity) return NaN; if (x === 0) return x; reduce(x); return rq === 0 ? ksin(rr) : rq === 1 ? kcos(rr) : rq === 2 ? -ksin(rr) : -kcos(rr); }
+    function cos(x) { if (x !== x || abs(x) === Infinity) return NaN; reduce(x); return rq === 0 ? kcos(rr) : rq === 1 ? -ksin(rr) : rq === 2 ? -kcos(rr) : ksin(rr); }
+    function tan(x) { if (x !== x || abs(x) === Infinity) return NaN; if (x === 0) return x; reduce(x); const s = ksin(rr), c = kcos(rr); return rq & 1 ? -c / s : s / c; }
+    // atan: four fixed points (atan 0.5, 1, 1.5, infinity) and a polynomial for the rest
+    const AH = [4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00];
+    const AL = [2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17];
+    const T0 = 3.33333333333329318027e-01, T1 = -1.99999999998764832476e-01, T2 = 1.42857142725034663711e-01, T3 = -1.11111104054623557880e-01, T4 = 9.09088713343650656196e-02, T5 = -7.69187620504482999495e-02,
+      T6 = 6.66107313738753120669e-02, T7 = -5.83357013379057348645e-02, T8 = 4.97687799461593236017e-02, T9 = -3.65315727442169155270e-02, T10 = 1.62858201153657823623e-02;
+    function atan(x) {
+      if (x !== x) return x;
+      const neg = x < 0; let a = abs(x), id = -1;
+      if (a >= 7.378697629483821e19) return neg ? -(AH[3] + AL[3]) : AH[3] + AL[3];   // 2^66 and beyond: a quarter turn
+      if (a < 0.4375) { if (a < 7.450580596923828e-9) return x; a = x; }
+      else if (a < 1.1875) { if (a < 0.6875) { id = 0; a = (2 * a - 1) / (2 + a); } else { id = 1; a = (a - 1) / (a + 1); } }
+      else if (a < 2.4375) { id = 2; a = (a - 1.5) / (1 + 1.5 * a); }
+      else { id = 3; a = -1 / a; }
+      const z = a * a, w = z * z, s1 = z * (T0 + w * (T2 + w * (T4 + w * (T6 + w * (T8 + w * T10))))), s2 = w * (T1 + w * (T3 + w * (T5 + w * (T7 + w * T9))));
+      if (id < 0) return a - a * (s1 + s2);
+      const r = AH[id] - ((a * (s1 + s2) - AL[id]) - a); return neg ? -r : r;
+    }
+    const PI_LO = 1.2246467991473531772e-16, PIO2 = PI / 2, PIO4 = PI / 4;
+    function atan2(y, x) {
+      if (x !== x || y !== y) return NaN;
+      if (y === 0) return x > 0 || (x === 0 && 1 / x > 0) ? y : 1 / y > 0 ? PI : -PI;   // the signs of zero, as Math.atan2 has them
+      if (x === 0) return y > 0 ? PIO2 : -PIO2;
+      if (abs(x) === Infinity) { if (abs(y) === Infinity) return x > 0 ? (y > 0 ? PIO4 : -PIO4) : (y > 0 ? 3 * PIO4 : -3 * PIO4); return x > 0 ? (y > 0 ? 0 : -0) : (y > 0 ? PI : -PI); }
+      if (abs(y) === Infinity) return y > 0 ? PIO2 : -PIO2;
+      const z = atan(abs(y / x));
+      if (x > 0) return y > 0 ? z : -z;
+      return y > 0 ? PI - (z - PI_LO) : (z - PI_LO) - PI;
+    }
+    function asin(x) { return x === 0 ? x : atan2(x, sqrt((1 - x) * (1 + x))); }   // |x| > 1 gives NaN through the square root
+    function acos(x) { return atan2(sqrt((1 - x) * (1 + x)), x); }
+    // exp: x = k ln2 + r, |r| <= ln2 / 2, a rational function for e^r, then times 2^k from the table
+    const LN2HI = 6.93147180369123816490e-01, LN2LO = 1.90821492927058770002e-10, ILN2 = 1.44269504088896338700e+00;
+    const P1 = 1.66666666666666019037e-01, P2a = -2.77777777770155933842e-03, P3 = 6.61375632143793436117e-05, P4 = -1.65339022054652515390e-06, P5 = 4.13813679705723846039e-08;
+    function exp(x) {
+      if (x !== x) return x; if (x > 709.782712893384) return Infinity; if (x < -745.1332191019412) return 0;
+      if (abs(x) < 3.725290298461914e-9) return 1 + x;
+      const k = round(x * ILN2), hi = x - k * LN2HI, lo = k * LN2LO, r = hi - lo, t = r * r, c = r - t * (P1 + t * (P2a + t * (P3 + t * (P4 + t * P5)))), y = 1 - ((lo - (r * c) / (2 - c)) - hi);
+      return k > 1023 ? (y * 2) * P2[2097] : k < -1074 ? (y * P2[0]) * 0.5 : y * P2[k + 1074];
+    }
+    // log: x = 2^k * m, sqrt(1/2) < m <= sqrt(2) (k found in the table), then a polynomial in s = (m - 1) / (m + 1)
+    const L1 = 6.666666666666735130e-01, L2 = 3.999999999940941908e-01, L3 = 2.857142874366239149e-01, L4 = 2.222219843214978396e-01, L5 = 1.818357216161805012e-01, L6 = 1.531383769920937332e-01, L7 = 1.479819860511658591e-01;
+    function log(x) {
+      if (!(x > 0)) return x === 0 ? -Infinity : NaN;
+      if (x === Infinity) return x;
+      let lo = 0, hi = 2097; if (x >= 1 && x < 2) lo = hi = 1074; else if (x >= 2.3283064365386963e-10 && x < 4294967296) { lo = 1042; hi = 1105; }   // 2^-32 to 2^32: six steps, not eleven
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (P2[m] <= x) lo = m; else hi = m - 1; }
+      let k = lo - 1074, f = x / P2[lo]; if (f > 1.4142135623730951) { f *= 0.5; k++; } f -= 1;   // all exact
+      if (f === 0) return k * LN2HI + k * LN2LO;
+      const s = f / (2 + f), z = s * s, w = z * z, R = z * (L1 + w * (L3 + w * (L5 + w * L7))) + w * (L2 + w * (L4 + w * L6)), hf = 0.5 * f * f;
+      return k * LN2HI - ((hf - (s * (hf + R) + k * LN2LO)) - f);
+    }
+    function whole(b, e) { let r = 1; for (;;) { if (e % 2 === 1) r *= b; e = floor(e / 2); if (e === 0) return r; b *= b; } }   // b^e, e a whole number > 0
+    // pow: whole exponents by repeated squaring (exact where the answer fits), a half by the square root, the rest as exp(y log x)
+    function pow(x, y) {
+      if (y === 0) return 1;
+      if (x !== x || y !== y) return NaN;
+      if (y === 1) return x;
+      if (floor(y) === y && abs(y) < 9007199254740992) {
+        const r = whole(x, abs(y)); if (y > 0) return r;
+        return r !== 0 && abs(r) !== Infinity ? 1 / r : whole(1 / x, -y);  // a negative power: one over the positive one, unless that one is out of range
+      }
+      if (abs(y) === Infinity) { const a = abs(x); return a === 1 ? NaN : (a > 1) === (y > 0) ? Infinity : 0; }
+      if (x === 0 || x === -Infinity) return y > 0 ? (x === 0 ? 0 : Infinity) : (x === 0 ? Infinity : 0);   // (odd whole powers of -0 and -Infinity were above)
+      if (x === Infinity) return y > 0 ? Infinity : 0;
+      if (x < 0) return NaN;
+      if (y === 0.5) return sqrt(x);
+      return exp(y * log(x));
+    }
+    function hypot(a, b) {
+      a = abs(a); b = abs(b); if (a === Infinity || b === Infinity) return Infinity; if (a !== a || b !== b) return NaN;
+      const m = a > b ? a : b; if (m === 0) return 0;
+      if (m > 1e150 || m < 1e-150) { const p = a / m, q = b / m; return m * sqrt(p * p + q * q); }   // far out: scaled, so the squares neither overflow nor vanish
+      return sqrt(a * a + b * b);
+    }
+    return { sin: sin, cos: cos, tan: tan, atan: atan, atan2: atan2, asin: asin, acos: acos, exp: exp, log: log, pow: pow, hypot: hypot };
+  })();
   // ---------- helpers ----------
   function rngOf(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  const rnd = Math.random;
+  // Two dice. rnd is the shared one: every number the battle itself draws (terrain, tanks, shells, debris, water, mines, timers)
+  // comes from it, and its whole state is one 32-bit number (rngS) that a shot's start snapshot carries, so every device plays a
+  // shot out alike. vrnd is this device's own, for looks only (sparks, smoke, sayings, the camera's shake): how many of those
+  // a device makes may depend on its screen and frame rate, so they must never take numbers from rnd.
+  let rngS = (Math.random() * 4294967296) | 0;                          // offline: seeded here, once
+  function rnd() { const a = rngS = (rngS + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const vrnd = Math.random;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function abgr(hex, a) { const n = parseInt(hex.slice(1), 16); return (((a === undefined ? 255 : a) << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private mode */ } return null; }
@@ -373,7 +482,7 @@
     if (li === 0) {                                                       // the clock: the pendulum crosses once a second, a tick at each end
       const c = ROOM.clock, n = Math.floor(time), im = roomFrame('clock', Math.round((time % 2) * 4) % 8);
       if (im) cx.drawImage(im, ox + c.x, oy + c.y);
-      if (n !== roomWas.tick) { if (live && roomWas.tick >= 0) snd('clock'); roomWas.tick = n; }
+      if (n !== roomWas.tick) { if (live && roomWas.tick >= 0) snd('roomclock'); roomWas.tick = n; }
     } else {                                                              // granny: a breath to each snore, and the Zs drift off
       const g = ROOM.gran, P = 4.4, n = Math.floor(time / P), p = time / P - n, im = roomFrame('granny', p < 0.15 ? 1 : p < 0.42 ? 2 : p < 0.58 ? 3 : 0);
       if (n !== roomWas.snore) { if (live && roomWas.snore >= 0) snd('snore'); roomWas.snore = n; }
@@ -970,7 +1079,7 @@
         } else if (m === GOO) {                                            // runny jello or molten cheese: water's ways, only thick and slow (10b-water.js)
           if (cb === 0) { if (rnd() < 0.75) { G[b] = c; G[i] = 0; } mv++; continue; }
           if (mb === WATER) { if (rnd() < 0.3) { G[b] = c; G[i] = cb; } mv++; continue; }   // heavier than water: sinks through it
-          if (!JELLO && y > 0) { const up = G[i - W]; if ((up & 7) === WATER) { if (rnd() < 0.06) { G[i - W] = 0; if (rnd() < 0.4) steam(x, y - 1); } } else if (up === 0 && rnd() < 0.0012) gooWisp(x, y); }   // molten cheese boils off water and gives off a little heat
+          if (!JELLO && y > 0) { const up = G[i - W]; if ((up & 7) === WATER) { if (rnd() < 0.06) { G[i - W] = 0; if (vrnd() < 0.4) steam(x, y - 1); } } else if (up === 0 && vrnd() < 0.0012) gooWisp(x, y); }   // molten cheese boils off water and gives off a little heat
           if (rnd() < (JELLO ? 0.35 : 0.22)) {
             let d = rnd() < 0.5 ? 1 : -1, went = false;
             for (let t = 0; t < 2 && !went; t++, d = -d) for (let n = 1; n <= 3; n++) {
@@ -981,13 +1090,13 @@
           }
         } else if (m === FIRE) {
           fn++;
-          if (mb === WATER || (x > 0 && (G[i - 1] & 7) === WATER) || (x < W - 1 && (G[i + 1] & 7) === WATER) || (y > 0 && (G[i - W] & 7) === WATER)) { G[i] = 0; if (rnd() < 0.3) steam(x, y); continue; }
+          if (mb === WATER || (x > 0 && (G[i - 1] & 7) === WATER) || (x < W - 1 && (G[i + 1] & 7) === WATER) || (y > 0 && (G[i - W] & 7) === WATER)) { G[i] = 0; if (vrnd() < 0.3) steam(x, y); continue; }
           let f = c;
           if (rnd() < 0.034) { const left = (c >> 3) - 1; if (left < 0) { G[i] = 0; continue; } f = FIRE | left << 3; G[i] = f; }
           if (cb === 0) { G[b] = f; G[i] = 0; mv++; continue; }
           if (FIRM && rnd() < (JELLO ? 0.12 : 0.05)) melt(i, x);              // napalm runs jello in a moment, and slowly melts cheese
           if (rnd() < 0.03) { if (mb === DIRT || mb === LOOSE) G[b] = mb | SCORCH << 3; else if (mb === MUD) G[b] = DIRT | SCORCH << 3; }   // scorches earth, bakes mud dry
-          if (y > 0 && G[i - W] === 0 && rnd() < 0.02) flame(x, y);
+          if (y > 0 && G[i - W] === 0 && vrnd() < 0.02) flame(x, y);
           let d = rnd() < 0.5 ? 1 : -1, went = false;
           for (let t = 0; t < 2 && !went; t++, d = -d) for (let n = 1; n <= 10; n++) {
             const nx = x + d * n; if (nx < 0 || nx >= W) break;
@@ -1050,7 +1159,7 @@
     if (!cityBld[px]) return;
     for (let py = 0, y1 = cityStreet[px], n = 0; py < y1; py++) {
       const i = py * W + px, c = G[i]; if (c !== LIT && c !== GLASS) continue;
-      G[i] = 0; if (++n % 5 === 0 && smokes.length < 400) puff(px, py, 2 + rnd() * 3, 1.2 + rnd() * 1.6, dir * (20 + rnd() * 36), -3 - rnd() * 8, rnd() * 0.12, rnd() < 0.5 ? '#9a968c' : '#6e6a66');
+      G[i] = 0; if (++n % 5 === 0 && smokes.length < 400) puff(px, py, 2 + vrnd() * 3, 1.2 + vrnd() * 1.6, dir * (20 + vrnd() * 36), -3 - vrnd() * 8, vrnd() * 0.12, vrnd() < 0.5 ? '#9a968c' : '#6e6a66');
     }
   }
   function erodeColumn(px, dir, k) {                                      // k: 1 at the fireball's edge, falling to 0 where the wave gives out
@@ -1061,7 +1170,7 @@
       if (G[i - 1] !== 0 && G[i + 1] !== 0 && G[i - W] !== 0 && G[i + W] !== 0) continue;   // only what faces an opening
       const q = rnd(); if (q < pGo) gone.push(i); else if (q < pGo + 0.5) G[i] = DIRT | 7 << 3;
     }
-    for (let n = 0; n < gone.length; n++) { G[gone[n]] = 0; if (n % 4 === 0 && smokes.length < 420) puff(px, (gone[n] / W) | 0, 2 + rnd() * 2.5, 1 + rnd() * 1.4, dir * (14 + rnd() * 26), -2 - rnd() * 7, rnd() * 0.2, '#8a867c'); }
+    for (let n = 0; n < gone.length; n++) { G[gone[n]] = 0; if (n % 4 === 0 && smokes.length < 420) puff(px, (gone[n] / W) | 0, 2 + vrnd() * 2.5, 1 + vrnd() * 1.4, dir * (14 + vrnd() * 26), -2 - vrnd() * 7, vrnd() * 0.2, '#8a867c'); }
   }
   function updateShocks() {
     for (let k = shocks.length - 1; k >= 0; k--) {
@@ -1124,8 +1233,8 @@
   function ember(x, y, vx, vy, life, g) { if (sparks.length < 900) sparks.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, hot: true, g: g === undefined ? 1 : g }); }
   function smoke(x, y, r, life, vx, vy, wait, hot) { if (smokes.length < 440) smokes.push({ x: x, y: y, vx: vx || 0, vy: vy || 0, r: r, life: life, max: life, wait: wait || 0, hot: !!hot }); }
   function light(x, y, r, dur, k) { lights.push({ x: x, y: y, r: r, t: 0, dur: dur, k: k || 1 }); }
-  function flame(x, y) { if (rnd() < 0.7) ember(x + 0.5, y - 1, (rnd() - 0.5) * 12, -14 - rnd() * 22, 0.25 + rnd() * 0.45, -0.12); else smoke(x, y - 2, 1.5 + rnd() * 1.5, 0.8 + rnd() * 0.8, 0, -8); }
-  function steam(x, y) { sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 14, vy: -18 - rnd() * 20, life: 0.5 + rnd() * 0.5, col: '#e8f4ff', g: -0.05 }); if (rnd() < 0.2) snd('steam'); }
+  function flame(x, y) { if (vrnd() < 0.7) ember(x + 0.5, y - 1, (vrnd() - 0.5) * 12, -14 - vrnd() * 22, 0.25 + vrnd() * 0.45, -0.12); else smoke(x, y - 2, 1.5 + vrnd() * 1.5, 0.8 + vrnd() * 0.8, 0, -8); }
+  function steam(x, y) { sparks.push({ x: x, y: y, vx: (vrnd() - 0.5) * 14, vy: -18 - vrnd() * 20, life: 0.5 + vrnd() * 0.5, col: '#e8f4ff', g: -0.05 }); if (vrnd() < 0.2) snd('steam'); }
   let beams = [], bullets = [], discoN = 0, mines = [], strikes = [], planes = [], cones = [], balls = [], salvos = [];
   function puff(x, y, r, life, vx, vy, wait, col) { smoke(x, y, r, life, vx, vy, wait); if (smokes.length) smokes[smokes.length - 1].col = col; }
   const HEAT = ['#5a4660', '#d8483e', '#ff9a3c', '#ffe27a', '#ffffff'];
@@ -1140,8 +1249,9 @@
   // 'flight' and one 'settle' for the lot), the shooters are paid, and the next volley's planning begins.
   // On one device the humans plan one after another: cur is whoever is setting a shot, and FIRE locks it in (READY). SYNCHRONOUS
   // gives each of them the fire clock. Computer tanks plan with plan()/aiKit, one a tick. Online the host runs the volley: each
-  // device plans its own tank at the same time and sends {k:'plan'}; the host (one shared clock) sends {k:'volley'} and everyone
-  // fires it (the others as a ghost); the host's snapshot then sets everyone straight, as after any turn.
+  // device plans its own tank at the same time and sends {k:'plan'} (an item is asked of the host: netItem, 21-online-play.js); the
+  // host (one shared clock) sends {k:'volley'} with its start snapshot, every device plays the volley out from that, and the host's
+  // sync then says how it ended and who plans next, as after any turn.
   // Credit: with several shooters at once, `blame` (and with it kills and the bounty pot) is set wherever damage is done, from
   // whatever did it (cred: a shot's by or own, a strike's, a dig's, a storm's...); each shooter keeps its own pot (t.vpot) until
   // the volley is paid.
@@ -1154,7 +1264,7 @@
   function seqClockStep() {                                               // every tick of an aim; at zero the tank fires as it is set, as if FIRE was pressed
     const was = Math.ceil(turnClk); turnClk = Math.max(0, turnClk - DT); const now = Math.ceil(turnClk);
     if (now !== was) { hudDirty = true; if (now <= 3 && now > 0) snd('clock'); }
-    if (turnClk <= 0) { turnClk = -1; closePicker(); fire(); }
+    if (turnClk <= 0) { turnClk = -1; closePicker(); fire(true); }
   }
   function volMode() { return opts.fire === 'sync' || (opts.fire === 'team' && opts.teams === 'on'); }   // BY TEAM without teams is SEQUENTIAL
   function netCur() { return vol ? NET.host : netAuth(cur); }            // who runs what is happening now: the host, for the whole of a volley
@@ -1172,7 +1282,7 @@
   function volStart(nv) {
     if (cityOut === 1 && outBack === null) outBack = time + 3;           // the city's power comes back three seconds into the volley after a nuclear burst
     el('dial-move').classList.add('shut'); hits = []; deathFocus = null; camHold = false; portals.length = 0;
-    state = 'aim'; blame = null; ai = null; pot = null; closePicker(); NET.ready = false;
+    state = 'aim'; blame = null; ai = null; pot = null; closePicker();
     for (let i = 0; i < tanks.length; i++) tanks[i].vpot = null;
     const first = !vol, prev = vol ? vol.side : null, off = []; let grp, side = null, n = vol ? vol.n + 1 : 1;
     if (nv) {
@@ -1187,12 +1297,12 @@
         grp = live.filter(function (t) { return t.side === side; });
       } else { grp = live; if (!first) wind = clamp(wind + Math.round((rnd() - 0.5) * 8), -10, 10); }   // once a volley: everyone has had a shot
       grp = grp.filter(function (t) {
-        if (t.pd) { t.pd = null; hudDirty = true; }                       // point defence lasts to the tank's own next shot (12c-shields.js)
+        if (t.pd) { if (t.pd.pre) t.pd.pre = false; else { t.pd = null; hudDirty = true; } }   // point defence lasts to the tank's own next shot (12c-shields.js); armed before the round (pre), to the one after
         if (!t.emp) return true;
         t.emp = 0; off.push(t); return false;                             // knocked offline by an EMP: it sits this volley out (11c-emp-portal.js)
       });
     }
-    off.forEach(function (t) { for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 26, y: t.y - 4 - rnd() * 12, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 40, life: 0.3 + rnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 }); });
+    off.forEach(function (t) { for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 26, y: t.y - 4 - vrnd() * 12, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 40, life: 0.3 + vrnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 }); });
     grp.forEach(function (t) { if (t.beacon && t.beacon.spent) t.beacon = null; if (t.ammo[t.w] <= 0) t.w = 0; });   // a beacon lasts for the one shot after the tracer
     vol = { ph: 'plan', n: n, side: side, grp: grp, off: off.map(function (t) { return t.id; }), plans: {}, q: [], fq: [], clk: -1, cpuT: 0.3, gap: 0, t: 0, ghost: false, sig: '' };
     if (nv) { (nv.rdy || []).forEach(function (id) { const t = volById(id); if (t) vol.plans[id] = { a: t.a, p: t.p, w: t.w, ready: true }; }); }
@@ -1214,7 +1324,7 @@
   }
   // FIRE in a volley's planning: the shot is locked in (and the next human on this device has the controls)
   function volReady() {
-    if (!vol || vol.ph !== 'plan' || state !== 'aim' || paused) return;
+    if (!vol || vol.ph !== 'plan' || state !== 'aim' || paused || goReq) return;
     const t = tanks[cur]; if (!t || locked(t)) return;
     vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true }; closePicker(); snd('arm'); say(t, 'READY', ''); hudDirty = true;
     if (NET.on) netSend({ k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: true });
@@ -1246,11 +1356,13 @@
   }
   function volPlanCpu(t) { aiKit(t); const P = airPlan(t, plan(t)); vol.plans[t.id] = { a: P.a, p: P.p, w: P.w, ready: true }; t.w = P.w; hudDirty = true; }
   // the host (or the one device) has every plan it is going to get: fire the volley, and tell the others to
+  // (it goes at the top of the next step, with the start snapshot: goRun, 21-online-play.js). A gun out of the planned shell fires
+  // its plain shell, settled here so that the list everyone fires says so
   function volGo() {
+    if (goReq) return;
     vol.grp.forEach(function (t) { if (t.alive && t.cpu && !vol.plans[t.id] && (!NET.on || NET.host)) volPlanCpu(t); });
-    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || t; return { id: t.id, a: P.a, p: P.p, w: P.w, x: t.x, y: t.y }; });
-    if (NET.on && NET.host) netSend({ k: 'volley', n: vol.n, plans: list });
-    volFire(list);
+    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || t, w = clamp(P.w | 0, 0, WEAPONS.length - 1); return { id: t.id, a: P.a, p: P.p, w: t.ammo[w] > 0 ? w : 0, x: t.x, y: t.y }; });
+    goReq = { k: 'volley', list: list };
   }
   // every gun in the list goes, left to right, VOL_GAP ticks apart; ghost: a client playing back the host's volley
   function volFire(list, ghost) {
@@ -1262,7 +1374,7 @@
       vol.fq.push(t);
     });
     vol.fq.sort(function (a, b) { return a.x - b.x; });
-    if (vol.fq.length) { state = 'flight'; NET.ready = false; } else { state = 'settle'; stT = 0; quiet = 0; }
+    if (vol.fq.length) state = 'flight'; else { state = 'settle'; stT = 0; quiet = 0; }
     hudDirty = true; bannerT = 0; el('banner').classList.remove('on');
   }
   function volShoot(t) {                                                  // one gun of the volley: its own pot, its own credit
@@ -1353,7 +1465,7 @@
     drawSetup();
   }
   // ---------- game state ----------
-  let state = 'menu';              // menu | aim | flight | settle | over
+  let state = 'menu';              // menu | shop | util | aim | flight | settle | over  (shop, util: the new field waits under the cards)
   let hpShow = null, cooks = [];                                          // the tank whose health bar is up (tapped); what is still to go off in a dead tank
   let tanks = [], cur = 0, wind = 0, shots = [], grains = [], sparks = [], booms = [], floats = [];
   let again = false, ambSet = null;
@@ -1379,7 +1491,7 @@
   const COMBO = ['', '', 'DOUBLE TAP!', 'TRIPLE THREAT!', 'QUAD DAMAGE!', 'FIVE-FINGER DISCOUNT!', 'SIX PACK!', 'LUCKY SEVEN!'];
   let says = [], pot = null;
   function say(t, text, kind) { for (let i = says.length - 1; i >= 0; i--) if (says[i].tank === t && says[i].kind === kind) says.splice(i, 1); says.push({ tank: t, x: t.x, y: t.y, text: text, kind: kind || '', col: kind === 'pay' ? '' : t.team.lite, t: 0, dur: kind === 'pay' ? 3 : 2.4 }); }
-  function pick(list) { return list[(rnd() * list.length) | 0]; }
+  function pick(list) { return list[(vrnd() * list.length) | 0]; }   // sayings and scenery: looks only, so off the shared dice
   // a shot is paid when it has finished: damage and kills, times the number of enemy tanks it hurt
   function payPot() {
     const p = pot; pot = null; if (!p || !p.sum) return;
@@ -1392,8 +1504,22 @@
   function sidesAlive() { const seen = []; for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && seen.indexOf(tanks[i].side) < 0) seen.push(tanks[i].side); return seen.length; }
 
   function surfaceAt(x) { for (let y = 0; y < H; y++) if (solid(G[y * W + x])) return y; return H - 1; }
+  // RANDOM BIOME in a game: the biomes of the rounds before, newest last, so that none comes back within four rounds. With five or
+  // fewer ticked (22-menu.js, bioOn) the window is one less than there are, so the same one still never comes twice running.
+  let bioHist = [];
+  function bioRoll() {
+    let pool = BIOME_ROLL.filter(function (k) { return bioOn(k); });   // the grassland is in BIOME_ROLL twice, and keeps that weight
+    if (!pool.length) pool = BIOME_ROLL;
+    const many = pool.filter(function (k, i) { return pool.indexOf(k) === i; }).length, n = Math.min(4, many - 1), recent = n > 0 ? bioHist.slice(-n) : [];
+    let left = pool.filter(function (k) { return recent.indexOf(k) < 0; });
+    if (!left.length) left = pool;
+    const key = left[(rnd() * left.length) | 0];
+    bioHist.push(key); if (bioHist.length > 8) bioHist.shift();
+    return key;
+  }
   function rollEnv() {
-    const key = opts.biome === 'random' ? BIOME_ROLL[(rnd() * BIOME_ROLL.length) | 0] : opts.biome, b = BIOMES[key];
+    if (round <= 1) bioHist = [];                                       // a new game (round 1) starts the history afresh; round 0 is the menu's own scene, which rolls freely
+    const key = opts.biome !== 'random' ? opts.biome : round < 1 ? BIOME_ROLL[(rnd() * BIOME_ROLL.length) | 0] : bioRoll(), b = BIOMES[key];
     const weather = b.weather[(rnd() * b.weather.length) | 0], times = b.times || ['dawn', 'day', 'dusk', 'night'], time = times[(rnd() * times.length) | 0];
     const sky = b.sky === 'space' || b.sky === 'orbit' ? b.sky : (weather === 'rain' || weather === 'storm') ? 'storm' : weather === 'meteor' && !b.sky ? 'night' : b.sky && time !== 'night' ? b.sky : time === 'night' && b.nightSky ? b.nightSky : time;
     ENV = { key: key, b: b, time: sky === 'night' || sky === 'marsnight' ? 'night' : time, weather: weather, sky: sky };
@@ -1410,10 +1536,13 @@
     generate((Math.random() * 1e9) | 0);
   }
   function envLabel() { return ENV.b.name + (ENV.sky === 'night' || ENV.sky === 'marsnight' ? ' \u00B7 NIGHT' : ENV.time === 'dawn' && ENV.sky === 'dawn' ? ' \u00B7 DAWN' : '') + (WEATHER[ENV.weather] && !ENV.b.like ? ' \u00B7 ' + WEATHER[ENV.weather] : '') + (ENV.g !== 1 ? ' \u00B7 ' + Math.round(ENV.g * 100) + '% G' : '') + (WALL !== 'out' ? ' \u00B7 ' + WALL.toUpperCase() + ' WALLS' : ''); }
-  function newMatch() {
+  // A new round's field, rolled before the shop opens over it (nextRound): the biome and weather, the ground, where every tank
+  // stands, the wind. Nothing on it moves until the round starts (roundGo): step() holds still through the shop and the utility phase.
+  function newField() {
     rollEnv();
     generate((Math.random() * 1e9) | 0);
-    const order = players.slice().sort(function () { return rnd() - 0.5; }), slot = (W - 90) / order.length;
+    const order = players.slice(), slot = (W - 90) / order.length;
+    for (let i = order.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0, q = order[i]; order[i] = order[j]; order[j] = q; }   // shuffled where they stand: a fair shuffle that draws the same numbers in every browser (a random sort order does not)
     tanks = [];
     order.forEach(function (pl, k) {
       const id = pl.id; pl.fuel = Math.max(pl.fuel, 25);
@@ -1433,17 +1562,21 @@
         burn: 0, trace: null, beacon: null, ammo: pl.ammo });
     });
     tanks.sort(function (a, b) { return a.id - b.id; });
-    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = []; screens.length = 0;   // screens: smoke lasts the round (12d-smoke.js)
+    fieldClear();
     wind =Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
-    buildTankHud(); if (volMode()) volStart(); else beginTurn(0); camReset(); snd('start'); amb();   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js)
-    el('env').textContent = envLabel();
+    buildTankHud(); camReset(); el('env').textContent = envLabel();
+  }
+  // nothing of the last round's battle is left on a new field (a client does this too, when the host's field comes: fieldIn)
+  function fieldClear() {
+    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = []; screens.length = 0;   // screens: smoke lasts the round (12d-smoke.js)
+    sfw.length = 0; dfRays.length = 0; digs.length = 0; portals.length = 0; fws.length = 0; fwStars.length = 0; geysers = []; drops = []; storms = []; eRods = []; eNets = []; pdFx = []; meltDone = false; fsStop();   // whatever was still going off over the scoreboard
   }
   function beginTurn(i, fromNet) {
     if (cityOut === 1 && outBack === null) outBack = time + 3;           // the city's power comes back three seconds into the turn after a nuclear burst
     el('dial-move').classList.add('shut'); hits = []; deathFocus = null; camHold = false;                                                      // a new turn: the camera goes to whoever is up, at whatever zoom is set
     const wasAuth = NET.on && !fromNet && netAuth(cur); turnClk = -1;                  // whoever ran the turn that just ended tells the others how it came out
     cur = i; state = 'aim'; blame = null; const t = tanks[cur];
-    if (t.pd) { t.pd = null; hudDirty = true; }                          // point defence lasts a round: to the tank's own next turn (12c-shields.js)
+    if (t.pd && !fromNet) { if (t.pd.pre) t.pd.pre = false; else { t.pd = null; hudDirty = true; } }   // point defence lasts a round: to the tank's own next turn (12c-shields.js); armed before the round (pre), to the one after (online the sync already says)
     if (empTurn(t, wasAuth)) return;                                      // knocked offline by an EMP: this turn passes (11c-emp-portal.js)
     if (t.beacon && t.beacon.spent) t.beacon = null;                     // a beacon lasts for the one shot after the tracer
     if (t.ammo[t.w] <= 0) t.w = 0;
@@ -1496,7 +1629,7 @@
     const m = muzzle(t), n = w.salvo - sv.left, rad = Math.PI / 180; let a = t.a * rad, v;
     if (w.bolt) { a += (rnd() - 0.5) * w.spread * rad; v = w.speed; }    // famously inaccurate, and the trigger does not care about the power dial
     else { if (w.fan) a += (rnd() - 0.5) * w.fan * rad; v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * (w.rocket ? 0.05 : 0.02)); }
-    const c = Math.cos(a), s = Math.sin(a), sh = { x: m.x, y: m.y, vx: c * v, vy: -s * v, w: w, own: t, t: 0, wet: false, kid: true };
+    const c = DM.cos(a), s = DM.sin(a), sh = { x: m.x, y: m.y, vx: c * v, vy: -s * v, w: w, own: t, t: 0, wet: false, kid: true };
     if (w.bolt) { sh.jet = true; sh.range = W * w.range; sh.run = 0; }
     shots.push(sh);
     if (w.rocket) {                                                       // a back-blast out of the rear of the tube, a lick of flame out of the front
@@ -1520,7 +1653,7 @@
     const rad = Math.PI / 180;
     for (let i = 0; i < w.pellets; i++) {
       const a = (t.a + (rnd() - 0.5) * w.spread) * rad, v = w.speed * (0.95 + rnd() * 0.1);
-      shots.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w: w, own: t, t: 0, wet: false, kid: true, jet: true, drop: w.drop || 0, range: W * w.range, run: 0 });
+      shots.push({ x: m.x, y: m.y, vx: DM.cos(a) * v, vy: -DM.sin(a) * v, w: w, own: t, t: 0, wet: false, kid: true, jet: true, drop: w.drop || 0, range: W * w.range, run: 0 });
     }
     for (let i = 0; i < 14; i++) ember(m.x, m.y, m.c * (60 + DF_R() * 110) + (DF_R() - 0.5) * 50, -m.s * (60 + DF_R() * 110) + (DF_R() - 0.5) * 50, 0.12 + DF_R() * 0.18, 0.2);
     for (let i = 0; i < 4; i++) smoke(m.x + m.c * i * 3, m.y - m.s * i * 3, 2 + DF_R() * 2, 0.5 + DF_R() * 0.4, m.c * (20 - i * 4), -m.s * (20 - i * 4) - 4, i * 0.03);
@@ -1563,9 +1696,9 @@
       const wet = dfWet(s.x, s.y, w.r + 4), sm0 = smokes.length;
       burst(s.x, s.y, w, s); smokes.length = Math.min(smokes.length, sm0);   // plasma burns clean: no smoke off it
       if (wet) { dfBoil(x, y, Math.round(w.r * 0.6)); for (let k = 0; k < 26; k++) steam(x + (DF_R() - 0.5) * w.r * 1.6, y - DF_R() * w.r * 0.6); }   // but water it touches goes up as steam
-      for (let k = 0; k < 24; k++) { const a = DF_R() * 6.283, v = 40 + DF_R() * 110; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.3 + DF_R() * 0.4, col: k % 3 ? '#4ff0ff' : '#ffffff', g: 0.4 }); }
+      for (let k = 0; k < 24; k++) { const a = DF_R() * 6.283, v = 40 + DF_R() * 110; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 20, life: 0.3 + DF_R() * 0.4, col: k % 3 ? '#4ff0ff' : '#ffffff', g: 0.4 }); }
       light(x, y, 60, 0.3, 1); snd('pboom');                              // the bang has a crackle of electric shock on top
-      for (let k = 0; k < 7; k++) { const a = DF_R() * 6.283, v = 10 + DF_R() * 22; epFx.push({ kind: 'pz', x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 8, r: 4 + DF_R() * 4, s: DF_R() * 9, t0: time, dur: 0.8 + DF_R() * 0.7 }); }   // little charged clouds drift out of it, arcing (drawn in 11c-emp-portal.js)
+      for (let k = 0; k < 7; k++) { const a = DF_R() * 6.283, v = 10 + DF_R() * 22; epFx.push({ kind: 'pz', x: x + DM.cos(a) * 4, y: y + DM.sin(a) * 4, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 8, r: 4 + DF_R() * 4, s: DF_R() * 9, t0: time, dur: 0.8 + DF_R() * 0.7 }); }   // little charged clouds drift out of it, arcing (drawn in 11c-emp-portal.js)
       return;
     }
     if (w.ray) { burst(s.x, s.y, DF_ZAP, s); return; }                   // a mini ion gun thrown out of a burning tank just pops
@@ -1582,7 +1715,7 @@
       for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) {
         const px = x + dx, py = y + dy, d2 = dx * dx + dy * dy; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR || d2 > (r + 1) * (r + 1)) continue;
         const i = py * W + px, c = G[i], m = c & 7; if (m === AIR || m === WATER || m === FIRE) continue;
-        if (m === ROCK || d2 > r2) { if (m !== MUD && DF_R() < 0.6) G[i] = m | SCORCH << 3; continue; }
+        if (m === ROCK || d2 > r2) { if (m !== MUD && rnd() < 0.6) G[i] = m | SCORCH << 3; continue; }
         G[i] = 0; if (rnd() < 0.15) throwGrain(px, py, LOOSE | (c & 0x38), x, y, 60);
       }
     }
@@ -1681,12 +1814,12 @@
   // the computer with a shotgun or a blaster: lay it straight on the target if a pellet would get there; null if none would (out of range, or behind a hill)
   function dfAim(t, wi, foe, A) {
     const w = WEAPONS[wi]; if (!w.pellets && !w.bolt) return null;
-    const keep = t.a, mz = muzzle(t), ok = [], range = W * w.range; let a0 = Math.atan2(-((foe.y - 6) - mz.y), foe.x - mz.x) * 180 / Math.PI;
+    const keep = t.a, mz = muzzle(t), ok = [], range = W * w.range; let a0 = DM.atan2(-((foe.y - 6) - mz.y), foe.x - mz.x) * 180 / Math.PI;
     if (a0 < -90) a0 += 360; a0 = clamp(a0, 0, 180);                     // the barrel cannot dip below level: try the flattest it has
     for (let a = Math.round(a0) - 12; a <= Math.round(a0) + 12; a++) {
       if (a < 0 || a > 180) continue;
       t.a = a; const m = muzzle(t); t.a = keep;
-      const r = a * Math.PI / 180, s = { x: m.x, y: m.y, vx: Math.cos(r) * w.speed, vy: -Math.sin(r) * w.speed, own: t, t: 0, jet: true }; let run = 0;
+      const r = a * Math.PI / 180, s = { x: m.x, y: m.y, vx: DM.cos(r) * w.speed, vy: -DM.sin(r) * w.speed, own: t, t: 0, jet: true }; let run = 0;
       for (let k = 0; k < 400; k++) {
         if (w.drop) s.vy += GRAV * DT * w.drop; run += Math.sqrt(s.vx * s.vx + s.vy * s.vy) * DT; if (run > range) break;
         const q = stepShot(s, false); if (q === 1 && hitsTank(s.x, s.y, s) === foe) ok.push(a); if (q) break;
@@ -1707,10 +1840,10 @@
     const n = s.w.mirv;
     for (let k = 0; k < n; k++) {
       const a = (k / (n - 1) - 0.5) * 20 * Math.PI / 180, v = 210 + ((k * 3) % n) * 10;   // evenly over 5 degrees either side of straight down, driven down hard so the wind only nudges them; a little apart in speed so they do not all land on one tick
-      shots.push({ x: s.x, y: s.y + 2, vx: Math.sin(a) * v, vy: Math.cos(a) * v, w: s.w, own: s.own, t: 1, kid: true, wet: false });   // none of the bus's sideways speed: they fall under the split
+      shots.push({ x: s.x, y: s.y + 2, vx: DM.sin(a) * v, vy: DM.cos(a) * v, w: s.w, own: s.own, t: 1, kid: true, wet: false });   // none of the bus's sideways speed: they fall under the split
     }
-    for (let k = 0; k < 16; k++) ember(s.x, s.y, (rnd() - 0.5) * 110, (rnd() - 0.5) * 80 - 10, 0.25 + rnd() * 0.25, 0.3);
-    for (let k = 0; k < 8; k++) sparks.push({ x: s.x, y: s.y, vx: (rnd() - 0.5) * 140, vy: -rnd() * 60, life: 0.3 + rnd() * 0.2, col: k & 1 ? '#ffffff' : '#d8dce8', g: 0.4 });   // the shroud and the bus kicked apart
+    for (let k = 0; k < 16; k++) ember(s.x, s.y, (vrnd() - 0.5) * 110, (vrnd() - 0.5) * 80 - 10, 0.25 + vrnd() * 0.25, 0.3);
+    for (let k = 0; k < 8; k++) sparks.push({ x: s.x, y: s.y, vx: (vrnd() - 0.5) * 140, vy: -vrnd() * 60, life: 0.3 + vrnd() * 0.2, col: k & 1 ? '#ffffff' : '#d8dce8', g: 0.4 });   // the shroud and the bus kicked apart
     smoke(s.x, s.y, 3, 0.7, s.vx * 0.2, -4); smoke(s.x - 3, s.y, 2, 0.5, s.vx * 0.15 - 8, -2); smoke(s.x + 3, s.y, 2, 0.5, s.vx * 0.15 + 8, -2);
     booms.push({ x: s.x, y: s.y, r: 5, t: 0, kind: 'fire', dur: 0.3 }); light(s.x, s.y, 40, 0.2);
     if (state === 'flight' && hits.length < 80) hits.push(Math.round(s.x), Math.round(s.y));   // keep the split in view while the warheads come down
@@ -1721,7 +1854,7 @@
     let y0 = y - 4; for (let k = 0; k < 24 && y0 > 6 && solid(cell(x, y0)); k++) y0--;   // up out of whatever it sank into (jello)
     const k = w.dmg / (Object.getPrototypeOf(w).dmg || w.dmg);           // WEAPON SCALE: scaleW hands over a child of the weapon with its damage scaled
     sfw.push({ k: 'can', x: x, y: y0, y0: y0, t: 0, top: SFW_RISE, x0: x, n: w.skeet, dmg: (w.slug || 12) * k, spin: 0, own: cred(s) });
-    for (let q = 0; q < 6; q++) smoke(x + (rnd() - 0.5) * 6, y0, 2 + rnd() * 2, 0.6 + rnd() * 0.4, (rnd() - 0.5) * 14, -14 - rnd() * 8);
+    for (let q = 0; q < 6; q++) smoke(x + (vrnd() - 0.5) * 6, y0, 2 + vrnd() * 2, 0.6 + vrnd() * 0.4, (vrnd() - 0.5) * 14, -14 - vrnd() * 8);
     light(x, y0, 24, 0.15); snd('pop');                              // SOUND: canister pop (a dull kick-charge thump as the canister is thrown up)
   }
   function sfwTargets(x0) {                                               // living tanks within reach of the impact, nearest first
@@ -1736,10 +1869,10 @@
       const i = py * W + px, m = G[i] & 7; if (m !== DIRT && m !== LOOSE && m !== MUD) continue;
       if (d2 <= 4) G[i] = 0; else if (m !== MUD && rnd() < 0.7) G[i] = m | SCORCH << 3;
     }
-    for (let q = 0; q < 5; q++) sparks.push({ x: x, y: y - 1, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 50, life: 0.3 + rnd() * 0.2, col: q & 1 ? '#c9a070' : '#e08a4a', g: 1 });
+    for (let q = 0; q < 5; q++) sparks.push({ x: x, y: y - 1, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 50, life: 0.3 + vrnd() * 0.2, col: q & 1 ? '#c9a070' : '#e08a4a', g: 1 });
   }
   function sfwHit(x, y) {                                                 // a slug strikes: a small burst of copper sparks
-    for (let q = 0; q < 8; q++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 110, vy: -15 - rnd() * 70, life: 0.25 + rnd() * 0.25, col: q % 3 ? '#ff9a3c' : '#ffe2b0', g: 0.8 });
+    for (let q = 0; q < 8; q++) sparks.push({ x: x, y: y, vx: (vrnd() - 0.5) * 110, vy: -15 - vrnd() * 70, life: 0.25 + vrnd() * 0.25, col: q % 3 ? '#ff9a3c' : '#ffe2b0', g: 0.8 });
     light(x, y, 16, 0.12); if (state === 'flight' && hits.length < 80) hits.push(Math.round(x), Math.round(y));
   }
   function updateSfw() {
@@ -1748,9 +1881,9 @@
       if (o.k === 'can') {                                                // up it goes, spinning faster and faster
         o.spin += DT * (6 + o.t * 40);
         if (o.t < 0.7) {
-          const e = 1 - Math.pow(1 - o.t / 0.7, 2.2), ny = o.y0 - o.top * e;
+          const e = 1 - DM.pow(1 - o.t / 0.7, 2.2), ny = o.y0 - o.top * e;
           if (ny < 6 || solid(cell(Math.round(o.x), Math.round(ny) - 4))) o.top = o.y0 - o.y; else o.y = ny;   // stops under an overhang
-          if (tickN % 2 === 0) sparks.push({ x: o.x + (rnd() - 0.5) * 2, y: o.y + 4, vx: (rnd() - 0.5) * 10, vy: 20 + rnd() * 20, life: 0.3, col: '#d8d2e8', g: 0 });
+          if (tickN % 2 === 0) sparks.push({ x: o.x + (vrnd() - 0.5) * 2, y: o.y + 4, vx: (vrnd() - 0.5) * 10, vy: 20 + vrnd() * 20, life: 0.3, col: '#d8d2e8', g: 0 });
           continue;
         }
         if (o.t < 0.9) { if (tickN % 4 === 0) snd('whirr'); continue; }   // SOUND: spin whirr (a rising rotor whine as the canister spins up at the top)
@@ -1758,9 +1891,9 @@
         const T = sfwTargets(o.x0);
         for (let k = 0; k < o.n; k++) {
           const a = (k + 0.5) / o.n * 6.283, v = 62 + rnd() * 24;
-          sfw.push({ k: 'skeet', x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4 - 28, t: 0, fire: 0.38 + k * 0.07, tgt: T.length ? T[k % T.length] : null, x0: o.x0, dmg: o.dmg, spin: a, own: o.own });   // round-robin from the nearest tank out
+          sfw.push({ k: 'skeet', x: o.x, y: o.y, vx: DM.cos(a) * v, vy: DM.sin(a) * v * 0.4 - 28, t: 0, fire: 0.38 + k * 0.07, tgt: T.length ? T[k % T.length] : null, x0: o.x0, dmg: o.dmg, spin: a, own: o.own });   // round-robin from the nearest tank out
         }
-        for (let k = 0; k < 10; k++) sparks.push({ x: o.x, y: o.y, vx: (rnd() - 0.5) * 120, vy: (rnd() - 0.5) * 60, life: 0.3, col: '#d8dce8', g: 0.3 });
+        for (let k = 0; k < 10; k++) sparks.push({ x: o.x, y: o.y, vx: (vrnd() - 0.5) * 120, vy: (vrnd() - 0.5) * 60, life: 0.3, col: '#d8dce8', g: 0.3 });
         smoke(o.x, o.y, 3, 0.6, 0, -4); light(o.x, o.y, 22, 0.12);
         if (state === 'flight' && hits.length < 80) hits.push(Math.round(o.x), Math.round(o.y));
         snd('whirr');                                                     // SOUND: spin whirr (the skeets whirring off the canister in a ring)
@@ -1775,7 +1908,7 @@
         let t = o.tgt; if (t && !t.alive) { const T = sfwTargets(o.x0); t = T.length ? T[0] : null; }   // its tank is already gone: the next nearest, if any
         const tx = t ? t.x : o.x, ty = t ? t.y - 6 : o.y + 200, dx = tx - o.x, dy = ty - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
         sfw.push({ k: 'slug', x: o.x, y: o.y, vx: dx / d * SFW_SLUG, vy: dy / d * SFW_SLUG, t: 0, dmg: o.dmg, own: o.own });
-        for (let q = 0; q < 4; q++) sparks.push({ x: o.x, y: o.y, vx: -dx / d * 40 + (rnd() - 0.5) * 40, vy: -dy / d * 40 + (rnd() - 0.5) * 40, life: 0.2, col: '#ffe2b0', g: 0 });
+        for (let q = 0; q < 4; q++) sparks.push({ x: o.x, y: o.y, vx: -dx / d * 40 + (vrnd() - 0.5) * 40, vy: -dy / d * 40 + (vrnd() - 0.5) * 40, life: 0.2, col: '#ffe2b0', g: 0 });
         smoke(o.x, o.y, 1.5, 0.4, -dx / d * 10, -dy / d * 10 - 4); light(o.x, o.y, 14, 0.08);
         snd('slug');                                                      // SOUND: slug crack (an explosively formed penetrator: a sharp supersonic crack)
         continue;
@@ -1839,7 +1972,7 @@
   function fwVolley(t, sv) {                                              // one ball of a roman candle (salvoStep); false if this salvo is not one
     const w = sv.w; if (w.fwk !== 'candle') return false;
     const m = muzzle(t), n = w.salvo - sv.left, a = (t.a + (rnd() * 2 - 1) * 2) * Math.PI / 180, v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.03);   // each ball within 3% of the power and 2 degrees of the aim
-    const hue = n % NEON.length, c = Math.cos(a), s = Math.sin(a), col = NEON[hue];
+    const hue = n % NEON.length, c = DM.cos(a), s = DM.sin(a), col = NEON[hue];
     shots.push({ x: m.x, y: m.y, vx: c * v, vy: -s * v, w: w, own: t, t: 0, wet: false, kid: true, hue: hue });
     for (let i = 0; i < 9; i++) fwSpark(m.x, m.y, c * (30 + FW_R() * 60) + (FW_R() - 0.5) * 40, -s * (30 + FW_R() * 60) + (FW_R() - 0.5) * 40, 0.3 + FW_R() * 0.3, fwPal(col), 0.3, i & 1);
     smoke(m.x, m.y, 1.5 + FW_R() * 1.5, 0.5 + FW_R() * 0.4, c * 10, -s * 10 - 4);
@@ -1897,7 +2030,7 @@
   // ---- the FINALE ----
   function fwCan(x, y, w, s) {                                            // the canister has landed: it sits up, and soon throws out its two partners
     let y0 = y; for (let q = 0; q < 30 && y0 > 6 && solid(cell(x, y0)); q++) y0--;   // up out of whatever it sank into
-    for (let q = 0; q < 6; q++) smoke(x + (rnd() - 0.5) * 8, y0, 2 + rnd() * 2, 0.6 + rnd() * 0.4, (rnd() - 0.5) * 14, -8 - rnd() * 8);
+    for (let q = 0; q < 6; q++) smoke(x + (vrnd() - 0.5) * 8, y0, 2 + vrnd() * 2, 0.6 + vrnd() * 0.4, (vrnd() - 0.5) * 14, -8 - vrnd() * 8);
     for (let q = 0; q < 8; q++) fwSpark(x, y0 - 2, (FW_R() - 0.5) * 60, -20 - FW_R() * 40, 0.3 + FW_R() * 0.2, FW_EMBER, 0.6, 0);
     const own = s ? s.own || null : null, by = s && s.by !== undefined ? s.by : undefined;
     const ev = [], OFF = [0.9, 1.5, 2.0], ORD = [1, 0, 2];               // the middle tube opens the show, then the left, then the right
@@ -1965,7 +2098,7 @@
   function fwRing(x, y, n, V, cols, life, drag, g, tr, gl, cr, hot, solidR) {   // n stars thrown out as from a sphere (thickest at the rim); solidR: all at the rim, a ring
     for (let i = 0; i < n; i++) {
       const a = (i + FW_R() * 0.7) / n * 6.283, u = FW_R() * 2 - 1, sp = V * (solidR ? 0.92 + FW_R() * 0.08 : Math.sqrt(1 - u * u) * (0.9 + FW_R() * 0.1)), col = cols[i % cols.length];
-      fwStar(x, y, Math.cos(a) * sp, Math.sin(a) * sp, life * (0.8 + FW_R() * 0.4), col, gl ? FW_GOLD : fwPal(col), drag, g, tr, gl, cr, hot);
+      fwStar(x, y, DM.cos(a) * sp, DM.sin(a) * sp, life * (0.8 + FW_R() * 0.4), col, gl ? FW_GOLD : fwPal(col), drag, g, tr, gl, cr, hot);
     }
   }
   function fwShow(x, y, kind, sz, col) {                                  // sz: 1 full size, less for the finale's and the impacts'
@@ -1977,7 +2110,7 @@
     if (kind === 'zap') { fwRing(x, y, 6, 60, FW_ICE, 0.35, 3, 0.1, 6, false, false, false); fwFl.push({ x: x, y: y, r: 4, t: 0, dur: 0.18, col: '#c8fbff', zap: 3 }); return; }
     const big = kind === 'big', R = big ? 1 : sz;
     if (kind === 'phos') {                                                // multicoloured peony round a white-gold glitter heart that crackles as it dies
-      const c0 = (rnd() * NEON.length) | 0, cols = [NEON[c0], NEON[(c0 + 2) % NEON.length], NEON[(c0 + 4) % NEON.length], '#ffffff'];
+      const c0 = (vrnd() * NEON.length) | 0, cols = [NEON[c0], NEON[(c0 + 2) % NEON.length], NEON[(c0 + 4) % NEON.length], '#ffffff'];
       fwRing(x, y, Math.round(40 * R), 150 * Math.sqrt(R), cols, 1.4, 2.2, 0.16, 4, false, false, false);
       fwRing(x, y, Math.round(10 * R), 70 * Math.sqrt(R), FW_GOLD, 1.7, 2, 0.12, 3, true, true, false);
       fwFl.push({ x: x, y: y, r: 7 * R + 3, t: 0, dur: 0.14, col: '#ffffff', cr: 1.15 });
@@ -1991,7 +2124,7 @@
       fwFl.push({ x: x, y: y, r: 10 * R + 4, t: 0, dur: 0.35, col: '#c8fbff', zap: 7, cr: 0.6 });
       light(x, y, Math.round(100 * R), 0.4); snd('shockblast');                 // SOUND: electric firework break (a sharp crack and a buzz)
     } else if (big) {                                                     // the grand finale: rings in three colours and a golden willow, crackling
-      const c0 = (rnd() * NEON.length) | 0; fwBig = true;
+      const c0 = (vrnd() * NEON.length) | 0; fwBig = true;
       fwRing(x, y, 40, 190, [NEON[c0], NEON[(c0 + 3) % NEON.length]], 1.8, 1.9, 0.14, 3, false, false, false, true);
       fwRing(x, y, 28, 120, [NEON[(c0 + 1) % NEON.length], '#ffffff'], 1.6, 2, 0.14, 3, false, false, false, true);
       fwRing(x, y, 30, 90, FW_GOLD, 2.6, 1.4, 0.3, 2, true, true, false);
@@ -2132,12 +2265,12 @@
   function fsDim(c, far) { return far ? fwMix(c, '#101828', 0.4) : c; }   // a distant shell's colours, dulled
   // ---- the item ----
   function showCan(t) { return !fsShow; }                                 // the picker: one show at a time
-  function showStart(t) {                                                 // useItem: false if a show is already on (a replay from another device starts it regardless)
+  function showStart(t, sd) {                                             // sd: the seed of its running order and every choice in it, so the show is the same show on every device                                                 // useItem: false if a show is already on (a replay from another device starts it regardless)
     if (fsShow && !NET.ghost) return false;
     if (!fsArt) { fsArt = { f: [0, 1, 2, 3].map(function (n) { const im = artImg('art/fx/parts/show-rack-' + n + '.png'); return im; }), fire: artImg('art/fx/parts/show-rack-fire.png') }; }
     if (fsRacks.length > 4) fsRacks.splice(0, fsRacks.length - 4);      // racks from an earlier show this round stay; at most six standing
     const L = fsRack(t, -1), R = fsRack(t, 1);
-    fsShow = { t: 0, own: t, R: [L, R], ev: fsProgram(), q: 0, em: [], box: [] };
+    const rr = rngOf(sd >>> 0); fsShow = { t: 0, own: t, R: [L, R], ev: fsProgram(rr), q: 0, em: [], box: [], rr: rr };
     snd('fwthoomp');                                                      // SOUND: the racks thump down
     return true;
   }
@@ -2153,8 +2286,8 @@
   }
   function fsStop() { fsShow = null; fsRacks.length = 0; fsN = 0; fsSmoke.length = 0; }
   // ---- the running order: a build-up, three waves with quiet beats, a picture every second and a half, the finale ----
-  function fsProgram() {
-    const E = [], R = FSW_R, ev = function (at, k, o) { o = o || {}; o.at = at; o.k = k; E.push(o); }, pick = function (a) { return a[(R() * a.length) | 0]; };
+  function fsProgram(R) {
+    const E = [], ev = function (at, k, o) { o = o || {}; o.at = at; o.k = k; E.push(o); }, pick = function (a) { return a[(R() * a.length) | 0]; };
     const shell = function (at, b, s, far) { ev(at, 's', { b: b, s: s, far: !!far }); };
     const KINDS = ['peony', 'chrys', 'ring', 'dring', 'palm', 'cross', 'strobe', 'willow', 'crackle'];
     const wave = function (a, b, rate) { for (let t = a; t < b; t += (0.5 + R()) / rate) shell(t, pick(KINDS), 0.65 + R() * 0.5, R() < 0.4); };
@@ -2178,26 +2311,27 @@
   }
   // ---- launching ----
   function fsView() { const w = VW / zEff, h = VH / zEff; return { x: vx, y: vy, w: w, h: h }; }   // the part of the world on screen
-  function fsSky(V, x, lo, hi) { const g = groundAt(x, 0); return Math.min(V.y + V.h * (lo + FSW_R() * (hi - lo)), g - 90); }   // a height in the sky band, well clear of the ground under it
+  function fsSky(V, x, lo, hi, R) { const g = groundAt(x, 0); return Math.min(V.y + V.h * (lo + R() * (hi - lo)), g - 90); }   // a height in the sky band, well clear of the ground under it
   function fsMouth(r) { const p = Math.min(1, r.t / 0.4); return { x: r.x + r.dir * 8, y: r.y - 50 * (p < 1 ? p : 1) }; }
   function fsShell(r, tx, ty, ev, far) {                                  // a shell to (tx, ty), from rack r, or (far) up from behind the hills; ev: what it does there
-    let x0, y0, T;
-    if (far || !r) { x0 = tx + (FSW_R() - 0.5) * 30; y0 = Math.max(ty + 60, Math.min(groundAt(tx, 0), fsView().y + fsView().h)); T = 0.9 + FSW_R() * 0.4; }
-    else { const m = fsMouth(r); x0 = m.x; y0 = m.y; T = 1.0 + FSW_R() * 0.5; r.fire = 3; if (FSW_R() < 0.3) snd('fwwhistle'); snd('fwthoomp'); }   // SOUND: launch thump; a whistle now and then
+    let x0, y0, T; const R = fsShow.rr, q1 = R(), q2 = R(), q3 = R();     // the show's own dice: the same three numbers either way
+    if (far || !r) { x0 = tx + (q1 - 0.5) * 30; y0 = Math.max(ty + 60, Math.min(groundAt(tx, 0), fsView().y + fsView().h)); T = 0.9 + q2 * 0.4; }
+    else { const m = fsMouth(r); x0 = m.x; y0 = m.y; T = 1.0 + q2 * 0.5; r.fire = 3; if (q3 < 0.3) snd('fwwhistle'); snd('fwthoomp'); }   // SOUND: launch thump; a whistle now and then
     const s = fsAdd(x0, y0, (tx - x0) / T, (ty - y0) / T - 0.5 * FS_G * T, T, far ? '#a08050' : '#ffe27a', null, 0, FS_G, FS_HEAD, far ? 1 : 2, ev.b === 'pic');
     if (s) { s.ev = ev; ev.far = !!far; }
     return s;
   }
   function fsRun(e) {                                                     // the running order says: now this
-    const S = fsShow, V = fsView(), R = FSW_R;
+    const S = fsShow, V = fsView(), R = S.rr;                             // the show's own dice: where on the screen, which colours, which rack
     const rack = function (i) { const r = S.R[i === undefined ? (R() * 2) | 0 : i]; return r; };
-    if (e.k === 's') { const tx = V.x + V.w * (0.06 + R() * 0.88); fsShell(rack(), tx, fsSky(V, tx, e.far ? 0.08 : 0.12, e.far ? 0.3 : 0.42), { b: e.b, s: e.s, c: FS_SETS[(R() * FS_SETS.length) | 0] }, e.far); return; }
-    if (e.k === 'wall') { const tx = V.x + V.w * (0.1 + e.i * 0.8 / 6), ty = fsSky(V, tx, 0.36, 0.42); fsShell(rack(e.i & 1), tx, ty, { b: 'willow', s: 1, c: ['#ffd84f'] }, false); return; }
-    if (e.k === 'salute') { const tx = V.x + V.w * (0.2 + R() * 0.6); fsShell(rack(), tx, fsSky(V, tx, 0.15, 0.35), { b: 'salute', s: 1 }, false); return; }
+    if (e.k === 's') { const rk = rack(), tx = V.x + V.w * (0.06 + R() * 0.88), ty = fsSky(V, tx, e.far ? 0.08 : 0.12, e.far ? 0.3 : 0.42, R); fsShell(rk, tx, ty, { b: e.b, s: e.s, c: FS_SETS[(R() * FS_SETS.length) | 0] }, e.far); return; }
+    if (e.k === 'wall') { const tx = V.x + V.w * (0.1 + e.i * 0.8 / 6), ty = fsSky(V, tx, 0.36, 0.42, R); fsShell(rack(e.i & 1), tx, ty, { b: 'willow', s: 1, c: ['#ffd84f'] }, false); return; }
+    if (e.k === 'salute') { const rk = rack(), tx = V.x + V.w * (0.2 + R() * 0.6); fsShell(rk, tx, fsSky(V, tx, 0.15, 0.35, R), { b: 'salute', s: 1 }, false); return; }
     if (e.k === 'pic') {                                                  // a picture, somewhere no other picture is
       const P = FS_SHAPES[e.name], half = P.sz / 2 + 12; let best = null;
+      const tries = []; for (let k = 0; k < 10; k++) tries.push(R(), R());   // all ten tries' numbers drawn first: how many are used depends on this screen
       for (let k = 0; k < 10 && !best; k++) {
-        const tx = e.mid ? V.x + V.w * (0.42 + R() * 0.16) : V.x + V.w * (0.15 + R() * 0.7), ty = Math.max(V.y + half + 8, fsSky(V, tx, e.mid ? 0.16 : 0.14, e.mid ? 0.22 : 0.34)), ok = S.box.every(function (b) { return b.until < S.t || Math.abs(b.x - tx) > b.h + half || Math.abs(b.y - ty) > b.h * 0.6 + half * 0.6; });
+        const tx = e.mid ? V.x + V.w * (0.42 + tries[k * 2] * 0.16) : V.x + V.w * (0.15 + tries[k * 2] * 0.7), q = tries[k * 2 + 1], ty = Math.max(V.y + half + 8, fsSky(V, tx, e.mid ? 0.16 : 0.14, e.mid ? 0.22 : 0.34, function () { return q; })), ok = S.box.every(function (b) { return b.until < S.t || Math.abs(b.x - tx) > b.h + half || Math.abs(b.y - ty) > b.h * 0.6 + half * 0.6; });
         if (ok || k === 9) best = { x: tx, y: ty };
       }
       S.box.push({ x: best.x, y: best.y, h: half, until: S.t + 4.2 });
@@ -2262,9 +2396,9 @@
         const m = S.em[i], mo = fsMouth(m.r);
         if (m.k === 'c') {
           m.next -= DT; if (m.next > 0) continue;
-          const col = NEON[(FSW_R() * NEON.length) | 0], b = fsAdd(mo.x, mo.y, m.r.dir * (10 + FSW_R() * 35), -(200 + FSW_R() * 70), 1.1 + FSW_R() * 0.4, col, null, 0, FS_G * 1.2, FS_HEAD, 3);
-          if (b && FSW_R() < 0.4) b.ev = { b: 'pop', c: [col] };
-          m.r.fire = 3; m.next = 0.15 + FSW_R() * 0.08; snd('candlepop');   // SOUND: a roman candle ball
+          const col = NEON[(S.rr() * NEON.length) | 0], pop = S.rr() < 0.4, b = fsAdd(mo.x, mo.y, m.r.dir * (10 + FSW_R() * 35), -(200 + FSW_R() * 70), 1.1 + FSW_R() * 0.4, col, null, 0, FS_G * 1.2, FS_HEAD, 3);
+          if (b && pop) b.ev = { b: 'pop', c: [col] };
+          m.r.fire = 3; m.next = 0.15 + S.rr() * 0.08; snd('candlepop');   // SOUND: a roman candle ball
           if (--m.n <= 0) S.em.splice(i, 1);
         } else {
           for (let q = 0; q < 3; q++) fsAdd(mo.x + (FSW_R() - 0.5) * 4, mo.y, (FSW_R() - 0.5) * 70, -(110 + FSW_R() * 110), 0.7 + FSW_R() * 0.5, '#ffe27a', FW_GOLD, 0.6, 120, FS_TW, 1);
@@ -2341,21 +2475,21 @@
   }
   // ---------- shots ----------
   function muzzle(t) {                                                    // the end of this vehicle's own barrel (or rocket pod), as drawBarrel draws it: pivot px ahead of centre and py up, len long, all doubled on the field
-    const a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], c = Math.cos(a), s = Math.sin(a), L = K.len * 2 + 1;
+    const a = t.a * Math.PI / 180, K = KINDS[t.kind || 0], c = DM.cos(a), s = DM.sin(a), L = K.len * 2 + 1;
     return { x: t.x + (K.px ? (t.a > 90 ? -K.px : K.px) * 2 : 0) + c * L, y: t.y - K.py * 2 - s * L, c: c, s: s };
   }
   function speedOf(p) { return 60 + p * 2.7; }
-  function fire() {
-    if (state !== 'aim' || paused) return;
+  // FIRE: the shot goes at the top of the next step (goRun, 21-online-play.js), on this device and every other one alike.
+  // auto: the computer or the fire clock, which a pause card on this device does not hold up online
+  function fire(auto) {
+    if (state !== 'aim' || (paused && !auto) || goReq) return;
     if (vol) { volReady(); return; }                                      // planning a volley: FIRE means READY (08b-volley.js)
-    const t = tanks[cur];
-    if (NET.on) { if (NET.ghost) pot = null; else if (!netAuth(cur)) return; else netSend({ k: 'fire', a: t.a, p: t.p, w: t.w, x: t.x, y: t.y }); }
-    payPot(); blame = t; pot = { by: t, sum: 0, hit: [] };
-    shoot(t);
+    if (NET.on && !netAuth(cur)) return;
+    goReq = { k: 'fire' };
   }
   function shoot(t) {                                                     // t's gun goes off, as it is aimed (fire, and each gun of a volley)
     const w = WEAPONS[t.w], m = muzzle(t), v = speedOf(t.p) * (w.vk || 1);   // vk: a faster round (the sabot), here, in the aim guide and in simShot
-    t.threat += 1 + (w.cost || 0) / 1500; if (!vol || Math.random() * vol.grp.length < 2) say(t, pick(SAY_FIRE), '');   // a volley: a couple of them say something, not the whole line at once
+    t.threat += 1 + (w.cost || 0) / 1500; if (!vol || vrnd() * vol.grp.length < 2) say(t, pick(SAY_FIRE), '');   // a volley: a couple of them say something, not the whole line at once
     if (t.ammo[t.w] !== Infinity) t.ammo[t.w]--;
     closePicker();
     if (w.gun) { if (t.beacon) t.beacon.spent = true; salvos.push({ t: t, w: w, time: w.gun, acc: 0, n: 0 }); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }
@@ -2371,8 +2505,8 @@
     if (w.toma || w.lgb) { airFire(t, w, m, v); state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on'); return; }   // the Tomahawk, and the laser guided bomb's marker (10c-air.js)
     if (w.tracer) t.trace = []; else if (t.beacon) t.beacon.spent = true;
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: w, own: t, t: 0, wet: false });
-    for (let i = 0; i < 12; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
-    for (let i = 0; i < 4; i++) smoke(m.x + m.c * i * 2, m.y - m.s * i * 2, 2 + rnd() * 2, 0.6 + rnd() * 0.5, m.c * (14 - i * 3), -m.s * (14 - i * 3) - 4, i * 0.03);
+    for (let i = 0; i < 12; i++) ember(m.x, m.y, m.c * (30 + vrnd() * 70) + (vrnd() - 0.5) * 36, -m.s * (30 + vrnd() * 70) + (vrnd() - 0.5) * 36, 0.2 + vrnd() * 0.25, 0.2);
+    for (let i = 0; i < 4; i++) smoke(m.x + m.c * i * 2, m.y - m.s * i * 2, 2 + vrnd() * 2, 0.6 + vrnd() * 0.5, m.c * (14 - i * 3), -m.s * (14 - i * 3) - 4, i * 0.03);
     light(m.x, m.y, 26, 0.14); snd(w.tracer ? 'ping' : w.kin ? 'sabotfire' : 'fire', w.r > 18); if (AU) AU.whistle(0);
     state = 'flight'; ai = null; hudDirty = true; bannerT = 0; el('banner').classList.remove('on');
   }
@@ -2381,6 +2515,7 @@
     return null;
   }
   // moves a shot one step; returns 0 flying, 1 burst at (s.x, s.y), 2 left the field
+  const SPRING_TOP = 720;                                                 // spring walls: no faster than this (px a second, either way; full power is 330)
   function stepShot(s, real) {
     s.t += DT;
     const ix0 = s.x | 0, iy0 = s.y | 0, inW = iy0 >= 0 && iy0 < H && ix0 >= 0 && ix0 < W && (G[iy0 * W + ix0] & 7) === WATER;
@@ -2389,16 +2524,19 @@
     if (inW && !hot) { s.vx *= 0.9; s.vy *= 0.9; if (real && !s.wet) { s.wet = true; splash(s.x, s.y, 10); snd('splash'); } } else { if (!s.jet && !s.calm) s.vx += wind * WIND_K * DT; if (real) s.wet = false; }
     if (real) shSteer(s);                                                 // a forcefield bends it away (12c-shields.js)
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(s.vx), Math.abs(s.vy)) * DT)), dy = s.vy * DT / n; let dx = s.vx * DT / n;
+    if (!(n < 20000)) return 2;                                           // (a speed no shell can have: gone, rather than a step that never ends)
     for (let k = 0; k < n; k++) {
       let nx = s.x + dx; const ny = s.y + dy;
       if (WALL !== 'out' && (nx < 0 || nx >= W)) {                        // side walls: wrap round, or bounce (a spring wall adds speed)
         if (WALL === 'solid') { s.x = nx < 0 ? 0 : W - 1; s.y = ny; return 1; }   // a solid wall: whatever hits it goes off there
         if (WALL === 'wrap') nx += nx < 0 ? W : -W;
-        else { const e = WALL === 'spring' ? 1.25 : 0.92; s.vx = -s.vx * e; dx = -dx * e; if (WALL === 'spring') s.vy *= 1.08; nx = nx < 0 ? 0.5 : W - 0.5; if (real) { snd(WALL === 'spring' ? 'spring' : 'bounce'); for (let q = 0; q < 6; q++) sparks.push({ x: nx, y: ny, vx: (nx < 5 ? 1 : -1) * rnd() * 50, vy: (rnd() - 0.5) * 60, life: 0.3, col: WALL === 'spring' ? '#7dff5a' : '#ff9a3c', g: 0.4 }); } }
+        else { const e = WALL === 'spring' ? 1.25 : 0.92; s.vx = -s.vx * e; dx = -dx * e; nx = nx < 0 ? 0.5 : W - 0.5;
+          if (WALL === 'spring') { s.vy *= 1.08; const sp = Math.max(Math.abs(s.vx), Math.abs(s.vy)); if (sp > SPRING_TOP) { const q = SPRING_TOP / sp; s.vx *= q; s.vy *= q; dx *= q; } }
+          if (real) { snd(WALL === 'spring' ? 'spring' : 'bounce'); for (let q = 0; q < 6; q++) sparks.push({ x: nx, y: ny, vx: (nx < 5 ? 1 : -1) * vrnd() * 50, vy: (vrnd() - 0.5) * 60, life: 0.3, col: WALL === 'spring' ? '#7dff5a' : '#ff9a3c', g: 0.4 }); } }   // spring: faster each time, up to a top speed (uncapped, a shell in low gravity gained without end, and so did the work of one step)
       }
       if (real) for (let q = 0; q < tanks.length; q++) {                  // shields that meet a shell before the tank does
         const o = tanks[q]; if (!o.alive || !o.sh || (o === s.own && s.t < 0.5)) continue;
-        if (o.sh.kind === 'spring') { const ex = nx - o.x, ey = ny - (o.y - 8), d2 = ex * ex + ey * ey; if (d2 < 676 && ex * s.vx + ey * s.vy < 0) { const d = Math.sqrt(d2) || 1, ux = ex / d, uy = ey / d, dot = s.vx * ux + s.vy * uy; s.vx = (s.vx - 2 * dot * ux) * 0.9; s.vy = (s.vy - 2 * dot * uy) * 0.9; o.sh.hp -= 12; o.sh.flash = 0.3; snd('spring'); for (let z = 0; z < 6; z++) sparks.push({ x: nx, y: ny, vx: ux * 60 + (rnd() - 0.5) * 50, vy: uy * 60 + (rnd() - 0.5) * 50, life: 0.3, col: '#7dff5a', g: 0.4 }); if (o.sh.hp <= 0) { o.sh = null; hudDirty = true; snd('steam'); } return 0; } }
+        if (o.sh.kind === 'spring') { const ex = nx - o.x, ey = ny - (o.y - 8), d2 = ex * ex + ey * ey; if (d2 < 676 && ex * s.vx + ey * s.vy < 0) { const d = Math.sqrt(d2) || 1, ux = ex / d, uy = ey / d, dot = s.vx * ux + s.vy * uy; s.vx = (s.vx - 2 * dot * ux) * 0.9; s.vy = (s.vy - 2 * dot * uy) * 0.9; o.sh.hp -= 12; o.sh.flash = 0.3; snd('spring'); for (let z = 0; z < 6; z++) sparks.push({ x: nx, y: ny, vx: ux * 60 + (vrnd() - 0.5) * 50, vy: uy * 60 + (vrnd() - 0.5) * 50, life: 0.3, col: '#7dff5a', g: 0.4 }); if (o.sh.hp <= 0) { o.sh = null; hudDirty = true; snd('steam'); } return 0; } }
         else if (o.sh.kind === 'canopy' && s.vy > 0 && Math.abs(nx - o.x) <= 21 && ny >= o.y - 36 && ny <= o.y - 30) return 1;   // bursts on the roof
         else if (o.sh.kind === 'energy' && shStop(o, s, nx, ny)) return 1;   // an energy weapon stops at an energy dome (12c-shields.js)
       }
@@ -2417,7 +2555,7 @@
   // Jello: a glancing shell skips off once; one that comes in square-on sinks in a little way before it goes off.
   // Returns 1 bounced, 2 still sinking, 0 time to burst.
   function jelly(s, ix, iy, real) {
-    if (s.pen > 0) { s.pen--; if (real) { G[iy * W + ix] = 0; if (rnd() < 0.3) sparks.push({ x: ix, y: iy, vx: -s.vx * 0.2 + (rnd() - 0.5) * 30, vy: -s.vy * 0.2 - 20, life: 0.4, col: ENV.b.top, g: 1 }); } return s.pen > 0 ? 2 : 0; }
+    if (s.pen > 0) { s.pen--; if (real) { G[iy * W + ix] = 0; if (vrnd() < 0.3) sparks.push({ x: ix, y: iy, vx: -s.vx * 0.2 + (vrnd() - 0.5) * 30, vy: -s.vy * 0.2 - 20, life: 0.4, col: ENV.b.top, g: 1 }); } return s.pen > 0 ? 2 : 0; }
     if (s.jel) return 0;
     s.jel = 1;
     let sx = 0, sy = 0;
@@ -2434,7 +2572,7 @@
     }
     if (v < 45) return 0;
     s.vx = (s.vx - 2 * dot * nx) * 0.55; s.vy = (s.vy - 2 * dot * ny) * 0.55;
-    if (real) { snd('bounce'); for (let q = 0; q < 7; q++) sparks.push({ x: ix, y: iy - 1, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 50, life: 0.35 + rnd() * 0.3, col: q & 1 ? ENV.b.top : ENV.b.dirt, g: 1 }); }
+    if (real) { snd('bounce'); for (let q = 0; q < 7; q++) sparks.push({ x: ix, y: iy - 1, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 50, life: 0.35 + vrnd() * 0.3, col: q & 1 ? ENV.b.top : ENV.b.dirt, g: 1 }); }
     return 1;
   }
   // A roller rolls on from where it lands as a ball would (the same rules as the main game's roller.rs): it loses a little
@@ -2459,7 +2597,7 @@
         while (s.y < H - 1 && !solid(cell(s.x, s.y + 1))) { s.y++; d++; }
         R.speed = d ? Math.min(ROLL.top, R.speed + ROLL.drop * d) : R.speed - ROLL.drag;
         if (hitsTank(s.x, s.y, s)) stop = true;
-        else if (R.dist % 7 === 0) { snd('roll'); if (rnd() < 0.5) sparks.push({ x: s.x, y: s.y, vx: -R.dir * 10, vy: -12, life: 0.3, col: '#c9a070', g: 1 }); }
+        else if (R.dist % 7 === 0) { snd('roll'); if (vrnd() < 0.5) sparks.push({ x: s.x, y: s.y, vx: -R.dir * 10, vy: -12, life: 0.3, col: '#c9a070', g: 1 }); }
       }
       if (!stop && R.speed < ROLL.slow) {                              // out of speed: it goes on only where the ground falls away, ahead first
         if (rollDrops(s, R.dir)) R.speed = ROLL.slow; else if (rollDrops(s, -R.dir)) { R.dir = -R.dir; R.speed = ROLL.slow; } else stop = true;
@@ -2497,7 +2635,7 @@
         if (s.jet) {
           if (d < 5) { shots.splice(i, 1); s.dir = dx < 0 ? -1 : 1; burst(s.x, s.y, s.w, s); continue; }
           s.vx = dx / d * 400; s.vy = dy / d * 400;
-          for (let k = 0; k < 3; k++) ember(s.x, s.y, -s.vx * 0.15 + (rnd() - 0.5) * 40, -s.vy * 0.15 + (rnd() - 0.5) * 40, 0.2 + rnd() * 0.3, 0.2);
+          for (let k = 0; k < 3; k++) ember(s.x, s.y, -s.vx * 0.15 + (vrnd() - 0.5) * 40, -s.vy * 0.15 + (vrnd() - 0.5) * 40, 0.2 + vrnd() * 0.3, 0.2);
           if (tickN % 3 === 0) smoke(s.x, s.y, 2, 0.7, 0, -4);
         }
       }
@@ -2508,8 +2646,8 @@
       }
       if (s.w.drone && !s.wet && s.t > 0.3) {                             // a drone guns whatever is ahead of its nose
         if (tickN % 5 === 0) {
-          const a = Math.atan2(s.vy, s.vx) + (rnd() - 0.5) * 0.07;
-          bullets.push({ x: s.x, y: s.y, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: s.own, life: 1.1 }); snd('gun');
+          const a = DM.atan2(s.vy, s.vx) + (rnd() - 0.5) * 0.07;
+          bullets.push({ x: s.x, y: s.y, vx: DM.cos(a) * 430, vy: DM.sin(a) * 430, own: s.own, life: 1.1 }); snd('gun');
         }
         if (tickN % 7 === 0) snd('dronebuzz');                                 // SOUND: small drone motor buzz (shares the helicopter's rotor loop for now)
       }
@@ -2520,7 +2658,7 @@
       if (r === 0 && s.w.split && !s.kid && vy0 <= 0 && s.vy > 0) {   // a cluster breaks up at the top of its arc
         shots.splice(i, 1); const n = s.w.split + (s.w.mines || 0);
         for (let k = 0; k < n; k++) shots.push({ x: s.x, y: s.y, vx: s.vx * (0.62 + k * 0.76 / (n - 1)), vy: -14 + k * 28 / (n - 1), w: s.w.kidMine || (s.w.mines && k % 3 === 1) ? MINE : s.w, own: s.own, t: 1, kid: true, wet: false });
-        for (let k = 0; k < 14; k++) ember(s.x, s.y, (rnd() - 0.5) * 90, (rnd() - 0.5) * 90, 0.3 + rnd() * 0.2, 0.3);
+        for (let k = 0; k < 14; k++) ember(s.x, s.y, (vrnd() - 0.5) * 90, (vrnd() - 0.5) * 90, 0.3 + vrnd() * 0.2, 0.3);
         smoke(s.x, s.y, 3, 0.6, 0, -4); light(s.x, s.y, 22, 0.15); snd('split');
         continue;
       }
@@ -2549,10 +2687,10 @@
       salvo.time -= DT; salvo.acc += 48 * DT;
       while (salvo.acc >= 1) {
         salvo.acc--; salvo.n++;
-        const m = muzzle(t), a = Math.atan2(-m.s, m.c) + (rnd() - 0.5) * 0.105, v = speedOf(100) * (0.985 + rnd() * 0.03);
-        bullets.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, own: t, life: 7, age: 0, g: 1 });
-        if (salvo.n % 3 === 0) { snd('gun'); ember(m.x, m.y, m.c * 60 + (rnd() - 0.5) * 50, -m.s * 60 + (rnd() - 0.5) * 50, 0.15 + rnd() * 0.15, 0.2); }
-        if (salvo.n % 8 === 0) { light(m.x, m.y, 20, 0.08, 0.7); sparks.push({ x: t.x - m.c * 6, y: t.y - 14, vx: -m.c * 30 + (rnd() - 0.5) * 20, vy: -40 - rnd() * 30, life: 0.5, col: '#ffe27a', g: 1 }); }
+        const m = muzzle(t), a = DM.atan2(-m.s, m.c) + (rnd() - 0.5) * 0.105, v = speedOf(100) * (0.985 + rnd() * 0.03);
+        bullets.push({ x: m.x, y: m.y, vx: DM.cos(a) * v, vy: DM.sin(a) * v, own: t, life: 7, age: 0, g: 1 });
+        if (salvo.n % 3 === 0) { snd('gun'); ember(m.x, m.y, m.c * 60 + (vrnd() - 0.5) * 50, -m.s * 60 + (vrnd() - 0.5) * 50, 0.15 + vrnd() * 0.15, 0.2); }
+        if (salvo.n % 8 === 0) { light(m.x, m.y, 20, 0.08, 0.7); sparks.push({ x: t.x - m.c * 6, y: t.y - 14, vx: -m.c * 30 + (vrnd() - 0.5) * 20, vy: -40 - vrnd() * 30, life: 0.5, col: '#ffe27a', g: 1 }); }
       }
       shake = Math.max(shake, 0.8);
       return salvo.time <= 0;
@@ -2562,8 +2700,8 @@
     if (fwVolley(t, salvo)) return salvo.left <= 0;                       // roman candle balls (09d-fireworks.js)
     const m = muzzle(t), v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * 0.02);   // each shell within 2% of the set power
     shots.push({ x: m.x, y: m.y, vx: m.c * v, vy: -m.s * v, w: salvo.w, own: t, t: 0, wet: false, kid: true });
-    for (let i = 0; i < 7; i++) ember(m.x, m.y, m.c * (30 + rnd() * 70) + (rnd() - 0.5) * 36, -m.s * (30 + rnd() * 70) + (rnd() - 0.5) * 36, 0.2 + rnd() * 0.25, 0.2);
-    smoke(m.x, m.y, 2 + rnd() * 2, 0.6 + rnd() * 0.5, m.c * 12, -m.s * 12 - 4);
+    for (let i = 0; i < 7; i++) ember(m.x, m.y, m.c * (30 + vrnd() * 70) + (vrnd() - 0.5) * 36, -m.s * (30 + vrnd() * 70) + (vrnd() - 0.5) * 36, 0.2 + vrnd() * 0.25, 0.2);
+    smoke(m.x, m.y, 2 + vrnd() * 2, 0.6 + vrnd() * 0.5, m.c * 12, -m.s * 12 - 4);
     light(m.x, m.y, 26, 0.12); snd('fire'); t.flash = 0; shake = Math.max(shake, 1.5);
     salvo.next = 0.13; return --salvo.left <= 0;
   }
@@ -2580,8 +2718,8 @@
         const tt = hitsTank(b.x, b.y, { own: b.own, t: b.age });
         if (tt) { if (vol) blame = cred(b); damage(tt, 2, b.vy > 150 ? tt.y - 40 : tt.y, false, 1); ember(b.x, b.y, -b.vx * 0.1, -30, 0.25); dead = true; break; }
         const c = G[iy * W + ix], m = c & 7;
-        if (solid(c)) { if (m === ROCK && ENV.b.station) snd('clink'); if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (rnd() - 0.5) * 30, vy: -25 - rnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
-        else if (m === WATER) { b.life -= 0.05; if (rnd() < 0.1) sparks.push({ x: b.x, y: b.y, vx: 0, vy: -20, life: 0.2, col: '#bfe6ff', g: 1 }); }
+        if (solid(c)) { if (m === ROCK && ENV.b.station) snd('clink'); if (m !== ROCK && iy < H - FLOOR && rnd() < 0.6) G[iy * W + ix] = 0; sparks.push({ x: b.x, y: b.y, vx: -b.vx * 0.08 + (vrnd() - 0.5) * 30, vy: -25 - vrnd() * 25, life: 0.25, col: m === ROCK ? '#fff3c4' : '#c9a070', g: 1 }); dead = true; }
+        else if (m === WATER) { b.life -= 0.05; if (vrnd() < 0.1) sparks.push({ x: b.x, y: b.y, vx: 0, vy: -20, life: 0.2, col: '#bfe6ff', g: 1 }); }
       }
       if (dead) bullets.splice(i, 1);
     }
@@ -2617,7 +2755,7 @@
     for (let dx = -half + 60; dx <= half - 40; dx += 110 + R() * 30) pc.push({ k: 'b', v: (R() * 2) | 0, dx: dx, flip: R() < 0.5, sc: 1, up: 0 });   // the dark shelf across their feet
     for (let q = 0; q < 7; q++) pc.push({ k: 'w', v: (R() * 3) | 0, dx: (R() * 2 - 1) * half, flip: R() < 0.5, sc: 1, up: -14 - R() * 16, dr: 6 + R() * 10 });   // scud underneath, drifting
     storms.push({ x: wrapX(x), half: half, t: -STORM_B, n: n, left: n, acc: 0, bolts: STORM_BOLTS, nextB: 0.3, cv: null, pc: pc, own: own || null, wy: Math.max(-240, Math.min(y - 24, top - 120)) });   // wy: where its flat base hangs, above the burst and well clear of the ground
-    for (let i = 0; i < 18; i++) puff(x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 6, 3 + rnd() * 4, 1 + rnd() * 1.2, (rnd() - 0.5) * 40, -4 - rnd() * 8, rnd() * 0.1, rnd() < 0.5 ? '#3a3f4c' : '#565c6a');
+    for (let i = 0; i < 18; i++) puff(x + (vrnd() - 0.5) * 10, y + (vrnd() - 0.5) * 6, 3 + vrnd() * 4, 1 + vrnd() * 1.2, (vrnd() - 0.5) * 40, -4 - vrnd() * 8, vrnd() * 0.1, vrnd() < 0.5 ? '#3a3f4c' : '#565c6a');
     light(x, y, 40, 0.3); skyFlash = Math.max(skyFlash, 0.4); snd('canister'); snd('thunder', 1);   // SOUND: the canister cracking open into a rolling rumble
     if (state === 'flight' && hits.length < 78) hits.push(wrapX(x), groundAt(wrapX(x)));
   }
@@ -2634,8 +2772,8 @@
       }
       if (k < 1) {
         const top = vy0 - 60 * amp;                                       // spray and mist about the column
-        for (let q = 0; q < 3 && sparks.length < 900; q++) sparks.push({ x: g.x + (rnd() - 0.5) * 5, y: vy0 - rnd() * (vy0 - top), vx: (rnd() - 0.5) * 40, vy: -20 - rnd() * 60 * amp, life: 0.3 + rnd() * 0.5, col: q ? '#ffffff' : '#bfe6ff', g: 0.5 });
-        if (tickN % 3 === 0) puff(g.x + (rnd() - 0.5) * 8, top + rnd() * 20, 2 + rnd() * 3, 0.8 + rnd() * 0.8, wind * 2 + (rnd() - 0.5) * 10, -4 - rnd() * 6, 0, rnd() < 0.5 ? '#e8f4ff' : '#cfe6f6');
+        for (let q = 0; q < 3 && sparks.length < 900; q++) sparks.push({ x: g.x + (vrnd() - 0.5) * 5, y: vy0 - vrnd() * (vy0 - top), vx: (vrnd() - 0.5) * 40, vy: -20 - vrnd() * 60 * amp, life: 0.3 + vrnd() * 0.5, col: q ? '#ffffff' : '#bfe6ff', g: 0.5 });
+        if (tickN % 3 === 0) puff(g.x + (vrnd() - 0.5) * 8, top + vrnd() * 20, 2 + vrnd() * 3, 0.8 + vrnd() * 0.8, wind * 2 + (vrnd() - 0.5) * 10, -4 - vrnd() * 6, 0, vrnd() < 0.5 ? '#e8f4ff' : '#cfe6f6');
         if (tickN % 6 === 0) { const sm = smokes[smokes.length - 1]; if (sm) sm.hang = true; }
         if (tickN % 24 === 0) snd('splash');                              // SOUND: a steady rushing hiss under the jet
       }
@@ -2651,7 +2789,7 @@
         continue;
       }
       if (s.t < STORM_T) {
-        const top = stormBase(s) - 4;                                     // the underside of the cloud
+        const top = s.wy - 4;                                             // the underside of the cloud where it formed (not where the camera shows it: that is this device's own)
         s.acc += s.n / STORM_T * DT;
         while (s.acc >= 1 && s.left > 0) {
           s.acc--; s.left--; if (drops.length >= DROP_MAX) continue;
@@ -2677,11 +2815,11 @@
         if (iy >= H) { done = true; break; }
         if (iy >= 0 && G[iy * W + ix] !== 0) {
           const hit = iy * W + ix;
-          if ((G[hit] & 7) === FIRE) { G[hit] = 0; if (rnd() < 0.3) steam(ix, iy); done = true; break; }   // puts out what it falls on
+          if ((G[hit] & 7) === FIRE) { G[hit] = 0; if (vrnd() < 0.3) steam(ix, iy); done = true; break; }   // puts out what it falls on
           let px = Math.floor(d.x), py = Math.floor(d.y);                 // lands in the last open cell (on top of standing water)
           for (let u = 0; u < 8 && py >= 0 && G[py * W + px] !== 0; u++) py--;
           if (py >= 0 && G[py * W + px] === 0) G[py * W + px] = WATER | ((px + py) & 1) << 3;
-          if (d.rain && rnd() < 0.04 && sparks.length < 900) sparks.push({ x: px, y: py, vx: (rnd() - 0.5) * 30, vy: -15 - rnd() * 25, life: 0.2, col: '#d8ecff', g: 1 });
+          if (d.rain && vrnd() < 0.04 && sparks.length < 900) sparks.push({ x: px, y: py, vx: (vrnd() - 0.5) * 30, vy: -15 - vrnd() * 25, life: 0.2, col: '#d8ecff', g: 1 });
           done = true; break;
         }
         d.x = nx; d.y = ny;
@@ -2708,11 +2846,11 @@
     for (let j = i + d, n = 0; n < 6 && j < W * (H - FLOOR); n++, j += W) {
       const m = G[j] & 7;
       if (m === GOO) continue;
-      if (m === DIRT || m === LOOSE) { G[j] = GOO | (rnd() * 8 | 0) << 3; if (!JELLO && rnd() < 0.05) gooWisp(j % W, (j / W) | 0); }
+      if (m === DIRT || m === LOOSE) { G[j] = GOO | (rnd() * 8 | 0) << 3; if (!JELLO && vrnd() < 0.05) gooWisp(j % W, (j / W) | 0); }
       return;
     }
   }
-  function gooWisp(x, y) { if (rnd() < 0.6) ember(x + 0.5, y - 1, (rnd() - 0.5) * 8, -10 - rnd() * 16, 0.3 + rnd() * 0.4, -0.1); else puff(x, y - 2, 1.5 + rnd(), 0.9 + rnd() * 0.6, 0, -6, 0, '#e8d8a0'); }
+  function gooWisp(x, y) { if (vrnd() < 0.6) ember(x + 0.5, y - 1, (vrnd() - 0.5) * 8, -10 - vrnd() * 16, 0.3 + vrnd() * 0.4, -0.1); else puff(x, y - 2, 1.5 + vrnd(), 0.9 + vrnd() * 0.6, 0, -6, 0, '#e8d8a0'); }
   // once a turn, as it ends (the settle in 14-update.js): every tank in molten cheese is burnt for it. Nobody's shot gets the credit.
   function meltTurn() {
     if (meltDone) return false; meltDone = true;
@@ -2723,13 +2861,14 @@
       for (let yy = t.y - 16; yy <= t.y + 2 && n < 3; yy++) for (let xx = t.x - 14; xx <= t.x + 14; xx++) if ((cell(xx, yy) & 7) === GOO) n++;
       if (n < 3) continue;
       t.burn += 4; damage(t, t.burn | 0, undefined, true); t.burn -= t.burn | 0; any = true;
-      for (let k = 0; k < 10; k++) ember(t.x + (rnd() - 0.5) * 26, t.y - 2, (rnd() - 0.5) * 30, -20 - rnd() * 40, 0.3 + rnd() * 0.4);
-      for (let k = 0; k < 4; k++) puff(t.x + (rnd() - 0.5) * 20, t.y - 4, 2 + rnd() * 2, 0.8 + rnd() * 0.6, (rnd() - 0.5) * 8, -10 - rnd() * 8, k * 0.08, '#d8c89a');
+      for (let k = 0; k < 10; k++) ember(t.x + (vrnd() - 0.5) * 26, t.y - 2, (vrnd() - 0.5) * 30, -20 - vrnd() * 40, 0.3 + vrnd() * 0.4);
+      for (let k = 0; k < 4; k++) puff(t.x + (vrnd() - 0.5) * 20, t.y - 4, 2 + vrnd() * 2, 0.8 + vrnd() * 0.6, (vrnd() - 0.5) * 8, -10 - vrnd() * 8, k * 0.08, '#d8c89a');
     }
     blame = by; if (any) snd('sizzle');                                    // SOUND: a sizzle, metal in hot cheese
     return any;
   }
-  // the world height of a storm's flat base: where it formed, but never out of sight above the view
+  // the world height of a storm's flat base as drawn: where it formed, but never out of sight above the view. Looks only: its rain
+  // falls from where it formed (s.wy) on every device, and is not drawn above the cloud as this device shows it.
   function stormBase(s) { return Math.max(s.wy, camY + camOY + 50); }
   // drawn after the sparks: the cloud bank and its rain, and every drop in the air
   function drawWater() {
@@ -2761,12 +2900,13 @@
     }
     if (!drops.length) return;
     cx.fillStyle = '#9fd0f4';
-    for (let i = 0; i < drops.length; i++) { const d = drops[i]; if (d.rain) cx.fillRect((d.x | 0) - camXi, (d.y | 0) - camYi - 2, 1, 3); }
+    const cb = storms.length ? camY + camOY + 46 : -1e9;                  // rain still above the cloud as drawn here is not shown
+    for (let i = 0; i < drops.length; i++) { const d = drops[i]; if (d.rain && d.y >= cb) cx.fillRect((d.x | 0) - camXi, (d.y | 0) - camYi - 2, 1, 3); }
     cx.fillStyle = '#e8f6ff';
     for (let i = 0; i < drops.length; i++) { const d = drops[i]; if (!d.rain) cx.fillRect((d.x | 0) - camXi, (d.y | 0) - camYi, (i & 3) ? 1 : 2, (i & 3) ? 1 : 2); }
   }
   function cloudBank(w) {                                                 // drawn once per storm: a long bank of dark billows, lit along the top, heavy and rounded underneath
-    const c = document.createElement('canvas'), h = 46; c.width = w; c.height = h; const g = c.getContext('2d'), p1 = rnd() * 6, p2 = rnd() * 6, p3 = rnd() * 6;
+    const c = document.createElement('canvas'), h = 46; c.width = w; c.height = h; const g = c.getContext('2d'), p1 = vrnd() * 6, p2 = vrnd() * 6, p3 = vrnd() * 6;
     const lump = function (x, a, b, p) { return Math.abs(Math.sin(x * a + p)) * b; };
     for (let x = 0; x < w; x++) {
       const edge = Math.min(1, x / 24, (w - 1 - x) / 24), e = Math.sqrt(edge);
@@ -2787,12 +2927,12 @@
       if (dx * dx + dy * dy > r * r) continue; const px = X + dx, py = Y + dy; if (px < 0 || px >= W || py < 0 || py >= H) continue;
       const i = py * W + px; if ((G[i] & 7) !== WATER) continue;
       G[i] = 0; n++; if (py < top) top = py;
-      if (n % 5 === 0 && sparks.length < 900) sparks.push({ x: px, y: py, vx: (rnd() - 0.5) * 26, vy: -30 - rnd() * 70, life: 0.5 + rnd() * 0.8, col: n % 10 ? '#e8f4ff' : '#ffffff', g: -0.08 });   // steam streaming up out of the hole
+      if (n % 5 === 0 && sparks.length < 900) sparks.push({ x: px, y: py, vx: (vrnd() - 0.5) * 26, vy: -30 - vrnd() * 70, life: 0.5 + vrnd() * 0.8, col: n % 10 ? '#e8f4ff' : '#ffffff', g: -0.08 });   // steam streaming up out of the hole
     }
     if (state === 'flight' && hits.length < 80) hits.push(X, Y);
     light(X, Y, r * 2.4, 0.35, 1); snd(n ? 'boil' : 'thud');
-    if (!n) { for (let k = 0; k < 6; k++) puff(X + (rnd() - 0.5) * 8, Y - 2, 2 + rnd() * 2, 0.5 + rnd() * 0.4, (rnd() - 0.5) * 10, -10, 0, '#c8ccd8'); return; }   // nothing to boil: a dry pop
-    for (let k = 0; k < 16; k++) { const a = rnd() * 6.283, d = rnd() * r * 0.8; puff(X + Math.cos(a) * d, Math.min(Y, top + 6) + Math.sin(a) * d * 0.4, 4 + rnd() * 5, 1.2 + rnd() * 1.4, (rnd() - 0.5) * 14, -16 - rnd() * 26, k * 0.04, k & 1 ? '#f4f8ff' : '#cfe0f0'); }   // and a great white cloud of it rising
+    if (!n) { for (let k = 0; k < 6; k++) puff(X + (vrnd() - 0.5) * 8, Y - 2, 2 + vrnd() * 2, 0.5 + vrnd() * 0.4, (vrnd() - 0.5) * 10, -10, 0, '#c8ccd8'); return; }   // nothing to boil: a dry pop
+    for (let k = 0; k < 16; k++) { const a = vrnd() * 6.283, d = vrnd() * r * 0.8; puff(X + DM.cos(a) * d, Math.min(Y, top + 6) + DM.sin(a) * d * 0.4, 4 + vrnd() * 5, 1.2 + vrnd() * 1.4, (vrnd() - 0.5) * 14, -16 - vrnd() * 26, k * 0.04, k & 1 ? '#f4f8ff' : '#cfe0f0'); }   // and a great white cloud of it rising
     shake = Math.max(shake, 2);
   }
 
@@ -2826,7 +2966,7 @@
     const x0 = dir > 0 ? -50 : W + 50, P = { kind: 'jet', x: x0, y: 0, py: 0, dir: dir, face: dir, drops: drops, own: own, w: w, spd: 190, alt: alt, a0: drops[0] * dir - 40, a1: drops[drops.length - 1] * dir + 24, fr: 2 };   // a0..a1: the level stretch, along the run
     P.y = P.py = jetY(P, x0); planes.push(P);
   }
-  function swoop(u, tn, u0, M) { if (u <= 0) return 0; const D = u < u0 ? tn * u * u / (2 * u0) : tn * (u - u0 / 2); return M * (1 - Math.exp(-D / M)); }   // height gained u px from the level stretch: eases in, slope tn, levels out near M
+  function swoop(u, tn, u0, M) { if (u <= 0) return 0; const D = u < u0 ? tn * u * u / (2 * u0) : tn * (u - u0 / 2); return M * (1 - DM.exp(-D / M)); }   // height gained u px from the level stretch: eases in, slope tn, levels out near M
   function jetY(P, x) { const a = x * P.dir; return P.alt - swoop(P.a0 - a, 0.47, 70, 130) - swoop(a - P.a1, 0.36, 50, 150); }   // a 25 degree dive in, a 20 degree climb out
   function jetStep(P) {
     P.x += P.dir * P.spd * DT; P.py = P.y; P.y = jetY(P, P.x);
@@ -2852,8 +2992,8 @@
     if (off > 40 && off < 140 && ax > 1 && ax < W - 1) {                 // rakes the ground ahead, and holds fire over the smoke: a round every 7.5 px it moves, as many as it always fired
       P.acc += d;
       while (P.acc >= 7.5) {
-        P.acc -= 7.5; const mx = P.x + P.dir * 25, my = P.y + 4, a = Math.atan2(groundAt(ax) - my, ax - mx) + (rnd() - 0.5) * 0.09;
-        bullets.push({ x: mx, y: my, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: null, by: P.own, life: 1.2 }); snd('gun'); P.fl = 0.07;
+        P.acc -= 7.5; const mx = P.x + P.dir * 25, my = P.y + 4, a = DM.atan2(groundAt(ax) - my, ax - mx) + (rnd() - 0.5) * 0.09;
+        bullets.push({ x: mx, y: my, vx: DM.cos(a) * 430, vy: DM.sin(a) * 430, own: null, by: P.own, life: 1.2 }); snd('gun'); P.fl = 0.07;
       }
     }
     P.fr = s < -160 ? 0 : s > 150 ? 3 : P.fl > 0 ? 2 : 1;
@@ -2871,11 +3011,11 @@
       return false;
     }
     if (P.ph === 1) {
-      const s0 = Math.sin(P.phi); P.phi += AC_W * DT; P.ot += DT; P.fl -= DT;
-      P.x = P.cx + P.dir * AC_RX * Math.sin(P.phi); P.y = P.gy - AC_RY * (1 - Math.cos(P.phi)); P.face = Math.cos(P.phi) >= 0 ? P.dir : -P.dir;
+      const s0 = DM.sin(P.phi); P.phi += AC_W * DT; P.ot += DT; P.fl -= DT;
+      P.x = P.cx + P.dir * AC_RX * DM.sin(P.phi); P.y = P.gy - AC_RY * (1 - DM.cos(P.phi)); P.face = DM.cos(P.phi) >= 0 ? P.dir : -P.dir;
       while (P.si < AC_PLAN.length && AC_PLAN[P.si][0] <= P.ot) acFire(P, AC_PLAN[P.si++][1]);
       P.fr = P.fl > 0 ? 2 : 1;
-      if (P.si >= AC_PLAN.length && P.ot > AC_PLAN[AC_PLAN.length - 1][0] + 0.4 && (s0 > 0) !== (Math.sin(P.phi) > 0)) { P.ph = 2; P.dir = P.face; P.spd = AC_RX * AC_W; }   // levels out the next time it is over the smoke, and goes on the way it faces
+      if (P.si >= AC_PLAN.length && P.ot > AC_PLAN[AC_PLAN.length - 1][0] + 0.4 && (s0 > 0) !== (DM.sin(P.phi) > 0)) { P.ph = 2; P.dir = P.face; P.spd = AC_RX * AC_W; }   // levels out the next time it is over the smoke, and goes on the way it faces
       return false;
     }
     P.spd = Math.min(270, P.spd + 110 * DT); P.x += P.dir * P.spd * DT; P.y -= 14 * DT; P.fr = 0; P.face = P.dir;
@@ -2924,14 +3064,14 @@
     if (t.beacon) { g = { x: t.beacon.x, y: t.beacon.y }; t.beacon.spent = true; }
     else { const s = simShot(t, t.a, t.p); g = s ? { x: s.x, y: s.y } : { x: m.c < 0 ? -500 : W + 500, y: m.y, off: true }; }
     shots.push({ x: m.x, y: m.y, vx: m.c * 110, vy: -m.s * 110, w: w, own: t, t: 0, wet: false, jet: true, toma: tomaPlan(m, g) });
-    for (let i = 0; i < 10; i++) smoke(m.x - m.c * i * 2, m.y + m.s * i * 2, 2 + rnd() * 3, 0.8 + rnd() * 0.8, -m.c * 20 + (rnd() - 0.5) * 16, m.s * 20 - 6, i * 0.02);
+    for (let i = 0; i < 10; i++) smoke(m.x - m.c * i * 2, m.y + m.s * i * 2, 2 + vrnd() * 3, 0.8 + vrnd() * 0.8, -m.c * 20 + (vrnd() - 0.5) * 16, m.s * 20 - 6, i * 0.02);
     light(m.x, m.y, 30, 0.2); snd('fire'); snd('cruise');                    // SOUND: cruise missile boost, then a jet whine while it flies
   }
   // the flight plan: cruise height clear of the ground between, and the dive angle (30 degrees, steeper if a ridge by the target needs it)
   function tomaPlan(m, g) {
     const x0 = clamp(Math.round(Math.min(m.x, g.x)), 0, W - 1), x1 = clamp(Math.round(Math.max(m.x, g.x)), 0, W - 1); let top = H, tn = 0.577;
     for (let x = x0; x <= x1; x += 3) { const gy = groundAt(x); top = Math.min(top, gy); if (!g.off && Math.abs(x - g.x) > 6) tn = Math.max(tn, (g.y - gy + 8) / Math.abs(x - g.x)); }
-    return { gx: g.x, gy: g.y, cy: Math.max(-170, Math.min(top - 45, m.y - 35, g.y - 60)), ph: 0, h0: Math.atan2(-m.s, m.c), tn: g.off ? 1e9 : Math.min(tn, 2.7), fuse: g.off ? 12 : 25 };
+    return { gx: g.x, gy: g.y, cy: Math.max(-170, Math.min(top - 45, m.y - 35, g.y - 60)), ph: 0, h0: DM.atan2(-m.s, m.c), tn: g.off ? 1e9 : Math.min(tn, 2.7), fuse: g.off ? 12 : 25 };
   }
   // steers a Tomahawk one tick (after it has moved): boost along the barrel, level cruise, then the dive. Touches nothing but s.
   // Returns true when it should burst where it is (at the target, or out of time).
@@ -2942,11 +3082,11 @@
     if (T.ph < 2 && s.t > 0.45 && dy > 0 && dy >= T.tn * Math.abs(dx)) T.ph = 2;
     if (T.ph === 0 && s.y <= T.cy) T.ph = 1;
     let want = T.h0, rate = 2.6;
-    if (T.ph === 1) want = Math.atan2(clamp((T.cy - s.y) * 0.04, -0.6, 0.6), dx < 0 ? -1 : 1);   // level, holding the cruise height
-    else if (T.ph === 2) { want = Math.atan2(dy, dx); rate = Math.max(2.6, 260 / (d + 1)); }   // straight at it, turning harder the closer it gets
-    let h = Math.atan2(s.vy, s.vx), df = want - h; df -= Math.round(df / 6.283185) * 6.283185;
+    if (T.ph === 1) want = DM.atan2(clamp((T.cy - s.y) * 0.04, -0.6, 0.6), dx < 0 ? -1 : 1);   // level, holding the cruise height
+    else if (T.ph === 2) { want = DM.atan2(dy, dx); rate = Math.max(2.6, 260 / (d + 1)); }   // straight at it, turning harder the closer it gets
+    let h = DM.atan2(s.vy, s.vx), df = want - h; df -= Math.round(df / 6.283185) * 6.283185;
     h += clamp(df, -rate * DT, rate * DT); const sp = Math.min(240, 110 + s.t * 220);
-    s.vx = Math.cos(h) * sp; s.vy = Math.sin(h) * sp;
+    s.vx = DM.cos(h) * sp; s.vy = DM.sin(h) * sp;
     return false;
   }
   // per tick in flight, after the shots have moved: the Tomahawk and the bomb steer, the gunship's rounds give up their motor in water
@@ -2955,7 +3095,7 @@
       const s = shots[i];
       if (s.toma) {
         if (tomaSteer(s)) { shots.splice(i, 1); s.dir = s.vx < 0 ? -1 : 1; burst(s.x, s.y, s.w, s); continue; }
-        if (s.jet && tickN % 2 === 0) { const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1; ember(s.x - s.vx / sp * 12, s.y - s.vy / sp * 12, -s.vx * 0.2 + (rnd() - 0.5) * 20, -s.vy * 0.2 + (rnd() - 0.5) * 20, 0.15 + rnd() * 0.2, 0.1); if (s.t < 0.8 || tickN % 6 === 0) smoke(s.x - s.vx / sp * 14, s.y - s.vy / sp * 14, 1.5 + rnd(), 0.6 + rnd() * 0.5, 0, -4); }
+        if (s.jet && tickN % 2 === 0) { const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1; ember(s.x - s.vx / sp * 12, s.y - s.vy / sp * 12, -s.vx * 0.2 + (vrnd() - 0.5) * 20, -s.vy * 0.2 + (vrnd() - 0.5) * 20, 0.15 + vrnd() * 0.2, 0.1); if (s.t < 0.8 || tickN % 6 === 0) smoke(s.x - s.vx / sp * 14, s.y - s.vy / sp * 14, 1.5 + vrnd(), 0.6 + vrnd() * 0.5, 0, -4); }
       } else if (s.lgb) {
         if (s.wet) continue;                                              // steers on the fins: straight down onto the spot, whatever the wind
         const k = s.lgb, h = Math.max(1, k.y - s.y), tl = (Math.sqrt(s.vy * s.vy + 2 * GRAV * h) - s.vy) / GRAV, want = (k.x - s.x) / Math.max(0.12, tl);
@@ -2976,7 +3116,7 @@
   function airBurst(x, y, w, s) {
     if (w.air2 === 'mark') {                                              // the laser spot: a bomber is on its way
       strikes.push({ kind: 'lgb', x: x, y: y, dir: s && s.dir ? s.dir : 1, t: 0, own: s ? s.own : null });
-      for (let k = 0; k < 8; k++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 40, vy: -10 - rnd() * 30, life: 0.4, col: k & 1 ? '#ff3a3a' : '#ffd6d6', g: 0.6 });
+      for (let k = 0; k < 8; k++) sparks.push({ x: x, y: y, vx: (vrnd() - 0.5) * 40, vy: -10 - vrnd() * 30, life: 0.4, col: k & 1 ? '#ff3a3a' : '#ffd6d6', g: 0.6 });
       light(x, y, 24, 0.4); snd('lock');
     }
   }
@@ -3023,44 +3163,89 @@
   // ---------- weather ----------
   const BOLT = { id: 'bolt', r: 7, dmg: 18, energy: true }, METEOR = { id: 'meteor', r: 11, dmg: 28 };
   let wxT = 6, farT = 4, bolts = [], meteors = [], skyFlash = 0, ufos = [], ufoT = 5, metT = 10;
-  function spawnMeteor() {                                                 // starts far above the top of the view and comes down steeply
-    const tx = 20 + rnd() * (W - 40), vy = 260 + rnd() * 90, y0 = Math.min(camY, 0) - 620, t = (groundAt(tx) - y0) / vy; let vx = (rnd() < 0.5 ? 1 : -1) * (20 + rnd() * 40), x0 = tx - vx * t;
+  // Who rolls the weather (and sets off mines) on this device just now:
+  //   0  offline, or a shot under way: every device plays the same shot, so the shared dice say it, alike everywhere
+  //   1  the host between shots: it rolls, and tells the others as it happens (k 'ev', 21-online-play.js)
+  //   2  anyone else between shots: nothing of its own, only what the host says (envIn)
+  //   3  a shot over here whose ending is not yet heard: nothing new, for whatever comes would be wiped by the sync
+  // Looks only (saucers, sheet lightning, a flash in the storm, tumbleweeds): the host's, always, sent as 'evc' (envLook).
+  function envRole() { return !NET.on || (NET.inShot && !NET.dp) ? 0 : NET.inShot ? 3 : NET.host && state === 'aim' ? 1 : NET.host ? 3 : 2; }
+  function envSend(d) { d.k = 'ev'; d.n = NET.shotN; netSend(d); }
+  function spawnMeteor(role) {                                             // starts far above the field and comes down steeply (the same height whatever the camera)
+    const tx = 20 + rnd() * (W - 40), vy = 260 + rnd() * 90, y0 = -900, t = (groundAt(tx) - y0) / vy; let vx = (rnd() < 0.5 ? 1 : -1) * (20 + rnd() * 40), x0 = tx - vx * t;
     if (x0 < 5 || x0 > W - 5) { vx = -vx; x0 = tx - vx * t; } if (x0 < 5 || x0 > W - 5) { vx *= 0.2; x0 = tx - vx * t; }
-    meteors.push({ x: x0, y: y0, vx: vx, vy: vy, w: METEOR, own: null, t: 1, kid: true, wet: false, calm: true, jet: true }); snd('drop');
+    const id = ++NET.metId; meteorAdd(x0, y0, vx, vy, id);
+    if (role === 1) envSend({ e: 'met', m: [x0, y0, vx, vy], id: id, metT: metT, wxT: wxT });
   }
+  function meteorAdd(x, y, vx, vy, id) { meteors.push({ x: x, y: y, vx: vx, vy: vy, w: METEOR, own: null, t: 1, kid: true, wet: false, calm: true, jet: true, id: id, hold: 0 }); snd('drop'); }
   function lightning(x, fromY) {                                          // fromY: where it starts (the underside of a thunder cloud); left out, it comes down from above the view
-    const gy = groundAt(x), pts = []; let px = x + (rnd() - 0.5) * (fromY === undefined ? 60 : 36);
-    for (let y = fromY === undefined ? Math.min(-20, camY - 10) : Math.min(fromY, gy - 14); y < gy; y += 7) { px += (x - px) * 0.18 + (rnd() - 0.5) * 12; pts.push(Math.round(px), y); }
+    const gy = groundAt(x), pts = []; let px = x + (vrnd() - 0.5) * (fromY === undefined ? 60 : 36);   // the zigzag is looks only, so the camera may say where it starts
+    for (let y = fromY === undefined ? Math.min(-20, camY - 10) : Math.min(fromY, gy - 14); y < gy; y += 7) { px += (x - px) * 0.18 + (vrnd() - 0.5) * 12; pts.push(Math.round(px), y); }
     pts.push(x, gy); bolts.push({ pts: pts, t: 0 });
     blast(x, gy, BOLT); light(x, gy - 24, 230, 0.7, 1.5); lights[lights.length - 1].pen = 22; skyFlash = 1; shake = Math.max(shake, 6); snd('thunder');
   }
+  function rainCell(x) {                                                  // a drop of the weather's rain lands at column x
+    let y = 0; while (y < H && G[y * W + x] === 0) y++;
+    if (y > 2 && y < H) { if ((G[y * W + x] & 7) === FIRE) G[y * W + x] = 0; else G[(y - 1) * W + x] = WATER | (x & 1) << 3; }
+  }
+  function meteorHit(m) { m.dir = m.vx < 0 ? -1 : 1; burst(m.x, m.y, METEOR, m); }
   function updateWeather() {
-    const wx = ENV.weather;
+    const wx = ENV.weather, role = envRole(), mine = !NET.on || NET.host;
     if (skyFlash > 0) skyFlash = Math.max(0, skyFlash - DT * 3.5);
     for (let i = bolts.length - 1; i >= 0; i--) { bolts[i].t += DT; if (bolts[i].t > 0.28) bolts.splice(i, 1); }
     for (let i = meteors.length - 1; i >= 0; i--) {
-      const m = meteors[i], r = stepShot(m, true);
-      for (let k = 0; k < 2; k++) ember(m.x, m.y, -m.vx * 0.1 + (rnd() - 0.5) * 20, -m.vy * 0.1 + (rnd() - 0.5) * 20, 0.3 + rnd() * 0.5, 0.1);
-      if (r) { meteors.splice(i, 1); if (r === 1) { m.dir = m.vx < 0 ? -1 : 1; burst(m.x, m.y, METEOR, m); } }
-    }
-    for (let i = ufos.length - 1; i >= 0; i--) { const u = ufos[i]; u.t += DT; u.x += u.vx * DT; u.y += u.vy * DT + Math.sin(u.t * 5) * 0.15; if (u.x < -40 || u.x > SW + 40 || u.y < -30 || u.y > SH * 0.75) ufos.splice(i, 1); }
-    if (state !== 'aim' && state !== 'flight' && state !== 'settle') return;
-    if (ENV.b.ufos) {                                                     // sightseers: saucers crossing the sky at odd angles
-      ufoT -= DT;
-      if (ufoT <= 0) { ufoT = 50 + rnd() * 110; const dir = rnd() < 0.5 ? 1 : -1, sp = 35 + rnd() * 90, a = (rnd() - 0.5) * 0.9; ufos.push({ x: dir > 0 ? -20 : SW + 20, y: SH * (0.06 + rnd() * 0.4), vx: dir * sp * Math.cos(a), vy: sp * Math.sin(a) * 0.6, t: 0, big: rnd() < 0.3 }); snd('ufo'); }
-    }
-    if (ENV.b.meteors && wx !== 'meteor') { metT -= DT; if (metT <= 0) { metT = 12 + rnd() * 20; if (!NET.on || netCur()) spawnMeteor(); } }   // and the odd meteor, whoever's turn it is
-    if (wx === 'rain' || wx === 'storm') {                                // rain really does fill the low ground, slowly
-      if (rnd() < (wx === 'storm' ? 0.28 : 0.14)) {
-        const x = (rnd() * W) | 0; let y = 0; while (y < H && G[y * W + x] === 0) y++;
-        if (y > 2 && y < H) { if ((G[y * W + x] & 7) === FIRE) G[y * W + x] = 0; else G[(y - 1) * W + x] = WATER | (x & 1) << 3; }
+      const m = meteors[i];
+      if (m.hold) {                                                       // came down here between shots: it waits for the host to say where it struck
+        if (role === 0) { meteors.splice(i, 1); meteorHit(m); } else if ((m.hold += DT) > 4) meteors.splice(i, 1);
+        continue;
       }
+      const r = stepShot(m, true);
+      for (let k = 0; k < 2; k++) ember(m.x, m.y, -m.vx * 0.1 + (vrnd() - 0.5) * 20, -m.vy * 0.1 + (vrnd() - 0.5) * 20, 0.3 + vrnd() * 0.5, 0.1);
+      if (!r) continue;
+      if (r === 1 && role >= 2) { m.hold = DT; continue; }
+      meteors.splice(i, 1);
+      if (r === 1) { if (role === 1) envSend({ e: 'mhit', id: m.id, x: m.x, y: m.y, r: rngS }); meteorHit(m); }
+    }
+    for (let i = ufos.length - 1; i >= 0; i--) { const u = ufos[i]; u.t += DT; u.x += u.vx * DT; u.y += u.vy * DT + DM.sin(u.t * 5) * 0.15; if (u.x < -40 || u.x > SW + 40 || u.y < -30 || u.y > SH * 0.75) ufos.splice(i, 1); }
+    if (state !== 'aim' && state !== 'flight' && state !== 'settle') return;
+    if (role === 2) { wxT = Math.max(0.05, wxT - DT); metT = Math.max(0.05, metT - DT); }   // the clocks run here too, so a shot started here carries them about right; only the host's go off
+    if (ENV.b.ufos && mine) {                                             // sightseers: saucers crossing the sky at odd angles (the host's, sent to all)
+      ufoT -= DT;
+      if (ufoT <= 0) { ufoT = 50 + vrnd() * 110; const d = { e: 'ufo', dir: vrnd() < 0.5 ? 1 : -1, sp: 35 + vrnd() * 90, a: (vrnd() - 0.5) * 0.9, yf: 0.06 + vrnd() * 0.4, big: vrnd() < 0.3 }; envLook(d); if (NET.on) { d.k = 'evc'; netSend(d); } }
+    }
+    if (ENV.b.meteors && wx !== 'meteor' && role < 2) { metT -= DT; if (metT <= 0) { metT = 12 + rnd() * 20; spawnMeteor(role); } }   // and the odd meteor, whoever's turn it is
+    if ((wx === 'rain' || wx === 'storm') && role < 2) {                  // rain really does fill the low ground, slowly
+      if (rnd() < (wx === 'storm' ? 0.28 : 0.14)) { const x = (rnd() * W) | 0; rainCell(x); if (role === 1) NET.rain.push(x); }
     }
     if (wx !== 'storm' && wx !== 'meteor') return;
-    if (wx === 'storm') { farT -= DT; if (farT <= 0) { farT = 5 + Math.random() * 7; skyFlash = Math.max(skyFlash, 0.35); snd('thunder', 1); } }   // sheet lightning far off: looks and sound only, so it stays off the shared dice
+    if (wx === 'storm' && mine) { farT -= DT; if (farT <= 0) { farT = 5 + vrnd() * 7; const d = { e: 'sheet' }; envLook(d); if (NET.on) { d.k = 'evc'; netSend(d); } } }   // sheet lightning far off: looks and sound only, so it stays off the shared dice
+    if (role >= 2) return;
     wxT -= DT; if (wxT > 0) return;
-    if (wx === 'storm') { wxT = 9 + rnd() * 13; if (rnd() < 0.35) { skyFlash = 0.7; snd('thunder', 1); } else if (!NET.on || netCur()) { if (vol) blame = null; lightning(20 + ((rnd() * (W - 40)) | 0)); } }   // nobody's credit
-    else { wxT = 7 + rnd() * 10; if (!NET.on || netCur()) spawnMeteor(); }
+    if (wx === 'storm') {
+      wxT = 9 + rnd() * 13;
+      if (rnd() < 0.35) { const d = { e: 'flash' }; envLook(d); if (role === 1) { d.k = 'evc'; netSend(d); } }
+      else { if (vol) blame = null; const x = 20 + ((rnd() * (W - 40)) | 0); if (role === 1) envSend({ e: 'bolt', x: x, r: rngS, wxT: wxT }); lightning(x); }   // nobody's credit
+    } else { wxT = 7 + rnd() * 10; spawnMeteor(role); }
+  }
+  // the host's weather between shots, played here (from the queue, at the top of a step): the same shared dice it used
+  function envIn(d) {
+    if (d.e === 'bolt') { if (typeof d.wxT === 'number') wxT = d.wxT; rngS = d.r | 0; if (vol) blame = null; lightning(d.x | 0); }
+    else if (d.e === 'met' && Array.isArray(d.m)) { NET.metId = Math.max(NET.metId, d.id | 0); if (typeof d.metT === 'number') metT = d.metT; if (typeof d.wxT === 'number') wxT = d.wxT; meteorAdd(+d.m[0], +d.m[1], +d.m[2], +d.m[3], d.id); }
+    else if (d.e === 'mhit') {
+      let m = null; for (let i = 0; i < meteors.length; i++) if (meteors[i].id === d.id) { m = meteors.splice(i, 1)[0]; break; }
+      if (!m) m = { vx: 0, w: METEOR, own: null }; m.x = +d.x; m.y = +d.y; rngS = d.r | 0; meteorHit(m);
+    } else if (d.e === 'rain' && Array.isArray(d.xs)) { for (let i = 0; i < d.xs.length; i++) { const x = d.xs[i] | 0; if (x >= 0 && x < W) rainCell(x); } }
+    else if (d.e === 'mine') {
+      let best = -1, bd = 1e9; for (let i = 0; i < mines.length; i++) { const q = Math.abs(mines[i].x - d.x) + Math.abs(mines[i].y - d.y); if (q < bd) { bd = q; best = i; } }
+      const m = best >= 0 && bd < 24 ? mines.splice(best, 1)[0] : { own: null }; rngS = d.r | 0; if (vol) blame = m.own || null; blast(d.x | 0, d.y | 0, MINE);
+    }
+  }
+  // looks only, from the host (or made here offline): saucers, sheet lightning, the storm's harmless flash, where the tumbleweeds are
+  function envLook(d) {
+    if (d.e === 'ufo') { ufos.push({ x: d.dir > 0 ? -20 : SW + 20, y: SH * d.yf, vx: d.dir * d.sp * DM.cos(d.a), vy: d.sp * DM.sin(d.a) * 0.6, t: 0, big: !!d.big }); snd('saucer'); }
+    else if (d.e === 'sheet') { skyFlash = Math.max(skyFlash, 0.35); snd('farthunder'); }
+    else if (d.e === 'flash') { skyFlash = 0.7; snd('farthunder'); }
+    else if (d.e === 'weeds' && Array.isArray(d.d) && ENV.key === 'desert') { weeds = d.d.map(function (a) { return { x: a[0], y: a[1], vx: a[2], vy: a[3], rot: a[4], wait: a[5], k: a[6] }; }); weedG = G; }
   }
   function drawWeather() {
     const wx = ENV.weather, mod = function (a, n) { return ((a % n) + n) % n; };
@@ -3090,11 +3275,13 @@
 
   // mines sit where they land, drop with the ground, and go off under a tank or in another blast
   function updateMines() {
+    const role = envRole();
     for (let i = mines.length - 1; i >= 0; i--) {
       const m = mines[i]; m.t += DT;
       if (m.y < H - FLOOR - 1 && !solid(cell(m.x, m.y + 1))) m.y++;
+      if (role >= 2) continue;                                            // between shots, only the host sets mines off (and says so: envIn)
       if (m.fuse < 0 && m.t > 1) for (let k = 0; k < tanks.length; k++) { const t = tanks[k]; if (t.alive && Math.abs(t.x - m.x) <= 16 && m.y >= t.y - 18 && m.y <= t.y + 3) { m.fuse = 0.05; snd('arm'); } }
-      if (m.fuse >= 0) { m.fuse -= DT; if (m.fuse <= 0) { mines.splice(i, 1); if (vol) blame = m.own || null; blast(m.x, m.y, MINE); } }
+      if (m.fuse >= 0) { m.fuse -= DT; if (m.fuse <= 0) { mines.splice(i, 1); if (role === 1) envSend({ e: 'mine', x: m.x, y: m.y, r: rngS }); if (vol) blame = m.own || null; blast(m.x, m.y, MINE); } }
     }
   }
   function groundAt(x, from) { x = clamp(Math.round(x), 0, W - 1); for (let y = Math.max(0, from || 0); y < H; y++) if (solid(G[y * W + x])) return y; return H - 1; }
@@ -3118,7 +3305,7 @@
       } else if (k.kind === 'ac130') { if (k.t > 0.7) { gunRun(k); strikes.splice(i, 1); } }   // the gunship (10c-air.js)
       else if (k.kind === 'lgb') { if (lgbStep(k)) strikes.splice(i, 1); }   // the laser spot, and the bomber it calls (10c-air.js)
       else if (k.kind === 'broken') {                                  // everything in the air, all round the purple smoke and never on it
-        if (tickN % 5 === 0) puff(k.x + (rnd() - 0.5) * 4, groundAt(k.x) - 2, 2 + rnd() * 2.5, 1.4 + rnd() * 1.2, (rnd() - 0.5) * 6, -12 - rnd() * 8, 0, '#b06bff');
+        if (tickN % 5 === 0) puff(k.x + (vrnd() - 0.5) * 4, groundAt(k.x) - 2, 2 + vrnd() * 2.5, 1.4 + vrnd() * 1.2, (vrnd() - 0.5) * 6, -12 - vrnd() * 8, 0, '#b06bff');
         const st = k.st || 0;
         if (st < 5 && k.t > [0.8, 1.5, 2.6, 3.4, 4.1][st]) {
           k.st = st + 1; const d = st & 1 ? -k.dir : k.dir;
@@ -3134,8 +3321,8 @@
           for (let d = -6; d < 84; d++) { const hw = Math.round(7 * (1 - Math.max(0, d) / 84 * 0.65)); for (let dx = -hw; dx <= hw; dx++) { const px = x + dx, py = gy + d; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue; const i2 = py * W + px; if (G[i2] !== 0) { if (rnd() < 0.12) throwGrain(px, py, LOOSE | SCORCH << 3, x, gy + 90, 150); G[i2] = 0; } } }
           blast(x, gy + 6, { id: 'rod1', r: 24, dmg: 95, rock: true }); blast(x, Math.min(H - FLOOR - 4, gy + 54), { id: 'rod2', r: 15, dmg: 50, rock: true });
           light(x, gy - 30, 220, 1.2, 1); shake = 16; snd('rodhit');
-          for (let n = 0; n < 60; n++) ember(x + (rnd() - 0.5) * 8, gy, (rnd() - 0.5) * 90, -120 - rnd() * 220, 0.6 + rnd() * 1.2);
-          for (let n = 0; n < 30; n++) smoke(x + (rnd() - 0.5) * 10, gy - n * 3, 3 + rnd() * 4, 2 + rnd() * 1.5, (rnd() - 0.5) * 8, -26 - rnd() * 18, n * 0.03, true);
+          for (let n = 0; n < 60; n++) ember(x + (vrnd() - 0.5) * 8, gy, (vrnd() - 0.5) * 90, -120 - vrnd() * 220, 0.6 + vrnd() * 1.2);
+          for (let n = 0; n < 30; n++) smoke(x + (vrnd() - 0.5) * 10, gy - n * 3, 3 + vrnd() * 4, 2 + vrnd() * 1.5, (vrnd() - 0.5) * 8, -26 - vrnd() * 18, n * 0.03, true);
           strikes.splice(i, 1);
         }
       } else if (k.kind === 'ion') {
@@ -3151,11 +3338,11 @@
           const m = G[y * W + px] & 7;
           if (m === ROCK && rnd() > 0.12) { G[y * W + px] = ROCK | SCORCH << 3; continue; }
           G[y * W + px] = 0;
-          if (m === WATER) { if (rnd() < 0.3) steam(px, y); } else if (rnd() < 0.1) ember(px, y, (rnd() - 0.5) * 50, -40 - rnd() * 110, 0.3 + rnd() * 0.7, 0.6);
+          if (m === WATER) { if (vrnd() < 0.3) steam(px, y); } else if (vrnd() < 0.1) ember(px, y, (vrnd() - 0.5) * 50, -40 - vrnd() * 110, 0.3 + vrnd() * 0.7, 0.6);
           if (y + 1 < H && ((G[(y + 1) * W + px] & 7) === DIRT)) G[(y + 1) * W + px] = DIRT | SCORCH << 3;
         }
         k.gy = gn ? gsum / gn : H / 2;
-        if (tickN % 4 === 0) { light(x0, k.gy - 8, 120, 0.14, 1); if (rnd() < 0.6) smoke(x0 + (rnd() - 0.5) * 26, k.gy - 2, 2 + rnd() * 3, 0.8 + rnd(), (rnd() - 0.5) * 14, -20); }
+        if (tickN % 4 === 0) { light(x0, k.gy - 8, 120, 0.14, 1); if (vrnd() < 0.6) smoke(x0 + (vrnd() - 0.5) * 26, k.gy - 2, 2 + vrnd() * 3, 0.8 + vrnd(), (vrnd() - 0.5) * 14, -20); }
         shake = Math.max(shake, 2.5); if (vol) blame = k.own;
         for (let n = 0; n < tanks.length; n++) { const t = tanks[n]; if (!t.alive || Math.abs(t.x - x0) > 20) continue; t.burn += 0.85 * (1 - Math.abs(t.x - x0) / 40); if (t.burn >= 3) { damage(t, t.burn | 0, undefined, false, 6); t.burn -= t.burn | 0; } }
       }
@@ -3163,19 +3350,19 @@
     for (let i = balls.length - 1; i >= 0; i--) {                         // the disco ball: up it goes, then it throws its bombs
       const B = balls[i]; B.t += DT;
       if (B.t < 0.8) {
-        const e = 1 - Math.pow(1 - B.t / 0.8, 2.2), ny = B.y0 - B.top * e;
+        const e = 1 - DM.pow(1 - B.t / 0.8, 2.2), ny = B.y0 - B.top * e;
         if (ny < 6 || solid(cell(Math.round(B.x), Math.round(ny) - 15))) { B.top = B.y0 - B.y; } else B.y = ny;
-        if (tickN % 2 === 0) sparks.push({ x: B.x + (rnd() - 0.5) * 4, y: B.y + 4, vx: (rnd() - 0.5) * 20, vy: 20 + rnd() * 30, life: 0.4, col: NEON[(tickN >> 1) % NEON.length], g: 0.3 });
+        if (tickN % 2 === 0) sparks.push({ x: B.x + (vrnd() - 0.5) * 4, y: B.y + 4, vx: (vrnd() - 0.5) * 20, vy: 20 + vrnd() * 30, life: 0.4, col: NEON[(tickN >> 1) % NEON.length], g: 0.3 });
         continue;
       }
       if (tickN % 6 === 0) light(B.x, B.y, 70, 0.16, 0.8);
       B.next -= DT;
       if (B.left > 0 && B.next <= 0) {
         const a = rnd() * 6.283, v = 70 + rnd() * 110; B.left--; B.next = 0.11;
-        shots.push({ x: B.x, y: B.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, w: DISCO, own: B.own, t: 1, kid: true, wet: false, hue: B.left }); snd('pew', B.left);
+        shots.push({ x: B.x, y: B.y, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 30, w: DISCO, own: B.own, t: 1, kid: true, wet: false, hue: B.left }); snd('pew', B.left);
       }
       if (B.left <= 0 && B.next < -0.25) {
-        for (let k = 0; k < 40; k++) { const a = rnd() * 6.283, v = 30 + rnd() * 120; sparks.push({ x: B.x, y: B.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4 + rnd() * 0.7, col: k % 3 ? NEON[k % NEON.length] : '#ffffff', g: 0.5 }); }
+        for (let k = 0; k < 40; k++) { const a = vrnd() * 6.283, v = 30 + vrnd() * 120; sparks.push({ x: B.x, y: B.y, vx: DM.cos(a) * v, vy: DM.sin(a) * v, life: 0.4 + vrnd() * 0.7, col: k % 3 ? NEON[k % NEON.length] : '#ffffff', g: 0.5 }); }
         light(B.x, B.y, 90, 0.3); snd('split'); balls.splice(i, 1);
       }
     }
@@ -3191,7 +3378,7 @@
       const px = x0 + dx, py = y0 + dy; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR) continue;
       const i = py * W + px, mm = G[i] & 7; if (mm === AIR) continue;
       if (mm === ROCK) { if (rnd() < 0.4) G[i] = ROCK | SCORCH << 3; continue; }
-      if (mm === WATER) { if (rnd() < 0.05) steam(px, py); } else if (rnd() < 0.03) sparks.push({ x: px, y: py, vx: m.c * 60 + (rnd() - 0.5) * 70, vy: -m.s * 60 - rnd() * 50, life: 0.3 + rnd() * 0.5, col: rnd() < 0.5 ? '#4ff0ff' : '#ffffff', g: 0.6 });
+      if (mm === WATER) { if (vrnd() < 0.05) steam(px, py); } else if (vrnd() < 0.03) sparks.push({ x: px, y: py, vx: m.c * 60 + (vrnd() - 0.5) * 70, vy: -m.s * 60 - vrnd() * 50, life: 0.3 + vrnd() * 0.5, col: vrnd() < 0.5 ? '#4ff0ff' : '#ffffff', g: 0.6 });
       G[i] = 0;
     }
     for (let i = 0; i < tanks.length; i++) {
@@ -3210,9 +3397,9 @@
       if (ix < 1 || ix >= W - 1 || iy >= H - FLOOR) break; if (iy < 1) continue;
       { const sd = shDomeAt(x, y, t); if (sd) { shBeam(sd, w.dmg, x, y); break; } }   // an energy shield stops it dead (12c-shields.js)
       if ((G[iy * W + ix] & 7) === ROCK) { G[iy * W + ix] = ROCK | SCORCH << 3; break; }
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (iy + dy) * W + ix + dx, mm = G[i] & 7; if (mm === ROCK || mm === AIR) continue; if (mm === WATER) { if (rnd() < 0.2) steam(ix, iy); } else if (rnd() < 0.08) ember(ix, iy, (rnd() - 0.5) * 60, -20 - rnd() * 50, 0.3 + rnd() * 0.5); G[i] = 0; }
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (iy + dy) * W + ix + dx, mm = G[i] & 7; if (mm === ROCK || mm === AIR) continue; if (mm === WATER) { if (vrnd() < 0.2) steam(ix, iy); } else if (vrnd() < 0.08) ember(ix, iy, (vrnd() - 0.5) * 60, -20 - vrnd() * 50, 0.3 + vrnd() * 0.5); G[i] = 0; }
       const tt = hitsTank(x, y, { own: t, t: d > 14 ? 1 : 0 });
-      if (tt && hit.indexOf(tt) < 0) { hit.push(tt); damage(tt, w.dmg, undefined, false, 6); for (let k = 0; k < 20; k++) ember(x, y, (rnd() - 0.5) * 120, (rnd() - 0.5) * 120 - 30, 0.3 + rnd() * 0.6); }
+      if (tt && hit.indexOf(tt) < 0) { hit.push(tt); damage(tt, w.dmg, undefined, false, 6); for (let k = 0; k < 20; k++) ember(x, y, (vrnd() - 0.5) * 120, (vrnd() - 0.5) * 120 - 30, 0.3 + vrnd() * 0.6); }
       if (d % 26 === 13) light(x, y, 44, 0.35, 0.9);
     }
     beams.push({ x0: m.x, y0: m.y, x1: x, y1: y, t: 0 });
@@ -3238,7 +3425,7 @@
     return 0;
   }
   function digOpen(x, y) { x = Math.round(x); y = Math.round(y); return (cell(x, y) & 7) === AIR && (cell(x, y - 3) & 7) === AIR && (cell(x, y - 6) & 7) === AIR; }   // open air, not just a bore or a crack
-  function grit(x, y, vx, vy, col) { if (sparks.length < 700) sparks.push({ x: x, y: y, vx: vx, vy: vy, life: 0.25 + rnd() * 0.35, col: col, g: 1 }); }
+  function grit(x, y, vx, vy, col) { if (sparks.length < 700) sparks.push({ x: x, y: y, vx: vx, vy: vy, life: 0.25 + vrnd() * 0.35, col: col, g: 1 }); }
   function digHit(x, y) { if (state === 'flight' && hits.length < 80) hits.push(Math.round(x), Math.round(y)); }   // keep it in the camera's view
   function digMeets(x, y, under) {                                        // a tank the burrower has reached: in its body, or passing within `under` px beneath its tracks
     for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && Math.abs(x - t.x) <= 14 && y >= t.y - KINDS[t.kind || 0].hh * 2 && y <= t.y + under) return t; }
@@ -3253,21 +3440,21 @@
       for (let q = 0; q < tanks.length; q++) if (Math.abs(tanks[q].x - x) <= (w.wide >> 1) + 16) tanks[q].soft = tickN + 900;   // G-NULL must not injure: whoever drops into its pit lands unhurt
       digs.push({ kind: 'gnull', x: x, top: top, f: top, bot: bot, hw: w.wide >> 1, sp: Math.max(1.5, (bot - top) / 70), stop: new Uint8Array((w.wide >> 1) * 2 + 1), t: 0, end: 0, own: cred(s) });
       digHit(x, bot); light(x, y, 70, 0.5); snd('gnull');                // SOUND: a G-NULL capsule opening: a deep electric hum
-      for (let k2 = 0; k2 < 18; k2++) sparks.push({ x: x, y: y - 2, vx: (rnd() - 0.5) * 120, vy: -30 - rnd() * 70, life: 0.4 + rnd() * 0.4, col: DIG_PURPLE[1 + (k2 % 4)], g: 0.3 });
+      for (let k2 = 0; k2 < 18; k2++) sparks.push({ x: x, y: y - 2, vx: (vrnd() - 0.5) * 120, vy: -30 - vrnd() * 70, life: 0.4 + vrnd() * 0.4, col: DIG_PURPLE[1 + (k2 % 4)], g: 0.3 });
       return;
     }
     const v = s ? Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1 : 1, ux = s ? s.vx / v : 0, uy = s ? s.vy / v : 1;
     if (k === 'hog') {
       const H0 = { kind: 'hog', x: x, y: y, sx: x, sy: y, ux: ux, uy: uy, left: w.burrow, n: 0, air: 0, acc: 0, w: w, seed: (rnd() * 1e9) | 0, own: cred(s) };
       if (digMeets(x, y, w.r) || (cell(x, y) & 7) === ROCK) { hogBoom(H0); return; }   // straight onto a tank, or onto rock: it goes off there and then
-      digs.push(H0); snd('thud'); for (let q = 0; q < 8; q++) grit(x, y, -ux * 40 + (rnd() - 0.5) * 50, -30 - rnd() * 50, q & 1 ? ENV.b.top : ENV.b.dirt);   // SOUND: a groundhog biting in
+      digs.push(H0); snd('thud'); for (let q = 0; q < 8; q++) grit(x, y, -ux * 40 + (vrnd() - 0.5) * 50, -30 - vrnd() * 50, q & 1 ? ENV.b.top : ENV.b.dirt);   // SOUND: a groundhog biting in
       return;
     }
     if (k === 'quake') {
       let gy = y; for (let d = 0; d < 40 && gy < H - FLOOR - 1 && !solid(cell(x, gy + 1)); d++) gy++;   // from the ground under it, even if it came down on a tank
       const n = w.hogs, B = [];
       for (let q = 0; q < n; q++) {                                       // spread over the lower half: more of them sideways than straight down
-        const u = (q + 0.15 + rnd() * 0.7) / n * 2 - 1, a = Math.PI / 2 + Math.sign(u) * Math.pow(Math.abs(u), 0.75) * 1.13;   // 25 degrees below level at the flattest
+        const u = (q + 0.15 + rnd() * 0.7) / n * 2 - 1, a = Math.PI / 2 + Math.sign(u) * DM.pow(Math.abs(u), 0.75) * 1.13;   // 25 degrees below level at the flattest
         B.push({ x: x, y: gy + 2, sx: x, sy: gy + 2, a: a, zig: rnd() < 0.5 ? 1 : -1, seg: 4 + rnd() * 10, len: w.burrow * (0.7 + rnd() * 0.3), n: 0, air: 0, live: true });
       }
       digs.push({ kind: 'quake', b: B, live: n, w: w, seed: (rnd() * 1e9) | 0, t: 0, early: 0, lastSnd: -9, own: cred(s) });
@@ -3280,7 +3467,7 @@
   // MK2 / MK3: a cone with its point at the charge, opening straight up, cleared from the bottom up to the top of the ground over it.
   // A column that meets rock is shut off from there up.
   function shaftStart(x, y, w) {
-    const tn = Math.tan(w.shaft / 2 * Math.PI / 180), hm = Math.ceil(y * tn) + 1;
+    const tn = DM.tan(w.shaft / 2 * Math.PI / 180), hm = Math.ceil(y * tn) + 1;
     let top = y;
     for (let dx = -hm; dx <= hm; dx++) {                                  // the highest earth inside the cone: where the work ends
       const px = x + dx, yb = y - Math.ceil(Math.abs(dx) / tn); if (px < 0 || px >= W || yb < 0) continue;
@@ -3297,9 +3484,9 @@
       for (let dx = -hw; dx <= hw; dx++) {
         const px = D.x + dx, k = dx + D.hm; if (px < 0 || px >= W || k < 0 || k >= D.stop.length || D.stop[k]) continue;
         if ((G[py * W + px] & 7) === ROCK) { D.stop[k] = 1; continue; }
-        if (digCell(px, py) && rnd() < 0.04) grit(px, py, (rnd() - 0.5) * 40, -60 - rnd() * 80, ENV.b.dirt);
+        if (digCell(px, py) && vrnd() < 0.04) grit(px, py, (vrnd() - 0.5) * 40, -60 - vrnd() * 80, ENV.b.dirt);
       }
-      if (hh % 6 === 0) { const hw2 = Math.max(2, hw); puff(D.x + (rnd() - 0.5) * hw2 * 2, py, 2 + rnd() * 3, 0.7 + rnd() * 0.7, (rnd() - 0.5) * 12, -22 - rnd() * 22, 0, rnd() < 0.5 ? '#b89a78' : '#8a7460'); }
+      if (hh % 6 === 0) { const hw2 = Math.max(2, hw); puff(D.x + (vrnd() - 0.5) * hw2 * 2, py, 2 + vrnd() * 3, 0.7 + vrnd() * 0.7, (vrnd() - 0.5) * 12, -22 - vrnd() * 22, 0, vrnd() < 0.5 ? '#b89a78' : '#8a7460'); }
     }
     D.h = h1;
     return D.h >= D.hEnd;
@@ -3308,7 +3495,7 @@
   function boreStart(t, w, m) {
     const D = { kind: 'bore', x: m.x, y: m.y, c: m.c, s: m.s, d: 0, L: w.bore, hw: 7, n: 0, own: t };
     digs.push(D); digHit(m.x + m.c * w.bore, m.y - m.s * w.bore); digHit(m.x, m.y);
-    for (let i = 0; i < 6; i++) smoke(m.x, m.y, 2 + rnd() * 2, 0.5 + rnd() * 0.4, m.c * 16, -m.s * 16 - 4, i * 0.03);
+    for (let i = 0; i < 6; i++) smoke(m.x, m.y, 2 + vrnd() * 2, 0.5 + vrnd() * 0.4, m.c * 16, -m.s * 16 - 4, i * 0.03);
     light(m.x, m.y, 22, 0.15); snd('drillbit');                              // SOUND: a drill spinning up
   }
   function stepBore(D) {
@@ -3321,11 +3508,11 @@
       for (let q = -D.hw; q <= D.hw; q += 0.5) if (digCell(Math.round(cxp + D.s * q), Math.round(cyp + D.c * q))) took++;
     }
     const hx = D.x + D.c * (jam ? D.d : d1), hy = D.y - D.s * (jam ? D.d : d1);
-    if (took) for (let k = 0; k < Math.min(6, 1 + (took >> 4)); k++) grit(hx, hy, -D.c * (40 + rnd() * 70) + (rnd() - 0.5) * 50, D.s * (40 + rnd() * 70) - 20 - rnd() * 40, k & 1 ? ENV.b.dirt : '#fff3c4');   // grit thrown back out of the bore
+    if (took) for (let k = 0; k < Math.min(6, 1 + (took >> 4)); k++) grit(hx, hy, -D.c * (40 + vrnd() * 70) + (vrnd() - 0.5) * 50, D.s * (40 + vrnd() * 70) - 20 - vrnd() * 40, k & 1 ? ENV.b.dirt : '#fff3c4');   // grit thrown back out of the bore
     if (D.n % 3 === 0) snd('drill'); if (D.n % 4 === 0) light(hx, hy, 14, 0.1);
-    if (jam) { for (let k = 0; k < 10; k++) sparks.push({ x: hx, y: hy, vx: (rnd() - 0.5) * 90, vy: -20 - rnd() * 60, life: 0.3 + rnd() * 0.3, col: k & 1 ? '#fff3c4' : '#ffe27a', g: 0.8 }); snd('clink'); return true; }
+    if (jam) { for (let k = 0; k < 10; k++) sparks.push({ x: hx, y: hy, vx: (vrnd() - 0.5) * 90, vy: -20 - vrnd() * 60, life: 0.3 + vrnd() * 0.3, col: k & 1 ? '#fff3c4' : '#ffe27a', g: 0.8 }); snd('clink'); return true; }
     D.d = d1;
-    if (D.d >= D.L) { for (let k = 0; k < 4; k++) smoke(hx, hy, 2 + rnd() * 2, 0.6 + rnd() * 0.5, (rnd() - 0.5) * 10, -8); return true; }
+    if (D.d >= D.L) { for (let k = 0; k < 4; k++) smoke(hx, hy, 2 + vrnd() * 2, 0.6 + vrnd() * 0.5, (vrnd() - 0.5) * 10, -8); return true; }
     return false;
   }
   // G-NULL: a column three tanks wide eaten straight down, about five and a half tanks deep, in a second and a bit. Whatever falls
@@ -3338,10 +3525,10 @@
         const k = dx + D.hw, px = D.x + dx; if (D.stop[k] || px < 0 || px >= W) continue;
         const m = G[py * W + px] & 7; if (m === ROCK) { D.stop[k] = 1; continue; }
         if (Math.abs(dx) > D.hw - 3 && rnd() < 0.4) continue;            // a ragged edge
-        if (digCell(px, py, true) && m === WATER && rnd() < 0.05) steam(px, py);
+        if (digCell(px, py, true) && m === WATER && vrnd() < 0.05) steam(px, py);
       }
       D.f = f1;
-      for (let k = 0; k < 3; k++) sparks.push({ x: D.x + (rnd() - 0.5) * D.hw * 2, y: D.f, vx: (rnd() - 0.5) * 30, vy: -20 - rnd() * 60, life: 0.4 + rnd() * 0.5, col: DIG_PURPLE[1 + ((rnd() * 4) | 0)], g: -0.15 });
+      for (let k = 0; k < 3; k++) sparks.push({ x: D.x + (vrnd() - 0.5) * D.hw * 2, y: D.f, vx: (vrnd() - 0.5) * 30, vy: -20 - vrnd() * 60, life: 0.4 + vrnd() * 0.5, col: DIG_PURPLE[1 + ((vrnd() * 4) | 0)], g: -0.15 });
       if ((tickN % 6) === 0) light(D.x, D.f, 55, 0.2); if ((tickN % 14) === 0) snd('crackle');   // SOUND: plasma eating earth, a sizzling roar
     } else D.end += DT;
     if ((tickN & 1) === 0) {                                              // debris that falls into the column is eaten before it lands
@@ -3365,7 +3552,7 @@
       if (digOpen(D.x + D.ux * 5, D.y + D.uy * 5)) { if (++D.air > 8 && D.n > 8) { D.x = D.sx; D.y = D.sy; hogBoom(D); return true; } } else { D.air = 0; D.sx = D.x; D.sy = D.y; }   // looks past what its own bore has taken
       for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
         if (dx * dx + dy * dy > 17 || digHash(ix + dx, iy + dy, D.seed) >= 128) continue;
-        if (digCell(ix + dx, iy + dy) && rnd() < 0.05) grit(ix + dx, iy + dy, -D.ux * 50 + (rnd() - 0.5) * 30, -D.uy * 50 - 30 - rnd() * 30, ENV.b.dirt);
+        if (digCell(ix + dx, iy + dy) && vrnd() < 0.05) grit(ix + dx, iy + dy, -D.ux * 50 + (vrnd() - 0.5) * 30, -D.uy * 50 - 30 - vrnd() * 30, ENV.b.dirt);
       }
       if (D.n % 8 === 0) snd('burrow');                                    // SOUND: a groundhog grinding through earth
     }
@@ -3381,13 +3568,13 @@
       const b = D.b[j]; if (!b.live) continue;
       for (let st = 0; st < 3 && b.live; st++) {
         if ((b.seg -= 1) <= 0) { b.zig = -b.zig; b.seg = 8 + rnd() * 12; }
-        const h = b.a + b.zig * 0.38; b.x += Math.cos(h); b.y += Math.sin(h); b.n++;
+        const h = b.a + b.zig * 0.38; b.x += DM.cos(h); b.y += DM.sin(h); b.n++;
         const ix = Math.round(b.x), iy = Math.round(b.y);
         let end = ix < 2 || ix >= W - 2 || iy >= H - FLOOR - 2 || iy < 2 || b.n >= b.len;
         if (!end) {
           const m = G[iy * W + ix] & 7;
           if (m === ROCK || (b.n > 10 && digMeets(b.x, b.y, 6))) end = true;
-          else if (digOpen(b.x + Math.cos(h) * 3, b.y + Math.sin(h) * 3)) { if (++b.air > 14) { end = true; b.x = b.sx; b.y = b.sy; } }   // out in the open (not just across a crater or another's bore): goes off where it broke out
+          else if (digOpen(b.x + DM.cos(h) * 3, b.y + DM.sin(h) * 3)) { if (++b.air > 14) { end = true; b.x = b.sx; b.y = b.sy; } }   // out in the open (not just across a crater or another's bore): goes off where it broke out
           else { b.air = 0; b.sx = b.x; b.sy = b.y; }
         }
         if (end) { b.live = false; D.live--; quakeCharge(D, b); break; }
@@ -3397,12 +3584,12 @@
     return D.live <= 0;
   }
   function quakeCharge(D, b) {
-    if (b.n < 6 && D.early++ > 0) { puff(b.x, b.y - 2, 2 + rnd() * 2, 0.6, 0, -8, 0, '#8a7460'); return; }   // rock all round (a station): only the first one goes off where it stands
+    if (b.n < 6 && D.early++ > 0) { puff(b.x, b.y - 2, 2 + vrnd() * 2, 0.6, 0, -8, 0, '#8a7460'); return; }   // rock all round (a station): only the first one goes off where it stands
     const w = D.w, r = w.r, x = Math.round(b.x), y = Math.round(b.y);
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && rnd() < 0.75) { const c = digCell(x + dx, y + dy); if (c && rnd() < 0.04) throwGrain(x + dx, y + dy, LOOSE | (c & 0x38), x, y, 30 + r * 4); }
     booms.push({ x: x, y: y, r: r, t: 0, kind: 'fire' });
-    for (let k = 0; k < r * 2; k++) { const a = rnd() * 6.283, v = 30 + rnd() * r * 7; ember(x, y, Math.cos(a) * v, Math.sin(a) * v - 30, 0.3 + rnd() * 0.5); }
-    smoke(x, y, r * 0.4, 0.9 + rnd() * 0.6, (rnd() - 0.5) * 10, -10, 0, true);
+    for (let k = 0; k < r * 2; k++) { const a = vrnd() * 6.283, v = 30 + vrnd() * r * 7; ember(x, y, DM.cos(a) * v, DM.sin(a) * v - 30, 0.3 + vrnd() * 0.5); }
+    smoke(x, y, r * 0.4, 0.9 + vrnd() * 0.6, (vrnd() - 0.5) * 10, -10, 0, true);
     if (D.t - D.lastSnd > 0.07) { D.lastSnd = D.t; snd('boom', r); }      // two dozen at once would only be noise
     light(x, y, r * 5, 0.3); digHit(x, y); hurt(x, y, r, w.dmg); shake = Math.max(shake, 4);
   }
@@ -3466,7 +3653,7 @@
     if (wasAuth) netSync(false);                                          // the others hear of the turn with the stun still on it, so they pass it by as well
     t.emp = 0; state = 'settle'; stT = -0.7; quiet = 0; again = false; ai = null; hudDirty = true;   // the settle hands on to the next tank (nextTurn) once the banner has been read
     banner(tName(t) + ' IS OFFLINE', '#8ad4ff'); snd('crackle');      // SOUND: a dead tank's systems failing to boot: a fizz and a click
-    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 26, y: t.y - 4 - rnd() * 12, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 40, life: 0.3 + rnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 });
+    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 26, y: t.y - 4 - vrnd() * 12, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 40, life: 0.3 + vrnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 });
     return true;
   }
   // the computer's choice (13-computer-players.js): an EMP only at a foe still online, far enough off that it will not knock itself out
@@ -3475,13 +3662,13 @@
   function empBurst(x, y, w, s) {
     const r = w.r;
     epFx.push({ kind: 'emp', x: x, y: y, r: r, t0: time, dur: 0.7 });
-    for (let k = 0; k < 34; k++) { const a = rnd() * 6.283, v = 40 + rnd() * r * 5; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.25 + rnd() * 0.35, col: EMP_COL[k & 3], g: 0.2 }); }
+    for (let k = 0; k < 34; k++) { const a = vrnd() * 6.283, v = 40 + vrnd() * r * 5; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v, life: 0.25 + vrnd() * 0.35, col: EMP_COL[k & 3], g: 0.2 }); }
     light(x, y, r * 4, 0.4, 0.8); shake = Math.max(shake, 3); snd('crackle'); snd('empsnap');   // SOUND: an EMP snap: a sharp electric crack with a falling whine
     for (let i = 0; i < tanks.length; i++) {
       const t = tanks[i]; if (!t.alive || !epInBody(t, x, y, r)) continue;
       if (t.pd) t.pd = null;                                              // armed point defence is fried whatever else happens
       if (t.sh && t.sh.kind === 'energy') {                               // an energy shield soaks the pulse, and is gone
-        t.sh = null; snd('steam'); for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 40, y: t.y - 12 - rnd() * 20, vx: (rnd() - 0.5) * 80, vy: -20 - rnd() * 60, life: 0.4 + rnd() * 0.4, col: '#bfe6ff', g: 0.8 });
+        t.sh = null; snd('steam'); for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 40, y: t.y - 12 - vrnd() * 20, vx: (vrnd() - 0.5) * 80, vy: -20 - vrnd() * 60, life: 0.4 + vrnd() * 0.4, col: '#bfe6ff', g: 0.8 });
       } else { t.emp = 1; say(t, 'SYSTEMS OFFLINE', ''); }
       t.flash = 0.3; hudDirty = true;
     }
@@ -3490,7 +3677,7 @@
   function portalBurst(x, y, w, s) {
     if (w.portal === 2) { const P = s && s.pp; if (P && portals.indexOf(P) >= 0) portalArrive(P, x, y); return; }
     portals.push({ x: x, y: y, r: w.r, own: s ? s.own : null, t: 0, shot: null, g: G });
-    for (let k = 0; k < 18; k++) { const a = rnd() * 6.283; sparks.push({ x: x + Math.cos(a) * w.r, y: y + Math.sin(a) * w.r, vx: -Math.sin(a) * 50, vy: Math.cos(a) * 50, life: 0.4 + rnd() * 0.3, col: PORTAL_COL[1 + (k % 4)], g: 0 }); }
+    for (let k = 0; k < 18; k++) { const a = vrnd() * 6.283; sparks.push({ x: x + DM.cos(a) * w.r, y: y + DM.sin(a) * w.r, vx: -DM.sin(a) * 50, vy: DM.cos(a) * 50, life: 0.4 + vrnd() * 0.3, col: PORTAL_COL[1 + (k % 4)], g: 0 }); }
     light(x, y, 50, 0.5, 0.7); snd('portalopen');                                // SOUND: a portal opening: a rising, wobbling hum
   }
   function portalCells(P, keep) {                                         // takes what the portal carries out of its circle; keep: into portalBuf, by offset
@@ -3520,7 +3707,7 @@
     }
     for (let i = 0; i < mines.length; i++) { const m = mines[i], dx = m.x - P.x, dy = m.y - P.y; if (dx * dx + dy * dy <= r * r) { m.x = clamp(m.x + ox, 0, W - 1); m.y = clamp(m.y + oy, 0, H - FLOOR); } }
     epFx.push({ kind: 'pin', x: P.x, y: P.y, r: r, t0: time, dur: 0.5 }, { kind: 'pout', x: X, y: Y, r: r, t0: time, dur: 0.8 });
-    for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, v = 30 + rnd() * 90; sparks.push({ x: X, y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.3 + rnd() * 0.4, col: PORTAL_COL[1 + (k % 4)], g: 0.3 }); }
+    for (let k = 0; k < 26; k++) { const a = vrnd() * 6.283, v = 30 + vrnd() * 90; sparks.push({ x: X, y: Y, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 20, life: 0.3 + vrnd() * 0.4, col: PORTAL_COL[1 + (k % 4)], g: 0.3 }); }
     light(X, Y, 60, 0.45, 0.8); shake = Math.max(shake, 3); hudDirty = true; snd('portalpop');   // SOUND: a portal arrival: a deep wobbling pop
   }
   function portalLost(P, s) {                                             // the second charge left the field: the portal takes all it holds with it
@@ -3542,19 +3729,19 @@
     for (let i = 0; i < shots.length; i++) {                              // the EMP shell charges up as it leaves the barrel, and crackles as it flies
       const s = shots[i]; if (s.w.id !== 'emp') continue;
       if (!s.empOn) { s.empOn = true; snd('empcharge'); light(s.x, s.y, 24, 0.2, 0.7); }   // SOUND: an EMP charge-up: a rising electric whine at firing
-      if ((tickN & 3) === 0 && sparks.length < 900) sparks.push({ x: s.x + (rnd() - 0.5) * 4, y: s.y + (rnd() - 0.5) * 4, vx: (rnd() - 0.5) * 40, vy: (rnd() - 0.5) * 40, life: 0.18, col: EMP_COL[(tickN >> 2) & 3], g: 0 });
+      if ((tickN & 3) === 0 && sparks.length < 900) sparks.push({ x: s.x + (vrnd() - 0.5) * 4, y: s.y + (vrnd() - 0.5) * 4, vx: (vrnd() - 0.5) * 40, vy: (vrnd() - 0.5) * 40, life: 0.18, col: EMP_COL[(tickN >> 2) & 3], g: 0 });
     }
     for (let i = portals.length - 1; i >= 0; i--) {
       const P = portals[i]; if (P.g !== G) { portals.splice(i, 1); continue; }   // a new field: a match quit mid-flight
       P.t += DT;
       if (!P.shot && P.t >= 0.55) {                                       // the second charge leaps out, steeply, at a power of its own
         const a = (45 + rnd() * 90) * Math.PI / 180, v = speedOf(25 + rnd() * 75) * Math.sqrt(GRAV / 120),   // scaled to gravity, or on the Moon it would always sail off the map
-           c = Math.cos(a), sn = Math.sin(a);
+           c = DM.cos(a), sn = DM.sin(a);
         let d0 = P.r + 3;
         for (let d = P.r + 3; d <= P.r + 24; d++) { const qx = P.x + c * d, qy = P.y - sn * d; if (!solid(cell(Math.floor(qx), Math.floor(qy))) && !hitsTank(qx, qy, null)) { d0 = d; break; } }   // clear of the ground and of the tanks it carries
         P.shot = { x: P.x + c * d0, y: P.y - sn * d0, vx: c * v, vy: -sn * v, w: PORTAL_OUT, own: P.own, t: 0, wet: false, kid: true, pp: P };
         shots.push(P.shot); snd('fire');
-        for (let k = 0; k < 12; k++) sparks.push({ x: P.shot.x, y: P.shot.y, vx: c * (30 + rnd() * 60) + (rnd() - 0.5) * 40, vy: -sn * (30 + rnd() * 60) + (rnd() - 0.5) * 40, life: 0.3 + rnd() * 0.2, col: PORTAL_COL[2 + (k % 3)], g: 0.2 });
+        for (let k = 0; k < 12; k++) sparks.push({ x: P.shot.x, y: P.shot.y, vx: c * (30 + vrnd() * 60) + (vrnd() - 0.5) * 40, vy: -sn * (30 + vrnd() * 60) + (vrnd() - 0.5) * 40, life: 0.3 + vrnd() * 0.2, col: PORTAL_COL[2 + (k % 3)], g: 0.2 });
       } else if (P.shot && shots.indexOf(P.shot) < 0) {                   // gone without coming down: off the field, or shot out of the air
         const s = P.shot; if (s.x < 0 || s.x >= W || s.y >= H || s.t > 70) portalLost(P, s); else portalArrive(P, s.x, s.y);
       } else if ((tickN % 40) === 0) snd('ufo');                           // SOUND: the portal's hum while it stays open
@@ -3620,7 +3807,7 @@
   function eDmgK() { const k = +opts.scale || 1; return k === 1 ? 1 : DMG_SCALE[k] || (k < 1 ? 0.75 : Math.min(1.5, k)); }   // WEAPON SCALE, as scaleW does it, for what has no blast to scale
   function eZap(t, n, fx, fy) {                                           // n shock damage to t: an energy dome soaks it whole, any other shield lets it through
     if (!t.alive) return; const en = t.sh && t.sh.kind === 'energy';
-    if (en && fx !== undefined) t.sh.ha = Math.atan2(fy - (t.y - 8), fx - t.x);   // the dome flares where the current came from
+    if (en && fx !== undefined) t.sh.ha = DM.atan2(fy - (t.y - 8), fx - t.x);   // the dome flares where the current came from
     damage(t, n, undefined, !!t.sh && !en, 6);                            // 6: energy, and no shell struck it, so reactive bricks and the forcefield stay out of it
     for (let k = 0; k < 8 && sparks.length < 900; k++) sparks.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - 4 - Math.random() * 14, vx: (Math.random() - 0.5) * 70, vy: -20 - Math.random() * 50, life: 0.25 + Math.random() * 0.3, col: k & 1 ? '#ffffff' : '#8ad4ff', g: 0.3 });
     eFx.push({ kind: 'jolt', t: t, t0: time, dur: 0.45 });
@@ -3671,7 +3858,7 @@
   // the foe is out of reach, behind earth, or well below the barrel; a foe a little below it is laid on flat (the bolt grazes its hull)
   function prodAim(t, w, A, x0, y0, dx, dy, d) {
     if (d > PROD_L + 12 || d < 20) return null;
-    let a = Math.atan2(-dy, dx) * 180 / Math.PI;
+    let a = DM.atan2(-dy, dx) * 180 / Math.PI;
     if (a < 0) { if (a > -20) a = 0; else if (a < -160) a = 180; else return null; }
     for (let q = 20; q < d - 10; q += 2) if (solid(cell(Math.round(x0 + dx * q / d), Math.round(y0 + dy * q / d)))) return null;
     a += (rnd() + rnd() - 1) * (rnd() < A.acc ? 1 : 4);
@@ -3686,7 +3873,7 @@
       blast(x, y, w); const k = w.r / 15;
       shockAt(x, y - 2, 46 * k, 30 * eDmgK(), s);
       eFx.push({ kind: 'ring', x: x, y: y - 2, r: 46 * k, t0: time, dur: 0.6 });
-      for (let q = 0; q < 24 && sparks.length < 900; q++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 160; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.2 + Math.random() * 0.3, col: EMP_COL[q & 3], g: 0.2 }); }
+      for (let q = 0; q < 24 && sparks.length < 900; q++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 160; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v, life: 0.2 + Math.random() * 0.3, col: EMP_COL[q & 3], g: 0.2 }); }
       light(x, y, 90, 0.4, 0.8); snd('empsnap'); snd('shockblast');          // SOUND: shock bomb: a blast with a sharp electric crack and a sizzling discharge after it
     }
   }
@@ -3723,7 +3910,7 @@
     const N = { x: x, y: y, vx: (s ? s.vx : 0) * 0.3, vy: 0, t: 0, half: NET_HALF * frac, nx: [], ny: [], st: [], hit: [], wx: [], own: s ? cred(s) : blame, dmg: s ? s.w.dmg * eDmgK() : 30, g: G, done: false, endT: 0 };
     for (let i = 0; i < NET_N; i++) { N.nx.push(x); N.ny.push(y); N.st.push(0); }   // st: 0 falling, 1 come to rest, 2 gone off the field
     eNets.push(N); if (state === 'flight' && hits.length < 76) hits.push(Math.round(x), Math.round(y), Math.round(x), groundAt(x));
-    for (let k = 0; k < 18 && sparks.length < 900; k++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 80; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, life: 0.3 + Math.random() * 0.2, col: EMP_COL[k & 3], g: 0.2 }); }
+    for (let k = 0; k < 18 && sparks.length < 900; k++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 80; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v * 0.5, life: 0.3 + Math.random() * 0.2, col: EMP_COL[k & 3], g: 0.2 }); }
     light(x, y, 60, 0.35, 0.8); snd('split'); snd('netopen');            // SOUND: shock net opening: a pop and a spreading electric crackle
   }
   function netStep(N) {
@@ -3858,9 +4045,9 @@
     for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && Math.abs(x - t.x) <= 16 && y >= t.y - KINDS[t.kind || 0].hh * 2 - 3 && y <= t.y + 3) hit = t; }   // the tank the shell went off on, if any
     for (let k = 0; k < n && shots.length < 300; k++) {
       const a = (-(FR_FAN - 180) / 2 + FR_FAN * (k + 0.5) / n + (rnd() - 0.5) * 9) * Math.PI / 180, v = FR_V + rnd() * 70;   // evenly round the fan, a little jitter: the lowest skim the ground
-      shots.push({ x: x, y: y - 2, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w: FR_BIT, own: hit || by, by: by, t: hit ? 0 : 0.3, wet: false, kid: true, jet: true, drop: 0.5, range: FR_RANGE + rnd() * FR_SPREAD, run: 0 });   // own + t: the struck tank is left alone for a moment (hitsTank); by: who gets the credit (cred)
+      shots.push({ x: x, y: y - 2, vx: DM.cos(a) * v, vy: -DM.sin(a) * v, w: FR_BIT, own: hit || by, by: by, t: hit ? 0 : 0.3, wet: false, kid: true, jet: true, drop: 0.5, range: FR_RANGE + rnd() * FR_SPREAD, run: 0 });   // own + t: the struck tank is left alone for a moment (hitsTank); by: who gets the credit (cred)
     }
-    for (let k = 0; k < 10 && sparks.length < 900; k++) { const a = FS_R() * Math.PI, v = 120 + FS_R() * 120; sparks.push({ x: x, y: y - 2, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, life: 0.15 + FS_R() * 0.15, col: k & 1 ? '#ffe27a' : '#ffffff', g: 0.3 }); }
+    for (let k = 0; k < 10 && sparks.length < 900; k++) { const a = FS_R() * Math.PI, v = 120 + FS_R() * 120; sparks.push({ x: x, y: y - 2, vx: DM.cos(a) * v, vy: -DM.sin(a) * v, life: 0.15 + FS_R() * 0.15, col: k & 1 ? '#ffe27a' : '#ffffff', g: 0.3 }); }
     snd('shrapnel');                                                           // SOUND: frag burst: the bang has a ringing crack, then a spray of shrapnel whizzing off
     snd('flechette');                                                     // SOUND: shrapnel whizz (many small fragments tearing past)
   }
@@ -3871,7 +4058,7 @@
     if (!t) for (let i = 0; i < tanks.length; i++) { const o = tanks[i]; if (o.alive && o.sh && o.sh.kind === 'canopy' && Math.abs(x - o.x) <= 21 && y >= o.y - 37 && y <= o.y - 29) t = o; }   // came down on a canopy
     if (t) {                                                              // metal on metal: a shower of bright sparks thrown back and out
       damage(t, w.dmg, vy > 150 || y < t.y - 22 ? t.y - 40 : t.y, false, 1);
-      for (let k = 0; k < 28 && sparks.length < 900; k++) { const a = Math.atan2(-uy, -ux) + (FS_R() - 0.5) * 2.4, sp = 60 + FS_R() * 170; sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.2 + FS_R() * 0.35, col: k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#ffe27a' : '#fff3c4', g: 0.7 }); }
+      for (let k = 0; k < 28 && sparks.length < 900; k++) { const a = DM.atan2(-uy, -ux) + (FS_R() - 0.5) * 2.4, sp = 60 + FS_R() * 170; sparks.push({ x: x, y: y, vx: DM.cos(a) * sp, vy: DM.sin(a) * sp - 20, life: 0.2 + FS_R() * 0.35, col: k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#ffe27a' : '#fff3c4', g: 0.7 }); }
       light(x, y, 30, 0.12); shake = Math.max(shake, 2.5);
       snd('sabothit');                                                       // SOUND: sabot strike: a sharp crack and a ringing clang of steel on armour
       return;
@@ -3911,11 +4098,11 @@
     if (state === 'flight' && hits.length < 80) hits.push(x, y);          // the camera keeps every place a shell came down in view
     if (ENV.b.station && (solid(cell(x, y)) || solid(cell(x, y + 3)) || solid(cell(x - 3, y)) || solid(cell(x + 3, y)))) snd('clink');
     if (w.air2) { airBurst(x, y, w, s); return; }                        // the laser guided bomb's marker (10c-air.js)
-    if (w.tracer) { for (let k = 0; k < 6; k++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 30, vy: -10 - rnd() * 30, life: 0.4, col: '#fff3c4', g: 0.6 }); snd('ping'); if (s && s.own) { s.own.beacon = { x: x, y: y, spent: false }; light(x, y, 30, 0.4); } return; }
+    if (w.tracer) { for (let k = 0; k < 6; k++) sparks.push({ x: x, y: y, vx: (vrnd() - 0.5) * 30, vy: -10 - vrnd() * 30, life: 0.4, col: '#fff3c4', g: 0.6 }); snd('ping'); if (s && s.own) { s.own.beacon = { x: x, y: y, spent: false }; light(x, y, 30, 0.4); } return; }
     if (w.call) {                                                         // a marker: something much worse is on its way
       const col = w.call === 'broken' ? '#b06bff' : w.call === 'air' || w.call === 'ac130' ? '#e0524a' : w.call === 'rod' ? '#ffe14f' : '#4ff0ff';
       strikes.push({ kind: w.call, x: clamp(x, 20, W - 20), y: y, dir: s && s.dir ? s.dir : 1, t: 0, own: s ? s.own : null });
-      for (let k = 0; k < 16; k++) puff(x + (rnd() - 0.5) * 6, y - 2, 2 + rnd() * 2.5, 1.2 + rnd() * 1.6, (rnd() - 0.5) * 8, -12 - rnd() * 10, k * 0.07, col);
+      for (let k = 0; k < 16; k++) puff(x + (vrnd() - 0.5) * 6, y - 2, 2 + vrnd() * 2.5, 1.2 + vrnd() * 1.6, (vrnd() - 0.5) * 8, -12 - vrnd() * 10, k * 0.07, col);
       snd('canister'); return;
     }
     if (w.skeet) { sfwLand(x, y, w, s); return; }                        // the cluster bomb: a canister of skeets goes up from here (09c-mirv-cluster)
@@ -3951,10 +4138,10 @@
     }
     booms.push({ x: x, y: y, r: r, t: 0, kind: 'nuke', dur: 1.5 + big * 0.5, big: big });
     if (ENV.b.city) cityNuke(x, y, r, 1.5 + big * 0.5);
-    for (let k = 0; k < r * 4; k++) { const a = rnd() * 6.283, v = 30 + rnd() * r * 7; ember(x, y, Math.cos(a) * v, Math.sin(a) * v - 20, 0.5 + rnd() * rnd() * 2); }
+    for (let k = 0; k < r * 4; k++) { const a = vrnd() * 6.283, v = 30 + vrnd() * r * 7; ember(x, y, DM.cos(a) * v, DM.sin(a) * v - 20, 0.5 + vrnd() * vrnd() * 2); }
     const stem = Math.max(8, gy - y);
-    for (let k = 0; k < 40; k++) smoke(x + (rnd() - 0.5) * r * 0.3, gy - rnd() * stem, r * (0.12 + rnd() * 0.1), 2.4 + rnd() * 1.8, (rnd() - 0.5) * 4, -20 - rnd() * 14, 0.5 + rnd() * 0.9, true);
-    for (let k = 0; k < 50; k++) { const a = rnd() * 6.283; smoke(x + Math.cos(a) * r * 0.8 * rnd(), y - r * 0.5 + Math.sin(a) * r * 0.35, r * (0.2 + rnd() * 0.18), 3 + rnd() * 2, Math.cos(a) * 14, -13 - rnd() * 7, 0.9 + rnd() * 0.7, true); }
+    for (let k = 0; k < 40; k++) smoke(x + (vrnd() - 0.5) * r * 0.3, gy - vrnd() * stem, r * (0.12 + vrnd() * 0.1), 2.4 + vrnd() * 1.8, (vrnd() - 0.5) * 4, -20 - vrnd() * 14, 0.5 + vrnd() * 0.9, true);
+    for (let k = 0; k < 50; k++) { const a = vrnd() * 6.283; smoke(x + DM.cos(a) * r * 0.8 * vrnd(), y - r * 0.5 + DM.sin(a) * r * 0.35, r * (0.2 + vrnd() * 0.18), 3 + vrnd() * 2, DM.cos(a) * 14, -13 - vrnd() * 7, 0.9 + vrnd() * 0.7, true); }
     light(x, y, SW * (big >= 2 ? 0.33 : big >= 1 ? 0.25 : 0.17), 1.3 + big * 0.5, 1.5); lights[lights.length - 1].pen = 26;   // lights about a third of the screen at full strength, and soaks deep into the ground
     hurt(x, y, r + 22, w.dmg); shake = Math.max(shake, 8 + big * 4); snd('nuke', big);
     if (navigator.vibrate) try { navigator.vibrate(big >= 1 ? [60, 40, 120] : 40); } catch (e) { /* not allowed */ }
@@ -3968,7 +4155,7 @@
         if (G[py * W + px] === 0) G[py * W + px] = w.fill | (w.fill === WATER ? (px + py) & 1 : (rnd() * 5 | 0)) << 3;
       }
       booms.push({ x: x, y: y, r: r, t: 0, kind: w.fill === WATER ? 'water' : 'dirt' }); snd(w.fill === WATER ? 'water' : 'dirt');
-      if (w.fill !== WATER) for (let k = 0; k < 8; k++) smoke(x + (rnd() - 0.5) * r * 2, y + (rnd() - 0.5) * r, 3 + rnd() * 3, 0.7 + rnd() * 0.6, (rnd() - 0.5) * 20, -6 - rnd() * 8, 0, false);
+      if (w.fill !== WATER) for (let k = 0; k < 8; k++) smoke(x + (vrnd() - 0.5) * r * 2, y + (vrnd() - 0.5) * r, 3 + vrnd() * 3, 0.7 + vrnd() * 0.6, (vrnd() - 0.5) * 20, -6 - vrnd() * 8, 0, false);
       if (w.fill === WATER) splash(x, y, 24);
       shake = Math.max(shake, 2); return;
     }
@@ -3995,24 +4182,24 @@
     }
     if (w.dust) {                                                         // an excavator moves earth without a bang
       booms.push({ x: x, y: y, r: r, t: 0, kind: 'dirt' });
-      for (let k = 0; k < 22; k++) { const a = rnd() * 6.283; smoke(x + Math.cos(a) * r * rnd(), y + Math.sin(a) * r * rnd(), 3 + rnd() * 4, 0.8 + rnd() * 0.9, Math.cos(a) * 22, Math.sin(a) * 12 - 8); }
+      for (let k = 0; k < 22; k++) { const a = vrnd() * 6.283; smoke(x + DM.cos(a) * r * vrnd(), y + DM.sin(a) * r * vrnd(), 3 + vrnd() * 4, 0.8 + vrnd() * 0.9, DM.cos(a) * 22, DM.sin(a) * 12 - 8); }
       snd('dust'); shake = Math.max(shake, 4); return;
     }
     if (w.disco) {                                                        // all colour and noise, and a real blast underneath
       const col = NEON[discoN % NEON.length];
       booms.push({ x: x, y: y, r: r, t: 0, kind: 'disco', col: col, col2: NEON[(discoN + 2) % NEON.length] });
-      for (let k = 0; k < 34; k++) { const a = rnd() * 6.283, v = 40 + rnd() * 110; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.4 + rnd() * 0.8, col: NEON[(discoN + k) % NEON.length], g: 0.8 }); }
-      for (let k = 0; k < 5; k++) smoke(x + (rnd() - 0.5) * r, y - rnd() * r * 0.5, 2 + rnd() * 3, 0.8 + rnd(), (rnd() - 0.5) * 16, -10);
+      for (let k = 0; k < 34; k++) { const a = vrnd() * 6.283, v = 40 + vrnd() * 110; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 40, life: 0.4 + vrnd() * 0.8, col: NEON[(discoN + k) % NEON.length], g: 0.8 }); }
+      for (let k = 0; k < 5; k++) smoke(x + (vrnd() - 0.5) * r, y - vrnd() * r * 0.5, 2 + vrnd() * 3, 0.8 + vrnd(), (vrnd() - 0.5) * 16, -10);
       light(x, y - r, 70, 0.45); snd('disco', discoN++); hurt(x, y, r, w.dmg); shake = Math.max(shake, 3); return;
     }
     booms.push({ x: x, y: y, r: r, t: 0, kind: 'fire' });
-    if (ENV.b.dust || SOFT === 2) for (let k = 0; k < 6 + r; k++) { puff(x + (rnd() - 0.5) * r * 2.4, y - rnd() * r, 3 + rnd() * r * 0.25, 4 + rnd() * 5, (rnd() - 0.5) * 30, -4 - rnd() * 8, rnd() * 0.3, shadeHex(ENV.b.top, 0.8 + rnd() * 0.2)); smokes[smokes.length - 1].hang = true; }   // dust that hangs about
-    for (let k = 0; k < r * 5; k++) { const a = rnd() * 6.283, v = (30 + rnd() * r * 9) * (k % 4 ? 1 : 1.6); ember(x, y, Math.cos(a) * v, Math.sin(a) * v - 40, 0.35 + rnd() * rnd() * 1.4); }
+    if (ENV.b.dust || SOFT === 2) for (let k = 0; k < 6 + r; k++) { puff(x + (vrnd() - 0.5) * r * 2.4, y - vrnd() * r, 3 + vrnd() * r * 0.25, 4 + vrnd() * 5, (vrnd() - 0.5) * 30, -4 - vrnd() * 8, vrnd() * 0.3, shadeHex(ENV.b.top, 0.8 + vrnd() * 0.2)); smokes[smokes.length - 1].hang = true; }   // dust that hangs about
+    for (let k = 0; k < r * 5; k++) { const a = vrnd() * 6.283, v = (30 + vrnd() * r * 9) * (k % 4 ? 1 : 1.6); ember(x, y, DM.cos(a) * v, DM.sin(a) * v - 40, 0.35 + vrnd() * vrnd() * 1.4); }
     for (let k = 0; k < r * 1.2; k++) {                                   // a rolling cloud, then a plume from the crater
-      const a = rnd() * 6.283, d = rnd() * r * 0.8;
-      smoke(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, r * (0.22 + rnd() * 0.28), 0.9 + rnd() * 1.3, Math.cos(a) * (10 + rnd() * 24), Math.sin(a) * 14 - 10 - rnd() * 14, rnd() * 0.12, true);
+      const a = vrnd() * 6.283, d = vrnd() * r * 0.8;
+      smoke(x + DM.cos(a) * d, y + DM.sin(a) * d * 0.7, r * (0.22 + vrnd() * 0.28), 0.9 + vrnd() * 1.3, DM.cos(a) * (10 + vrnd() * 24), DM.sin(a) * 14 - 10 - vrnd() * 14, vrnd() * 0.12, true);
     }
-    for (let k = 0; k < r * 0.6; k++) smoke(x + (rnd() - 0.5) * r, y + r * 0.3 * rnd(), 2 + rnd() * r * 0.16, 1.2 + rnd() * 1.4, (rnd() - 0.5) * 6, -10 - rnd() * 10, 0.35 + rnd() * 1.6);
+    for (let k = 0; k < r * 0.6; k++) smoke(x + (vrnd() - 0.5) * r, y + r * 0.3 * vrnd(), 2 + vrnd() * r * 0.16, 1.2 + vrnd() * 1.4, (vrnd() - 0.5) * 6, -10 - vrnd() * 10, 0.35 + vrnd() * 1.6);
     { const ly = y - Math.round(r * 0.85) - 2; light(x, ly >= 0 && solid(cell(x, ly)) ? y : ly, Math.min(150, r * 6), 0.55 + r * 0.015);
       const hy = y - Math.round(r * 2.4); if (hy < 0 || !solid(cell(x, hy))) light(x, hy, Math.min(150, r * 6), 0.45 + r * 0.012, 0.8); }   // and from the rising glow above it   // lit from the top of the fireball, so it clears the crater lip
     snd(w.id ? 'boom' : 'death', r);
@@ -4040,7 +4227,7 @@
     for (let i = 0; i < floats.length; i++) if (floats[i].tank === t && floats[i].t < 0.5) { floats[i].n += n; floats[i].t = Math.min(floats[i].t, 0.15); return; }
     floats.push({ x: t.x, y: t.y - 30, n: n, t: 0, col: t.team.lite, tank: t });
   }
-  function splash(x, y, n) { for (let i = 0; i < n; i++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 70, vy: -30 - rnd() * 70, life: 0.4 + rnd() * 0.4, col: i & 1 ? '#bfe6ff' : '#5fa8ec', g: 1 }); }
+  function splash(x, y, n) { for (let i = 0; i < n; i++) sparks.push({ x: x, y: y, vx: (vrnd() - 0.5) * 70, vy: -30 - vrnd() * 70, life: 0.4 + vrnd() * 0.4, col: i & 1 ? '#bfe6ff' : '#5fa8ec', g: 1 }); }
 
   function updateGrains() {
     for (let i = grains.length - 1; i >= 0; i--) {
@@ -4105,7 +4292,7 @@
   // ---- computer players dig out ----
   function muzzleBlocked(t) {                                             // every upward aim meets ground within a short way of the muzzle
     for (let a = 45; a <= 135; a += 15) {
-      const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); let hit = false;
+      const c = DM.cos(a * Math.PI / 180), s = DM.sin(a * Math.PI / 180); let hit = false;
       for (let d = 18; d <= 34 && !hit; d += 4) hit = solid(cell(Math.round(t.x + c * d), Math.round(t.y - 10 - s * d)));
       if (!hit) return false;
     }
@@ -4148,7 +4335,8 @@
   //   spring, canopy             unchanged (springy: bounces shells in 09-shots; canopy: one hit from above).
   // How a hit came in (damage()'s `how`): 1 the shot itself struck this tank (or its dome), 2 an energy weapon, 4 a beam (no projectile).
   // A blast learns it from the burst that made it: burst()/blast() call shAt, hurt() asks shHowAt for each tank it reaches.
-  // t.pd = { left } : point defence (POINT DEFENSE item), armed until the tank's own next turn; shoots at shells coming in (pdStep).
+  // t.pd = { left, pre } : point defence (POINT DEFENSE item), armed until the tank's own next turn (pre: armed in the utility phase
+  // before the round, until the turn after its first); shoots at shells coming in (pdStep).
   const SH_DOME = 24, SH_FR = 44, SH_FCAP = 0.2618, SH_FK = 4.5, SH_FCOST = 3;   // dome radius; forcefield reach, most it turns a round (15 degrees), turn rate rad/s, hp per round it turns
   const PD_R = 75, PD_MIN = 20, PD_P = 0.75;                            // point defence: reach, too close to stop, chance per try
   const SH_RND = Math.random;                                            // looks only (sparks, tracer scatter), so off the shared dice
@@ -4163,7 +4351,7 @@
     SHC.hit = s && typeof s === 'object' && s.x !== undefined ? (s.shHit && s.shHit.alive ? s.shHit : hitsTank(s.x, s.y, s)) : null;
   }
   function shHowAt(t, x, y) { return SHC.k === tickN && SHC.x === x && SHC.y === y ? (SHC.hit === t ? 1 : 0) | (SHC.e ? 2 : 0) : 0; }
-  function shAng(t) { return SHC.k === tickN ? Math.atan2(SHC.y - (t.y - 8), SHC.x - t.x) : -Math.PI / 2; }   // where on the shield the blast came from
+  function shAng(t) { return SHC.k === tickN ? DM.atan2(SHC.y - (t.y - 8), SHC.x - t.x) : -Math.PI / 2; }   // where on the shield the blast came from
 
   // damage() hands over what reaches a shielded tank; returns what is left for the tank
   function shSoak(t, n, srcY, how) {
@@ -4175,8 +4363,8 @@
       a = Math.min(n, S.hp); const before = Math.ceil(RA_PLATES.length * S.hp / S.max); S.hp -= a;
       const gone = before - Math.max(0, Math.ceil(RA_PLATES.length * S.hp / S.max)), ang = shAng(t);
       if (gone <= 0) { snd('clink'); S.flash = 0.3; hudDirty = true; return n - a; }   // a scratch: nothing came off (minigun rounds, say)
-      for (let k2 = 0; k2 < gone * 4 && sparks.length < 900; k2++) { const sp = 50 + SH_RND() * 90, aa = ang + (SH_RND() - 0.5) * 1.6; sparks.push({ x: t.x + Math.cos(ang) * 10, y: t.y - 8 + Math.sin(ang) * 5, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp - 40, life: 0.5 + SH_RND() * 0.4, col: k2 & 1 ? '#9a9670' : '#5c5a40', g: 1 }); }
-      smoke(t.x + Math.cos(ang) * 10, t.y - 10, 3, 0.6, Math.cos(ang) * 10, -8); light(t.x, t.y - 10, 30, 0.12);
+      for (let k2 = 0; k2 < gone * 4 && sparks.length < 900; k2++) { const sp = 50 + SH_RND() * 90, aa = ang + (SH_RND() - 0.5) * 1.6; sparks.push({ x: t.x + DM.cos(ang) * 10, y: t.y - 8 + DM.sin(ang) * 5, vx: DM.cos(aa) * sp, vy: DM.sin(aa) * sp - 40, life: 0.5 + SH_RND() * 0.4, col: k2 & 1 ? '#9a9670' : '#5c5a40', g: 1 }); }
+      smoke(t.x + DM.cos(ang) * 10, t.y - 10, 3, 0.6, DM.cos(ang) * 10, -8); light(t.x, t.y - 10, 30, 0.12);
       snd('armor');                                                    // SOUND: reactive armour going off (a sharp metallic bang, smaller than a shell)
     } else if (k === 'energy') {
       if (how & 2) a = Math.min(n, S.hp); else a = Math.min(n, Math.ceil(S.hp / 2));
@@ -4190,7 +4378,7 @@
   function shBreak(t) {
     const S = t.sh; if (!S) return; t.sh = null; hudDirty = true; snd('steam');
     const col = S.kind === 'reactive' ? '#9a9670' : S.kind === 'energy' ? '#ffce5c' : '#bfe6ff';
-    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 40, y: t.y - 12 - rnd() * 20, vx: (rnd() - 0.5) * 80, vy: -20 - rnd() * 60, life: 0.4 + rnd() * 0.4, col: col, g: 0.8 });
+    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 40, y: t.y - 12 - vrnd() * 20, vx: (vrnd() - 0.5) * 80, vy: -20 - vrnd() * 60, life: 0.4 + vrnd() * 0.4, col: col, g: 0.8 });
   }
   function shRaise(t) { snd('arm'); if (t.sh && t.sh.kind === 'energy') snd('ioncharge'); }   // SOUND: energy shield coming up (a rising hum)
 
@@ -4209,7 +4397,7 @@
       const v2 = Math.sqrt(s.vx * s.vx + s.vy * s.vy); s.vx *= v / v2; s.vy *= v / v2;   // ...at the same speed
       s.ff = (s.ff || 0) + turn;
       if (s.ffo !== o) {                                                 // the first push: a ripple where it met the field, and it costs the field a little
-        s.ffo = o; const S = o.sh; S.hp -= SH_FCOST; S.rt = time; S.ra = Math.atan2(ry, rx); S.flash = 0.15; hudDirty = true;
+        s.ffo = o; const S = o.sh; S.hp -= SH_FCOST; S.rt = time; S.ra = DM.atan2(ry, rx); S.flash = 0.15; hudDirty = true;
         snd('forcefield');                                                   // SOUND: forcefield deflection (a deep magnetic whomp)
         for (let k = 0; k < 4 && sparks.length < 900; k++) sparks.push({ x: s.x, y: s.y, vx: px / b * 40 + (SH_RND() - 0.5) * 30, vy: py / b * 40 + (SH_RND() - 0.5) * 30, life: 0.25, col: '#bfe6ff', g: 0 });
         if (S.hp <= 0) shBreak(o);
@@ -4221,7 +4409,7 @@
   function shStop(o, s, nx, ny) {
     if (!s.w || !s.w.energy) return false;
     const ex = nx - o.x, ey = ny - (o.y - 8); if (ex * ex + ey * ey > SH_DOME * SH_DOME || ex * s.vx + ey * s.vy >= 0) return false;
-    s.shHit = o; s.x = nx; s.y = ny; o.sh.ha = Math.atan2(ey, ex); o.sh.ft = time; return true;
+    s.shHit = o; s.x = nx; s.y = ny; o.sh.ha = DM.atan2(ey, ex); o.sh.ft = time; return true;
   }
   // beams (the lance, the mini ion gun): the energy dome at (x, y) that stops them, if any
   function shDomeAt(x, y, own) {
@@ -4232,13 +4420,13 @@
     return null;
   }
   function shBeam(o, n, x, y) {                                          // a beam playing on a dome: n damage (fractions add up)
-    if (!o.sh) return; o.sh.ha = Math.atan2(y - (o.y - 8), x - o.x); o.sh.ft = time;
+    if (!o.sh) return; o.sh.ha = DM.atan2(y - (o.y - 8), x - o.x); o.sh.ft = time;
     o.shAcc = (o.shAcc || 0) + n; if (o.shAcc >= 1) { const k = o.shAcc | 0; o.shAcc -= k; damage(o, k, undefined, false, 6); }
     if (sparks.length < 900 && SH_RND() < 0.5) sparks.push({ x: x, y: y, vx: (SH_RND() - 0.5) * 80, vy: -30 - SH_RND() * 40, life: 0.25, col: SH_RND() < 0.5 ? '#ffce5c' : '#ffffff', g: 0.5 });
   }
 
   // ---- point defence ----
-  function pdArm(t, it) { if (t.pd && !NET.ghost) return false; t.pd = { left: it.pd }; snd('arm'); return true; }   // SOUND: point defence arming (a turret whirring up)
+  function pdArm(t, it) { if (t.pd && !NET.ghost) return false; t.pd = { left: it.pd, pre: state === 'util' }; snd('arm'); return true; }   // SOUND: point defence arming (a turret whirring up). pre: armed before the round, so it outlasts the tank's first turn (beginTurn)
   function pdSpot(o) { return { x: o.x + (o.a > 90 ? 7 : -7), y: o.y - KINDS[o.kind || 0].rows.length - 2 }; }
   // updateShots, each tick: every armed tank looks for the nearest shell coming at it and gives it one burst (a 75% chance)
   function pdStep() {
@@ -4255,7 +4443,7 @@
         best = i; bd = d2;
       }
       if (best < 0) continue;
-      const s = shots[best], m = pdSpot(o), kill = rnd() < PD_P; s.pdTried = true; o.pd.left--; o.pd.cd = 0.05; o.pd.a = Math.atan2(s.y - m.y, s.x - m.x);
+      const s = shots[best], m = pdSpot(o), kill = rnd() < PD_P; s.pdTried = true; o.pd.left--; o.pd.cd = 0.05; o.pd.a = DM.atan2(s.y - m.y, s.x - m.x);
       pdFx.push({ o: o, x0: m.x, y0: m.y, x1: s.x + (kill ? 0 : (SH_RND() - 0.5) * 18), y1: s.y + (kill ? 0 : (SH_RND() - 0.5) * 18), t: time });
       snd('gun');                                                        // SOUND: point-defence burst (a short ripping minigun brrt)
       light(m.x, m.y, 14, 0.06);
@@ -4431,7 +4619,7 @@
     for (let i = 0; i < tanks.length; i++) {
       const t = tanks[i]; if (!t.alive) continue;
       if (t.hp < 70) {                                                    // damage shows on the tank itself: smoke, then sparks, then fire. Looks only, so off the shared dice
-        const R = Math.random, bad = t.hp < 25, mid = t.hp < 45;
+        const R = vrnd, bad = t.hp < 25, mid = t.hp < 45;
         if (R() < (bad ? 9 : mid ? 4 : 1.5) * DT) smoke(t.x + (R() - 0.5) * 16, t.y - 10 - R() * 8, 2 + R() * (bad ? 3.5 : 2.5), 0.8 + R() * 0.9, wind * 0.6 + (R() - 0.5) * 6, -12 - R() * 12, 0, bad && R() < 0.6);
         if (mid && R() < (bad ? 5 : 2) * DT && sparks.length < 900) sparks.push({ x: t.x + (R() - 0.5) * 20, y: t.y - 6 - R() * 10, vx: (R() - 0.5) * 70, vy: -30 - R() * 50, life: 0.25 + R() * 0.3, col: R() < 0.5 ? '#ffe27a' : '#ffffff', g: 1 });
       }
@@ -4455,8 +4643,7 @@
   // and one time in three some of what it was carrying goes up too, flung any which way. (That costs the owner nothing.)
   function cookOff(t) {
     const q = rnd(), r0 = 13 + (q * q * 17 | 0), by = t.lastHit && t.lastHit !== t ? t.lastHit : null;   // in a volley what it takes with it is its killer's (08b-volley.js)
-    if (vol) blame = by; burst(t.x, t.y - 6, { r: r0, dmg: 20 + r0 });
-    if (NET.on && !netCur()) return;                                  // watching someone else's turn: their game says what happens next
+    if (vol) blame = by; burst(t.x, t.y - 6, { r: r0, dmg: 20 + r0 });   // on every device alike: the shared dice say how it goes
     if (rnd() < 0.55) for (let i = 0, n = 1 + (rnd() * 3 | 0); i < n; i++) cooks.push({ x: t.x + (rnd() - 0.5) * 24, y: t.y - 3 - rnd() * 10, t: 0.3 + i * 0.32 + rnd() * 0.3, r: 6 + (rnd() * 13 | 0), by: by });
     if (rnd() < 0.33) {
       const have = []; WEAPONS.forEach(function (w, i) { if (t.ammo[i] > 0 && t.ammo[i] !== Infinity && !w.call && !w.cone && !w.gun && !w.beam && !w.salvo && !w.tracer && !w.guided && !w.drone) have.push(w); });
@@ -4469,15 +4656,14 @@
     for (let i = cooks.length - 1; i >= 0; i--) {
       const c = cooks[i]; c.t -= DT; if (c.t > 0) continue;
       cooks.splice(i, 1); if (vol) blame = c.by || null;
-      if (c.w) { shots.push({ x: c.x, y: c.y, vx: Math.cos(c.a) * c.v, vy: -Math.sin(c.a) * c.v, w: c.w, own: c.own, t: 1, wet: false, by: c.by || null }); for (let k = 0; k < 10; k++) ember(c.x, c.y, Math.cos(c.a) * (30 + rnd() * 60) + (rnd() - 0.5) * 40, -Math.sin(c.a) * (30 + rnd() * 60) + (rnd() - 0.5) * 40, 0.2 + rnd() * 0.3, 0.2); light(c.x, c.y, 26, 0.14); snd('fire', c.w.r > 18); }
+      if (c.w) { shots.push({ x: c.x, y: c.y, vx: DM.cos(c.a) * c.v, vy: -DM.sin(c.a) * c.v, w: c.w, own: c.own, t: 1, wet: false, by: c.by || null }); for (let k = 0; k < 10; k++) ember(c.x, c.y, DM.cos(c.a) * (30 + vrnd() * 60) + (vrnd() - 0.5) * 40, -DM.sin(c.a) * (30 + vrnd() * 60) + (vrnd() - 0.5) * 40, 0.2 + vrnd() * 0.3, 0.2); light(c.x, c.y, 26, 0.14); snd('fire', c.w.r > 18); }
       else burst(c.x, c.y, { r: c.r, dmg: 6 + c.r });
     }
   }
-  // One tank at a time, so each gets its moment: the first call turns the camera to it (1), the next blows it (2). all: no ceremony
-  function killDead(all) {
-    let any = false;
-    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && t.hp <= 0) { if (!all && !t.dying) { t.dying = true; hits = []; deathFocus = { x: t.x, y: t.y - 8, t: 9 }; return 1; } deathFocus = all ? null : { x: t.x, y: t.y - 8, t: 1.1 }; t.alive = false; t.sh = null; any = true; hudDirty = true; const k = t.lastHit; let note = ''; if (k && k !== t && k.side !== t.side) { k.pl.kills++; const P = k.vpot || pot; if (P && P.by === k) P.sum += 2500; else earn(k.pl, 2500); note = ' \u00B7 ' + tName(k) + ' KILL'; } say(t, pick(SAY_DIE), 'die'); if (hpShow === t) hpShow = null; cookOff(t); banner(tName(t) + ' IS OUT' + note, t.team.lite); if (!all) return 2; } }
-    return any ? 2 : 0;
+  // One tank at a time, so each gets its moment: the first call turns the camera to it (1), the next blows it (2)
+  function killDead() {
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && t.hp <= 0) { if (!t.dying) { t.dying = true; hits = []; deathFocus = { x: t.x, y: t.y - 8, t: 9 }; return 1; } deathFocus = { x: t.x, y: t.y - 8, t: 1.1 }; t.alive = false; t.sh = null; hudDirty = true; const k = t.lastHit; let note = ''; if (k && k !== t && k.side !== t.side) { k.pl.kills++; const P = k.vpot || pot; if (P && P.by === k) P.sum += 2500; else earn(k.pl, 2500); note = ' \u00B7 ' + tName(k) + ' KILL'; } say(t, pick(SAY_DIE), 'die'); if (hpShow === t) hpShow = null; cookOff(t); banner(tName(t) + ' IS OUT' + note, t.team.lite); return 2; } }
+    return 0;
   }
 
   // ---------- computer players ----------
@@ -4521,7 +4707,7 @@
   function beamAim(t, w, foe, A) {
     const wp = WEAPONS[w], K = KINDS[t.kind || 0], x0 = t.x, y0 = t.y - K.py * 2, dx = foe.x - x0, dy = (foe.y - 6) - y0, d = Math.sqrt(dx * dx + dy * dy);
     if (wp.elec === 'prod') return prodAim(t, w, A, x0, y0, dx, dy, d);   // the cattle prod: short, flat at a foe on its own level, stopped by earth (11d-electric.js)
-    let a = Math.atan2(-dy, dx) * 180 / Math.PI; if (a < 0 || a > 180 || d < 24) return null;
+    let a = DM.atan2(-dy, dx) * 180 / Math.PI; if (a < 0 || a > 180 || d < 24) return null;
     if (wp.cone && d > 66) return null; if (wp.beam && !wp.ray && d > 310) return null; if (wp.bore && d > wp.bore + 30) return null;   // the cutter reaches 48 past the muzzle; the lance, at full power, 330 and burns through earth on the way; the drill, its own length
     if (wp.gun) { let blocked = 0; for (let q = 22; q < d - 12; q += 3) if (solid(cell(Math.round(x0 + dx * q / d), Math.round(y0 + dy * q / d))) && ++blocked > (wp.gun ? 14 : 4)) return null; }   // bullets want a fairly clear line; the beams burn through earth, the drill is for the hill in the way
     const err = rnd() < A.acc ? 1 : 5; a += (rnd() + rnd() - 1) * err;
@@ -4530,9 +4716,12 @@
   function aiKit(t) {                                                     // patch up, and raise the best shield it owns
     if (t.hp <= 50) useItem(t, item('health'));
     if (t.hp < 60 && !scrIn(t)) useItem(t, item('smoke'));               // hurt and out in the open: pop smoke if it has some (12d-smoke.js)
-    if (!t.sh) ['sh_heavy', 'sh_med', 'sh_spring', 'canopy', 'sh_light'].some(function (id) { return useItem(t, item(id)); });
-    if (!t.pd) useItem(t, item('pdef'));                                  // and point defence for the round, if it has one
+    aiDeploy(t, useItem);
     showAi(t);                                                            // a fireworks show after a kill, or rarely for fun (09e-fireworks-show.js)
+  }
+  function aiDeploy(t, use) {                                             // the best shield it owns, and point defence; also in the utility phase before a round (use: deploy)
+    if (!t.sh) ['sh_heavy', 'sh_med', 'sh_spring', 'canopy', 'sh_light'].some(function (id) { return use(t, item(id)); });
+    if (!t.pd) use(t, item('pdef'));                                      // and point defence for the round, if it has one
   }
   function aiShop(p) {
     const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (barred(it) || p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
@@ -4550,15 +4739,17 @@
       if (rnd() < 0.12) break;
     }
   }
-  function useItem(t, it) {
+  function useItem(t, it, sd) {                                           // sd: a fireworks show's seed (the host's word on it, online)
     const p = t.pl; if (!it || !(p.items[it.id] > 0)) return false;
+    if (NET.on && !NET.host && vol && !NET.ghost && netOwn(t)) { if (state !== 'aim' || vol.ph !== 'plan') return false; netAsk(t, it); return true; }   // a volley online: the host uses it, if it is in time (netItem)
+    if (sd === undefined) sd = (vrnd() * 4294967296) | 0;
     if (it.shield) { if (t.sh) return false; t.sh = { kind: it.shield, hp: it.hp, max: it.hp, col: it.col, flash: 0.4 }; shRaise(t); }
     else if (it.pd) { if (!pdArm(t, it)) return false; }                  // point defence, carried beside any shield (12c-shields.js)
     else if (it.smoke) { if (!scrPop(t)) return false; }                  // a smoke screen where it stands, for the rest of the round (12d-smoke.js)
-    else if (it.show) { if (!showStart(t)) return false; }                // a fireworks show, just for show (09e-fireworks-show.js)
-    else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 24, y: t.y - 8, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
+    else if (it.show) { if (!showStart(t, sd)) return false; }                // a fireworks show, just for show (09e-fireworks-show.js)
+    else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 24, y: t.y - 8, vx: (vrnd() - 0.5) * 10, vy: -20 - vrnd() * 30, life: 0.5 + vrnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
     else return false;
-    p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && (vol ? netOwn(t) : netAuth(cur))) netSend({ k: 'item', tank: t.id, id: it.id }); return true;
+    p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && (vol ? netOwn(t) : netAuth(cur))) netSend({ k: 'item', tank: t.id, id: it.id, sd: sd }); return true;
   }
   // driving: a pixel at a time, a pixel of fuel each, up anything short of a wall
   function moveTank(t, dir) {
@@ -4577,7 +4768,7 @@
     const da = ai.plan.a - t.a, dp = ai.plan.p - t.p;
     if (da) { t.a += Math.sign(da) * Math.min(Math.abs(da), 1); hudDirty = true; ai.hold = 0; return; }
     if (dp) { t.p += Math.sign(dp) * Math.min(Math.abs(dp), 1); hudDirty = true; ai.hold = 0; return; }
-    ai.hold = (ai.hold || 0) + DT; if (ai.hold > 0.35) fire();
+    ai.hold = (ai.hold || 0) + DT; if (ai.hold > 0.35) fire(true);
   }
 
   // ---------- update ----------
@@ -4597,8 +4788,12 @@
   let eagleT = 12;
   const CALLS = { mountain: ['eagle', 20, 25], beach: ['gull', 7, 18], desert: ['cicada', 12, 20, true], 'city-day': ['horn', 6, 16], 'city-night': ['horn', 9, 22] };   // bed -> a call heard over it now and then: [sound, shortest gap, spread, by day only]
   function step() {
+    if (NET.on) netInbox();                                               // what has come in for the battle: syncs, shot starts, the host's weather (21-online-play.js)
+    if (state === 'shop' || state === 'util') { if (NET.on) netTick(); return; }   // the new field waits under the shop and the utility phase: nothing on it moves, no weather, no clock, no dice
+    if (goReq) goRun();                                                   // a shot decided here starts now, at the top of a step, as it does everywhere else
+    if (NET.inShot && !NET.dp) NET.tk++;
     time += DT; if (vol) blame = null;                                    // a volley: each thing that does damage says whose it is (08b-volley.js)
-    if (CALLS[ambSet]) { eagleT -= DT; if (eagleT <= 0) { const c = CALLS[ambSet]; eagleT = c[1] + Math.random() * c[2]; if (!c[3] || ENV.time !== 'night') snd(c[0]); } }   // sound only, so it stays off the shared dice
+    if (CALLS[ambSet]) { eagleT -= DT; if (eagleT <= 0) { const c = CALLS[ambSet]; eagleT = c[1] + vrnd() * c[2]; if (!c[3] || ENV.time !== 'night') snd(c[0]); } }   // sound only, so it stays off the shared dice
     for (const k in held) { const h = held[k]; h.t += DT; if (h.t > 0.28) { h.acc += DT * (h.t > 1.2 ? 60 : 28); while (h.acc >= 1) { h.acc--; nudge(k, 1); } } }
     tick();
     if (ENV.b.city) { if (tickN % 4 === 0) cityStand(); if (tickN % 12 === 0) cityLights(); }
@@ -4624,8 +4819,8 @@
       for (let sd = -1; sd <= 1; sd += 2) {
         const gx = Math.round(b.x + sd * ring); if (gx < 2 || gx >= W - 2) continue;
         const gy = groundAt(gx); if (Math.abs(gy - b.y) > ring * 0.9 + 30) continue;
-        puff(gx, gy - 2, 2 + rnd() * 3, 0.5 + rnd() * 0.6, sd * (30 + rnd() * 30), -6 - rnd() * 10, 0, rnd() < 0.5 ? '#b89a78' : '#8a7460');
-        for (let k = 0; k < 2; k++) sparks.push({ x: gx, y: gy - 1, vx: sd * (40 + rnd() * 60), vy: -20 - rnd() * 50, life: 0.3 + rnd() * 0.4, col: '#c9a070', g: 1 });
+        puff(gx, gy - 2, 2 + vrnd() * 3, 0.5 + vrnd() * 0.6, sd * (30 + vrnd() * 30), -6 - vrnd() * 10, 0, vrnd() < 0.5 ? '#b89a78' : '#8a7460');
+        for (let k = 0; k < 2; k++) sparks.push({ x: gx, y: gy - 1, vx: sd * (40 + vrnd() * 60), vy: -20 - vrnd() * 50, life: 0.3 + vrnd() * 0.4, col: '#c9a070', g: 1 });
       }
       shake = Math.max(shake, 3 * (1 - q));
     }
@@ -4636,10 +4831,10 @@
     updateWeather();
     waterStep();                                                          // geysers, thunder clouds, drops of water in the air, molten cheese (10b-water.js)
     if (NET.on) netTick();
-    if (state === 'aim' && (!NET.on || netCur())) for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { state = 'settle'; stT = 0; quiet = 0; again = true; ai = null; closePicker(); break; }   // weather or a mine got someone mid-turn
-    if (state === 'aim' && ai) updateAI();
+    if (state === 'aim' && !goReq && (!NET.on || netCur())) for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { goReq = { k: 'mid' }; closePicker(); break; }   // weather or a mine got someone mid-turn: everyone plays out the settle from here (goRun)
+    if (state === 'aim' && ai && !goReq) updateAI();
     if (state === 'aim' && vol) volStep();
-    else if (state === 'aim' && turnClk >= 0 && !paused) seqClockStep();  // SEQUENTIAL with the FIRE CLOCK on                                // a volley being planned (08b-volley.js)
+    else if (state === 'aim' && turnClk >= 0 && (!paused || NET.on) && !goReq) seqClockStep();  // SEQUENTIAL with the FIRE CLOCK on                                // a volley being planned (08b-volley.js)
     updateMines();
     if (screens.length) scrStep();                                        // smoke screens spreading (12d-smoke.js)
     for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
@@ -4652,8 +4847,13 @@
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
       const calm = !falling && !fused;   // only what decides the turn: tanks at rest and no mine about to go off. Debris, smoke, water and fire carry on into the next turn.
-      if (calm && stT > 0.9 && NET.on && !netCur()) { killDead(true); NET.ready = true; }   // watching someone else's turn: wait to be told how it ended
-      else if (calm && stT > 0.9) { const kd = meltTurn() ? -1 : killDead(); if (kd === -1) stT = 0.4; else if (kd) { stT = kd === 1 ? 0.45 : 0.15; quiet = 0; } else if (again && (vol || tanks[cur].alive) && sidesAlive() > 1) { again = false; payPot(); if (vol) volResume(); else beginTurn(cur); } else { again = false; nextTurn(); } }   // molten cheese burns whoever sits in it first (meltTurn, 10b-water.js)
+      // Every device plays the settle the same way, cook-offs and all, up to the point where what comes next is decided (netDP). That is
+      // the authority's alone: anyone watching someone else's turn waits there to be told how it ended (the sync).
+      if (calm && stT > 0.9 && !(NET.on && NET.dp && NET.inShot)) {
+        const kd = meltTurn() ? -1 : killDead();                          // molten cheese burns whoever sits in it first (meltTurn, 10b-water.js)
+        if (kd === -1) stT = 0.4; else if (kd) { stT = kd === 1 ? 0.45 : 0.15; quiet = 0; }
+        else { netDP(); if (NET.on && (NET.inShot || !netCur())) { /* the authority's word on what comes next is awaited (its sync) */ } else if (again && (vol || tanks[cur].alive) && sidesAlive() > 1) { again = false; payPot(); if (vol) volResume(); else beginTurn(cur); } else { again = false; nextTurn(); } }
+      }
     }
     followCam();
   }
@@ -4714,7 +4914,7 @@
   }
   // the player's hand on the camera. dx, dy: a drag in page pixels. f: zoom by this factor about the page point px, py
   function camMove(dx, dy, f, px, py) {
-    if (state === 'menu' || state === 'shop' || state === 'over') return;
+    if (state === 'menu' || state === 'over' || ((state === 'shop' || state === 'util') && !mini)) return;   // the shop tucked away (mini): look round the new field
     camHold = true; camManT = performance.now();
     if (f && f !== 1) { const k0 = pxK(), wx = vx + px / k0, wy = vy + py / k0; zoom = zEff = clamp(zEff * f, 1, ZOOM_MAX); const k1 = pxK(); vx = wx - px / k1; vy = wy - py / k1; }
     const k = pxK(); vx -= dx / k; vy -= dy / k; syncCam();
@@ -4815,7 +5015,8 @@
 
   // ---------- tumbleweeds: the Desert's own, blown along the battlefield itself ----------
   // Looks only: they roll and hop over the ground the tanks stand on, the way the wind is going, and touch nothing. Not part of the
-  // shared game (their dice are Math.random), so each player sees their own.
+  // shared game (their dice are Math.random). Online the host sends where its own are about once a second during a battle (an 'evc',
+  // 21-online-play.js), so everyone sees the same ones; in between each device rolls them on by itself.
   const weedArt = [0, 1, 2, 3].map(function (n) { const im = artImg('art/desert/parts/tumbleweed-' + n + '.png'); return im; });
   let weeds = [], weedG = null;
   function weedNew(w, anywhere) {
@@ -4898,14 +5099,35 @@
     const lw = wide === true ? 3 : wide || 1, lo = lw >> 1;                 // wide: true for 3 across, or a width
     for (;;) { g.fillRect(x0 - lo, y0 - lo, lw, lw); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
   }
-  function disc(x, y, r, col, dither) {
-    cx.fillStyle = col; r = Math.round(r); if (r < 1) { cx.fillRect(x, y, 1, 1); return; }
-    for (let dy = -r; dy <= r; dy++) {
-      const hw = Math.floor(Math.sqrt(r * r - dy * dy));
-      if (!dither) cx.fillRect(x - hw, y + dy, hw * 2 + 1, 1);
-      else for (let dx = -hw; dx <= hw; dx++) if (((x + dx + y + dy) & 1) === (dither & 1) && (dither < 3 || ((x + dx) & 1))) cx.fillRect(x + dx, y + dy, 1, 1);
-    }
+  // A disc, solid or dithered (dither 1: the pixels where x + y is odd, 2: where it is even, 3: odd and x odd too, one in four).
+  // Smoke comes by the hundred at a large WEAPON SCALE, each puff a big disc, so the shape of a disc of each size is kept (rows of
+  // whole pixels, as a Path2D) and filled in one go, and a dithered one is filled with a two-by-two pattern lined up on the canvas's
+  // own pixels: the same pixels as setting them one by one, for a handful of calls a disc. Discs wholly out of the canvas are skipped.
+  const DPATH = new Map(), DITH = new Map();
+  function discPath(r) {
+    let p = DPATH.get(r); if (p) return p;
+    if (DPATH.size > 600) DPATH.clear();
+    p = new Path2D(); for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy)); p.rect(-hw, dy, hw * 2 + 1, 1); }
+    DPATH.set(r, p); return p;
   }
+  function dithPat(col, q, o) {                                           // pixels where (x + y) & 1 is q, and (o >= 0) x & 1 is o, counted from where the disc is centred
+    const k = col + q + o; let p = DITH.get(k); if (p) return p;
+    if (DITH.size > 400) DITH.clear();                                    // (puffs of dust come in many shades)
+    const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = col;
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) if (((x + y) & 1) === q && (o < 0 || (x & 1) === o)) g.fillRect(x, y, 1, 1);
+    p = cx.createPattern(c, 'repeat'); DITH.set(k, p); return p;
+  }
+  function disc(x, y, r, col, dither) {
+    r = Math.round(r); if (r < 1) { cx.fillStyle = col; cx.fillRect(x, y, 1, 1); return; }
+    if (x + r < 0 || x - r >= VW || y + r < 0 || y - r >= VH) return;
+    if (x !== (x | 0) || y !== (y | 0)) {                                 // off the pixel grid (nothing draws one so): the old way
+      cx.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy)); if (!dither) cx.fillRect(x - hw, y + dy, hw * 2 + 1, 1); else for (let dx = -hw; dx <= hw; dx++) if (((x + dx + y + dy) & 1) === (dither & 1) && (dither < 3 || ((x + dx) & 1))) cx.fillRect(x + dx, y + dy, 1, 1); }
+      return;
+    }
+    cx.fillStyle = !dither ? col : dithPat(col, ((dither < 3 ? dither : 1) ^ x ^ y) & 1, dither < 3 ? -1 : (1 ^ x) & 1);
+    cx.translate(x, y); cx.fill(discPath(r)); cx.translate(-x, -y);
+  }
+  const PAL_CSS = new Map();                                              // a palette colour as the canvas wants it, made once
   const FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111', '-': '000000111000000' };
   function digits(str, x, y, col) {
     x = Math.round(x - str.length * 4); y = Math.round(y);                // drawn at double size, to be read on a phone
@@ -4968,18 +5190,30 @@
   // whatever ground it strikes and stops there, so only surfaces facing the blast light up and anything
   // behind a ridge stays in shadow. Water lets light through and glints a little.
   const DEPTH = [1, 1, 0.92, 0.82, 0.7, 0.58, 0.46, 0.34, 0.22, 0.12];
+  // Most of a ray's way is through air, and a ray going up can only meet ground that stands higher than it is: hiR[x] is the top of the
+  // highest ground from column x rightward, hiL[x] from x leftward, so a rising ray above that has nothing left to light and is let go.
+  let hiR = null, hiL = null;
   function castLights() {
     if (!lights.length) { if (lumUsed) { lum.fill(0); lumUsed = false; } return; }
     lum.fill(0); lumUsed = true;
+    if (!hiR || hiR.length !== W) { hiR = new Int32Array(W); hiL = new Int32Array(W); }
+    for (let x = 0; x < W; x++) { let y = 0; while (y < H && (G[y * W + x] & 7) === AIR) y++; hiR[x] = hiL[x] = y; }
+    for (let x = W - 2; x >= 0; x--) if (hiR[x + 1] < hiR[x]) hiR[x] = hiR[x + 1];
+    for (let x = 1; x < W; x++) if (hiL[x - 1] < hiL[x]) hiL[x] = hiL[x - 1];
     for (let i = 0; i < lights.length; i++) {
       const L = lights[i], f = 1 - L.t / L.dur, a = f * Math.sqrt(f) * 255 * L.k, R = L.r, pen = L.pen || 10, n = Math.ceil(6.283 * R * (R > 160 ? 0.9 : 1.2));
+      // Light is drawn in steps of 16 (drawTerrain), so a ray is followed only as far as it is still that bright, a light too faint to
+      // show anywhere is passed over, and so is one whose reach is wholly out of view: the frame comes out the same, for less work.
+      const top = a * 1.5; if (top < 16) continue;
+      const reach = Math.min(R, R * (1 - 16 / top) + 1);
+      if (L.x + reach + 2 < camXi || L.x - reach - 2 > camXi + VW || L.y + reach + 2 < camYi || L.y - reach - 2 > camYi + VH) continue;
       for (let k = 0; k < n; k++) {
-        const ang = k / n * 6.283, dx = Math.cos(ang), dy = Math.sin(ang); let x = L.x + 0.5, y = L.y + 0.5, depth = 0;
-        for (let d = 1; d < R; d++) {
+        const ang = k / n * 6.283, dx = Math.cos(ang), dy = Math.sin(ang), up = dy <= 0, hi = dx >= 0 ? hiR : hiL; let x = L.x + 0.5, y = L.y + 0.5, depth = 0;
+        for (let d = 1; d < reach; d++) {
           x += dx; y += dy; const ix = Math.floor(x), iy = Math.floor(y);
-          if (ix < 0 || ix >= W || iy >= H) break; if (iy < 0) continue;
+          if (ix < 0 || ix >= W || iy >= H) break; if (iy < 0) { if (up) break; continue; }
           const m = G[iy * W + ix] & 7;
-          if (m === AIR) { if (depth) break; continue; }
+          if (m === AIR) { if (depth || (up && iy < hi[ix])) break; continue; }
           let v = Math.min(255, a * 1.5 * (1 - d / R));
           if (m === WATER || m === FIRE) v *= 0.3; else v *= DEPTH[(depth++ * 10 / pen) | 0];
           const vx = ix - camXi, vy = iy - camYi;
@@ -5014,7 +5248,7 @@
     const ww = wx1 - wx0, wh = wy1 - wy0; if (ww > 0 && wh > 0) { tctx.putImageData(img, 0, 0, wx0, wy0, ww, wh); cx.drawImage(tcv, wx0, wy0, ww, wh, wx0, wy0, ww, wh); }
   }
   function draw() {
-    camXi = Math.round(camX + (shake ? (rnd() - 0.5) * shake : 0)); camYi = Math.round(camY + (shake ? (rnd() - 0.5) * shake : 0));
+    camXi = Math.round(camX + (shake ? (vrnd() - 0.5) * shake : 0)); camYi = Math.round(camY + (shake ? (vrnd() - 0.5) * shake : 0));
     fgx.clearRect(Math.floor(camOX) - 8, Math.floor(camOY) - 8, Math.ceil(VW / zEff) + 16, Math.ceil(VH / zEff) + 16);   // just the view, with a margin
     inBg(function () {
     cx.drawImage(sky, 0, 0);
@@ -5043,7 +5277,7 @@
       const p = 1 - m.life / m.max, x = Math.round(m.x) - camXi, y = Math.round(m.y) - camYi;
       disc(x, y, m.r * (0.55 + p * 0.9), m.col ? m.col : m.hot && p < 0.12 ? '#ff9a3c' : m.hot && p < 0.22 ? '#8a4a50' : p < 0.55 ? '#4e4660' : '#6a6480', p < 0.3 ? 0 : p < 0.65 ? 1 + ((x + y) & 1) : 3);
     }
-    for (let i = 0; i < grains.length; i++) { const g = grains[i], c = PAL[g.c & 63]; cx.fillStyle = 'rgb(' + (c & 255) + ',' + (c >> 8 & 255) + ',' + (c >> 16 & 255) + ')'; cx.fillRect((g.x | 0) - camXi - (g.sz >> 1), (g.y | 0) - camYi - (g.sz ? g.sz - 1 : 0), g.sz || 1, g.sz || 1); }
+    for (let i = 0; i < grains.length; i++) { const g = grains[i], c = PAL[g.c & 63]; let k = PAL_CSS.get(c); if (!k) { if (PAL_CSS.size > 400) PAL_CSS.clear(); k = 'rgb(' + (c & 255) + ',' + (c >> 8 & 255) + ',' + (c >> 16 & 255) + ')'; PAL_CSS.set(c, k); } cx.fillStyle = k; cx.fillRect((g.x | 0) - camXi - (g.sz >> 1), (g.y | 0) - camYi - (g.sz ? g.sz - 1 : 0), g.sz || 1, g.sz || 1); }
     for (let i = 0; i < sparks.length; i++) { const p = sparks[i]; cx.fillStyle = p.hot ? HEAT[Math.min(4, (p.life / p.max * 5) | 0)] : p.col; cx.fillRect((p.x | 0) - camXi, (p.y | 0) - camYi, 1, 1); }
     drawWater();                                                          // storm clouds, rain and geyser spray (10b-water.js)
     for (let i = 0; i < shots.length; i++) {
@@ -5079,7 +5313,7 @@
         const q = p / 0.6;
         if (q < 1) {                                                      // the shock ring
           const ring = R0 * (0.6 + 2.8 * q), n = Math.ceil(ring * 6.283); cx.fillStyle = q < 0.45 ? '#ffffff' : '#d8d2e8';
-          for (let k = 0; k < n; k++) { if (q > 0.5 && (k & 1)) continue; if (q > 0.8 && (k & 2)) continue; const a = k / n * 6.283, px = Math.round(x + Math.cos(a) * ring), py = Math.round(y + Math.sin(a) * ring); cx.fillRect(px, py, q < 0.3 ? 2 : 1, q < 0.3 ? 2 : 1); }
+          for (let k = 0; k < n; k++) { if (q > 0.5 && (k & 1)) continue; if (q > 0.8 && (k & 2)) continue; const a = k / n * 6.283, px = Math.round(x + Math.cos(a) * ring), py = Math.round(y + Math.sin(a) * ring); if (px < -2 || px >= VW || py < -2 || py >= VH) continue; cx.fillRect(px, py, q < 0.3 ? 2 : 1, q < 0.3 ? 2 : 1); }
         }
       } else if (b.kind === 'disco') {
         if (p < 0.75) disc(x, y, r, ((b.t * 24) | 0) & 1 ? b.col2 : b.col, p < 0.4 ? 0 : 1 + ((b.t * 30) & 1));
@@ -5204,18 +5438,21 @@
   }
   function drawHud() {
     if (!hudDirty) return; hudDirty = false;
-    document.body.className = 'mode-' + (state === 'shop' ? 'menu' : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '') + (watch ? ' watch' : '');
+    const ph = state === 'shop' || state === 'util';                     // the cards over the new field (20-rounds-and-shop.js); mini: tucked away, the field's bar shown
+    document.body.className = 'mode-' + (ph ? 'menu shop' + (mini ? ' mini' : '') : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '') + (watch ? ' watch' : '');
     if (state === 'menu') return;
     tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + ((vol ? (vol.ph === 'plan' ? i === cur : vol.grp.indexOf(t) >= 0) : i === cur) && state !== 'over' ? ' cur' : ''); });   // a volley firing: all its guns
     volBar();                                                             // the volley strip and the READY button (08b-volley.js)
-    const t = tanks[cur]; if (!t) return;
+    const t = tanks[cur];
+    { let me = t ? t.pl : shopPl || utilPl || players.filter(function (p) { return !p.cpu; })[0] || players[0]; if (NET.on) for (let i = 0; i < players.length; i++) if (players[i].seat === NET.me) me = players[i]; if (me) el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(me.money) + '</b>'; }
+    el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
+    if (!t) return;                                                       // (no turn yet: the shop and the utility phase)
     const mine = state === 'aim' && !locked(t);
     el('ctl').classList.toggle('off', !mine);
     el('v-ang').textContent = (t.a > 90 ? '◄' : '') + String(t.a > 90 ? 180 - t.a : t.a) + (t.a < 90 ? '►' : '');
     el('v-pow').textContent = String(t.p);
     el('w-name').textContent = wName(WEAPONS[t.w]); el('w-icon').style.backgroundImage = 'url(' + ICON[WEAPONS[t.w].id] + ')'; el('w-ammo').innerHTML = t.ammo[t.w] === Infinity ? '<i class="inf">\u221E</i>' : 'x' + t.ammo[t.w];
-    el('v-fuel').textContent = el('mv-fuel').textContent = String(t.pl.fuel); { let me = t.pl; if (NET.on) for (let i = 0; i < players.length; i++) if (players[i].seat === NET.me) me = players[i]; el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(me.money) + '</b>'; }
-    el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
+    el('v-fuel').textContent = el('mv-fuel').textContent = String(t.pl.fuel);
   }
 
   // ---------- weapon icons: 12 x 12 pixel art, one character per pixel ----------
@@ -5336,19 +5573,81 @@
   function startGame() {
     store(KEY_SETUP, JSON.stringify({ m: setup, s: sides, k: kinds })); RATE = +opts.bounty; players = [];
     for (let i = 0; i < 8; i++) if (setup[i]) players.push({ id: i, col: TEAMS[i], mode: MODES[setup[i]], cpu: setup[i] > 1, side: opts.teams === 'on' ? 10 + sides[i] : i, kind: kindsNow[i] > 0 && kindsNow[i] <= KINDS.length ? kindsNow[i] - 1 : 0, seat: NET.on ? seats[i] : 0, name: NET.on ? names[i] || null : setup[i] === 1 && soloHuman() ? myName || null : null, money: +opts.cash, earned: 0, got: 0, kills: 0, wins: 0, ammo: WEAPONS.map(function (w) { return w.id === 'shell' ? Infinity : 0; }), items: {}, fuel: 0 });
-    round = 0; nextRound();
+    round = 0;
+    if (NET.on && !NET.host) { state = 'shop'; shopPl = null; shopQ = []; fieldWait = true; el('wait-text').textContent = 'The host is setting out the field\u2026'; phaseShow('wait'); netWaitDraw(); hudDirty = true; return; }   // a client: the host's field comes next (nextRound, from its queue)
+    nextRound();
   }
-  function nextRound() {
-    if (NET.on && NET.host && round >= 1) netSend({ k: 'next' });
-    NET.kits = {}; NET.queue = [];
-    round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return barred(w) ? 0 : w.ammo; }); });
-    if (!NET.on || NET.host) players.forEach(function (p) { if (p.cpu) aiShop(p); });
-    shopQ = players.filter(function (p) { return !p.cpu && (!NET.on || p.seat === NET.me); }); shopTab = opts.arms === 'all' ? 'i' : 'w'; shopNext();
+  // A round: its field is rolled and shown first (newField), the shop opens over it, then the utility phase (shields up, point
+  // defence armed, smoke popped) for whoever has any, then the first turn (roundGo). Online the host rolls the field and sends it
+  // with the round (k 'next', behind the sync that ended the last one), so every device shops over the same field; the host starts
+  // the utility phase once every kit is in (netCheckKits) and the round once every deployment is (netCheckUtil).
+  // f: the host's new field (a client, from its queue: netInbox)
+  function nextRound(f) {
+    NET.kits = {}; NET.kitsDone = []; netUtilReset(); netCalm(); utilPl = null; utilQ = [];
+    if (NET.on && !NET.host) { if (!fieldIn(f)) return; }                 // the host's field, its round and everyone's money with it
+    else {
+      round++; players.forEach(function (p) { p.got = 0; if (opts.arms === 'all') p.ammo = WEAPONS.map(function (w) { return barred(w) ? 0 : w.ammo; }); });
+      players.forEach(function (p) { if (p.cpu) aiShop(p); });
+      newField(); if (NET.on) netField();
+    }
+    fieldWait = false; shopQ = players.filter(function (p) { return !p.cpu && (!NET.on || p.seat === NET.me); }); shopTab = opts.arms === 'all' ? 'i' : 'w'; shopNext();
   }
   function shopNext() {
     shopPl = shopQ.shift() || null;
-    if (!shopPl) { if (NET.on) netKitDone(); else { show(null); newMatch(); } return; }
-    state = 'shop'; hudDirty = true; drawShop(); show('shop'); snd('ui'); amb(true);      // the shop has its own music
+    if (!shopPl) { if (NET.on) netKitDone(); else utilBegin(); return; }
+    state = 'shop'; hudDirty = true; drawShop(); phaseShow('shop', true); snd('ui'); amb(true);      // the shop has its own music
+  }
+  // ---- the cards over the field: shop, utility, and the waiting list, any of them tucked away (mini) to look at the field ----
+  let mini = false, phaseId = null, fieldWait = false;                    // phaseId: the card the phase has up ('shop', 'util', 'wait'); fieldWait: a client waiting for the host's field
+  function phaseShow(id, pop) { phaseId = id; if (pop) mini = false; show(mini ? null : id); el('btn-mini').textContent = '\u25B2 ' + (id === 'shop' ? 'SHOP' : id === 'util' ? 'UTILITY' : 'STAND BY'); hudDirty = true; }   // pop: a card for a decision of one's own comes back up
+  function setMini(on) { if ((state !== 'shop' && state !== 'util') || !phaseId) return; mini = !!on; show(mini ? null : phaseId); if (!mini && phaseId === 'wait') netWaitDraw(); hudDirty = true; snd('ui'); }
+  function phaseEnd() { mini = false; phaseId = null; fieldWait = false; shopPl = null; shopQ = []; utilPl = null; utilQ = []; show(null); hudDirty = true; }
+  // ---- the utility phase: what can go on a tank before the first shot ----
+  // Shields (one at a time), point defence and smoke. Not the fireworks show (just for show), the health pack (every tank starts
+  // whole), nor the parachute and fuel (they work by themselves).
+  let utilQ = [], utilPl = null, utilSel = {};                            // who on this device still has a card; whose card is up; what it has ticked
+  function utilItem(it) { return !!it && !!(it.shield || it.pd || it.smoke); }
+  function utilHas(p) { return ITEMS.some(function (it) { return utilItem(it) && p.items[it.id] > 0; }); }
+  function tankOf(p) { return byId(tanks, p.id); }
+  function deploy(t, it) { if (!useItem(t, it)) return false; if (NET.on && NET.host) NET.deps.push([t.id, it.id]); return true; }   // the host keeps the order things went up in, for the others to see (netUtils)
+  // everyone has shopped (offline, or the host): the computer decides at once, and each human with something to deploy gets a card
+  function utilBegin() {
+    state = 'util'; NET.deps = []; NET.utilDone = [];
+    players.forEach(function (p) { const t = tankOf(p); if (p.cpu && t) aiDeploy(t, deploy); });
+    const need = players.filter(function (p) { return !p.cpu && tankOf(p) && utilHas(p); });
+    if (!need.length) { roundGo(); return; }                              // nobody has any: no utility phase at all (online the first sync shows what the computer raised)
+    if (NET.on) { NET.utilNeed = need.map(function (p) { return p.id; }); netUtils(); }
+    utilQ = need.filter(function (p) { return !NET.on || p.seat === NET.me; }); utilNext();
+  }
+  // READY on a card (or the first card): what it ticked goes up (a client asks the host: k 'dep'), and the next card, if any
+  function utilNext() {
+    const p = utilPl; utilPl = null;
+    if (p) { const use = ITEMS.filter(function (it) { return utilSel[it.id]; }).map(function (it) { return it.id; });
+      if (NET.on && !NET.host) netSend({ k: 'dep', id: p.id, use: use }, 1);
+      else { const t = tankOf(p); if (t) use.forEach(function (id) { deploy(t, item(id)); }); } }
+    utilPl = utilQ.shift() || null; utilSel = {};
+    if (!utilPl) { if (NET.on) netUtilDone(); else roundGo(); return; }
+    state = 'util'; hudDirty = true; drawUtil(); phaseShow('util', true); snd('ui');
+  }
+  function utilCan(p, it) { const t = tankOf(p); return utilItem(it) && p.items[it.id] > 0 && !!t && (it.shield ? !t.sh : it.pd ? !t.pd : scrCan(t)); }
+  function drawUtil() {
+    const p = utilPl, list = el('util-list'), top = list.scrollTop;
+    el('util-title').innerHTML = '<i style="background:' + p.col.main + '"></i>' + esc(pName(p)) + ' \u2014 UTILITY'; el('util-title').style.color = p.col.lite;
+    el('util-round').textContent = 'ROUND ' + round + ' OF ' + opts.rounds;
+    list.innerHTML = grouped(ITEMS, function (it) { if (!utilItem(it) || !(p.items[it.id] > 0)) return ''; const on = !!utilSel[it.id], can = utilCan(p, it);
+      return '<button class="wp buy' + (on ? ' sel' : '') + '" data-dep="' + it.id + '" aria-pressed="' + on + '"' + (can ? '' : ' disabled') + '>' + iconTag(it) + '<span>' + it.name + '</span><em>x' + p.items[it.id] + '</em><b>' + (on ? '\u25A0 ON' : '\u25A1 OFF') + '</b></button>'; });
+    list.scrollTop = top; el('btn-util-done').textContent = utilQ.length ? 'NEXT: ' + pName(utilQ[0]) : 'READY';
+  }
+  function utilPick(id) {                                                 // tick or untick; one shield at a time
+    const it = item(id); if (!utilPl || !utilCan(utilPl, it)) return;
+    const on = !utilSel[id]; if (it.shield && on) ITEMS.forEach(function (o) { if (o.shield) utilSel[o.id] = false; });
+    utilSel[id] = on; snd(on ? 'arm' : 'ui'); drawUtil();
+  }
+  // the first turn: the round is under way (offline, or the host; a client starts when the host's first sync comes: netApply)
+  function roundGo() {
+    phaseEnd(); tanks.forEach(function (t) { t.ammo = t.pl.ammo; });   // a kit that came in from the shop online is a new list
+    NET.first = NET.on; buildTankHud(); if (volMode()) volStart(); else beginTurn(0); NET.first = false;   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js)
+    camReset(); snd('start'); amb(); el('env').textContent = envLabel();
   }
   function drawShop() {
     const p = shopPl, all = opts.arms === 'all', list = el('shop-list'), top = list.scrollTop;
@@ -5357,28 +5656,52 @@
     el('tab-w').hidden = all; el('tab-w').setAttribute('aria-pressed', shopTab === 'w' ? 'true' : 'false'); el('tab-i').setAttribute('aria-pressed', shopTab === 'i' ? 'true' : 'false');
     const row = function (key, o, have) { return '<button class="wp buy' + (barred(o) ? ' lock' : '') + '" data-buy="' + key + '"' + (barred(o) ? ' disabled title="Not in this edition"' : o.cost <= p.money ? '' : ' disabled') + '>' + iconTag(o) + '<span>' + wName(o) + '</span><em>' + have + '</em><b>$' + fmt(o.cost) + '</b></button>'; };
     list.innerHTML = shopTab === 'w' ? grouped(WEAPONS, function (w, i) { return w.cost > 0 ? row('w' + i, w, 'x' + p.ammo[i]) : ''; }) : grouped(ITEMS, function (it) { return row('i' + it.id, it, it.fuel ? String(p.fuel) : 'x' + (p.items[it.id] || 0)); });
-    list.scrollTop = top; el('btn-shop-done').textContent = shopQ.length ? 'NEXT: ' + pName(shopQ[0]) : 'START ROUND';
+    list.scrollTop = top; el('btn-shop-done').textContent = shopQ.length ? 'NEXT: ' + pName(shopQ[0]) : 'READY';
   }
   function scoreTable() {
     const tm = opts.teams === 'on', rows = players.slice().sort(warOrder), hi = function (k) { return opts.win === k ? ' class="win"' : ''; };
     return '<table class="tbl"><tr><th>PLAYER</th>' + (tm ? '<th>TEAM</th>' : '') + '<th' + hi('kills') + '>KILLS</th><th' + hi('wins') + '>WINS</th><th>THIS ROUND</th><th>CASH</th><th' + hi('score') + '>SCORE</th></tr>' + rows.map(function (p) {
       return '<tr><td><i style="background:' + p.col.main + '"></i>' + esc(pName(p)) + ' <em>' + (p.cpu ? AIS[p.mode].name : 'HUMAN') + '</em></td>' + (tm ? '<td>' + 'ABCD'[p.side - 10] + '</td>' : '') + '<td>' + p.kills + '</td><td>' + p.wins + '</td><td>+$' + fmt(p.got) + '</td><td>$' + fmt(p.money) + '</td><td>' + fmt(p.earned) + '</td></tr>'; }).join('') + '</table>';
   }
-  function openScore() { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = true; closePicker(); if (AU) { AU.whistle(null); AU.burn(0); } hudDirty = true; el('score-sub').textContent = 'Round ' + round + ' of ' + opts.rounds + ' \u00B7 bounty ' + Math.round(RATE * 100) + '%'; el('score-table').innerHTML = scoreTable(); show('score'); snd('ui'); }
+  function openScore() { if (state === 'menu' || state === 'over' || state === 'shop' || state === 'util') return; paused = true; closePicker(); if (AU) { AU.whistle(null); AU.burn(0); } hudDirty = true; el('score-sub').textContent = 'Round ' + round + ' of ' + opts.rounds + ' \u00B7 bounty ' + Math.round(RATE * 100) + '%'; el('score-table').innerHTML = scoreTable(); show('score'); snd('ui'); }
 
   // ---------- online play ----------
-  // A relay passes messages between the people in a room; it knows nothing about the game. Whoever controls
-  // the tank whose turn it is (the host, for computer tanks) decides how that turn comes out and sends everyone
-  // the result: terrain changes, tanks, money. The others play the shot back themselves for the show and are
-  // then corrected. Shops run on each player's own device.
-  const NET = { on: false, ws: null, me: 0, host: false, code: '', peers: [], kits: {}, queue: [], ready: false, ghost: false, fresh: false, base: null, lastPay: null, lastAim: '', note: '', ping: 0, http: false };
+  // A relay passes messages between the people in a room; it knows nothing about the game. Whoever controls the tank whose turn
+  // it is (the host, for computer tanks and for every volley) is the authority for that turn. When it fires it sends a start
+  // snapshot with the shot: everything the battle will read (terrain, tanks, debris in the air, meteors, timers, the shared dice).
+  // Every device loads it at the top of a step and plays the shot out with the same code from the same numbers, so what one
+  // player sees is what everyone sees. The authority alone then decides what comes next (who is up, the pay, the wind) and
+  // sends a sync with a hash of how the shot ended: a device whose own ending differs counts a desync, and is set straight.
+  // Between shots the host alone rolls the weather (lightning, meteors, rain, mines going off) and tells the others as it
+  // happens (k 'ev'; looks only, 'evc'). Shops run on each player's own device, over the new round's field, which the host rolls
+  // and sends first (k 'next'); then the utility phase, run by the host (k 'utils' to all, k 'dep' from a player), and the host's
+  // first sync starts the round (first).
+  const PV = 3;                                                           // protocol version: a device on another one cannot share a game (3: the field before the shop, the utility phase)
+  const NET = { on: false, ws: null, me: 0, host: false, code: '', peers: [], kits: {}, kitsDone: [], queue: [], ghost: false, fresh: false, base: null, lastPay: null, lastAim: '', note: '', ping: 0, http: false,
+    pv: {}, seq: 0, bh: 0, bad: false, full: false, shotN: 0, inShot: false, rough: false, tk: 0, dp: null, dpH: null, dpAt: 0, took: -1, taking: false, ask: [], needs: [], ser: 0, seen: {}, utilNeed: [], utilDone: [], deps: [], depN: 0, first: false, desync: 0, late: 0, gaps: 0, big: 0, rs: 0, evs: 0, drop: 0, rain: [], weedT: 0, metId: 0, log: [] };
+  // queue: what has come in for the battle (syncs, shot starts, items, weather), taken in order at the top of a step (netInbox).
+  // seq/bh: the last terrain delta and a hash of the terrain everyone agreed on; bad: ours is known wrong (a full one is asked for).
+  // shotN: shot starts so far; inShot: a shot under way here, its ending not yet settled; tk: its ticks; dp: where this device's
+  // own playing of it settled ({ h, tk }), dpAt: when; dpH: the authority's, for its sync. took: the last shot whose ending the host
+  // decided in its authority's place (netTake), taking: the host is about to. ask: items this device has asked the host for in a
+  // volley, not yet heard back. ser: the number on this device's last message; seen: the last number had from each peer (netMsg).
+  // needs: whose 'need' the host is to answer (netTerr). desync/late/gaps/big/drop: the counters (window.FFE.net); log: the last few things that went wrong.
+  // utilNeed/utilDone: the utility phase's players with something to deploy, and those who are done (the host's word); deps: what has
+  // gone up, [tank, item] in the host's order, and depN how many of them this device has shown. first: the sync being made starts a round.
   let seats = [null, null, null, null, null, null, null, null];           // per colour: the peer who drives it
+  let goReq = null;                                                       // a shot this device has decided on, to start at the top of the next step (goRun)
   function locked(t) { return t.cpu || (NET.on && t.pl.seat !== NET.me) || (vol !== null && volLocked(t)); }   // a volley: only whoever is setting a shot here (08b-volley.js)
-  function netAuth(i) { const t = tanks[i]; if (!t) return NET.host; return t.cpu ? NET.host : t.pl.seat === NET.me; }
-  function netSend(d, to) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(to ? { t: 'msg', d: d, to: to } : { t: 'msg', d: d })); }
+  function netAuth(i) { const t = tanks[i]; if (!t) return NET.host; if (NET.taking && NET.host && i === cur) return true; return t.cpu ? NET.host : t.pl.seat === NET.me; }
+  function netOwner(t) { return !t || t.cpu ? 1 : t.pl.seat; }            // the peer who drives t (1: the host, for the computer)
+  function netLog(s) { NET.log.push(s); if (NET.log.length > 40) NET.log.splice(0, NET.log.length - 40); }
+  function num(v) { return typeof v === 'number' && isFinite(v); }        // a number from a peer that the game can use
+  function netCalm() { NET.queue = []; NET.inShot = false; NET.dp = null; NET.dpH = null; NET.taking = false; NET.ask = []; NET.needs = []; NET.first = false; goReq = null; }   // nothing of a battle outlives it (toMenu, nextRound)
+  function netUtilReset() { NET.utilNeed = []; NET.utilDone = []; NET.deps = []; NET.depN = 0; }   // nor of a utility phase (toMenu, nextRound, netReset)
+  function netSend(d, to) { d.ser = ++NET.ser; if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(to ? { t: 'msg', d: d, to: to } : { t: 'msg', d: d })); }
   function netRaw(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
+  function byId(list, id) { for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   // The same messages over plain HTTP, for gateways that will not pass a WebSocket: one request held open
-  // for whatever arrives, and what we have to say posted in order a few times a second.
+  // for whatever arrives, and what we have to say posted in order a few times a second (64 at most a time: the relay keeps no more).
   function HttpSock() {
     const me = this, base = '/fireforeffect/net/'; let busy = false, out = [], sid = '', fails = 0, timer = 0;
     me.readyState = 0;
@@ -5392,8 +5715,8 @@
       }).catch(function (e) { if (me.readyState !== 1) return; if (e.message === 'gone' || ++fails > 3) fail(); else setTimeout(poll, 1000); });
     };
     const flush = function () {
-      if (busy || !out.length || me.readyState !== 1) return; busy = true; const batch = out; out = [];
-      fetch(base + 'send?sid=' + sid, { method: 'POST', body: '[' + batch.join(',') + ']' }).then(function (r) { busy = false; if (!r.ok) fail(); }).catch(function () { busy = false; out = batch.concat(out); if (++fails > 3) fail(); });
+      if (busy || !out.length || me.readyState !== 1) return; busy = true; const batch = out.splice(0, 64);
+      fetch(base + 'send?sid=' + sid, { method: 'POST', body: '[' + batch.join(',') + ']' }).then(function (r) { busy = false; if (!r.ok) fail(); else if (out.length) flush(); }).catch(function () { busy = false; out = batch.concat(out); if (++fails > 3) fail(); });
     };
     me.send = function (str) { out.push(str); };
     me.close = function () { if (me.readyState === 3) return; me.readyState = 3; clearInterval(timer); if (sid) try { fetch(base + 'close?sid=' + sid, { method: 'POST', keepalive: true }); } catch (e) { /* leaving anyway */ } };
@@ -5418,147 +5741,520 @@
     if (ws) { wire(ws, true); setTimeout(function () { if (NET.ws === ws && ws.readyState === 0) try { ws.close(); } catch (e) { /* falls back on close */ } }, 4000); } else wire(new HttpSock(), false);
     clearInterval(NET.ping); NET.ping = setInterval(function () { netRaw({ t: 'ping' }); }, 25000);
   }
-  function netReset() { names = [null, null, null, null, null, null, null, null]; clearInterval(NET.ping); NET.on = false; NET.ws = null; NET.me = 0; NET.host = false; NET.code = ''; NET.peers = []; NET.kits = {}; NET.queue = []; NET.base = null; seats = [null, null, null, null, null, null, null, null]; }
+  function netReset() {
+    names = [null, null, null, null, null, null, null, null]; clearInterval(NET.ping); NET.on = false; NET.ws = null; NET.me = 0; NET.host = false; NET.code = ''; NET.peers = []; NET.kits = {}; NET.kitsDone = []; NET.queue = []; NET.base = null; seats = [null, null, null, null, null, null, null, null];
+    NET.pv = {}; NET.seq = 0; NET.bh = 0; NET.bad = false; NET.full = false; NET.rain = []; NET.took = -1; NET.seen = {}; netUtilReset(); netCalm();
+  }
   function netClose() { const ws = NET.ws; netReset(); if (ws) try { ws.close(); } catch (e) { /* already gone */ } }
-  function netLobby(to) { if (NET.on && NET.host) netSend({ k: 'lobby', ed: EDITION, kinds: kinds, setup: setup, sides: sides, opts: opts, seats: seats, names: names }, to); }
+  function netLobby(to) { if (NET.on && NET.host) netSend({ k: 'lobby', pv: PV, ed: EDITION, kinds: kinds, setup: setup, sides: sides, opts: opts, seats: seats, names: names, bioff: bioOff }, to); }   // bioff: the biomes RANDOM leaves out (22-menu.js)
+  // the host does not start while anyone in the room runs another version (an old page says nothing, so it counts as one)
+  function netPvWait() {
+    if (!NET.on || !NET.host) return '';
+    const who = NET.peers.filter(function (p) { return NET.pv[p] !== PV; }).map(function (p) { const i = seats.indexOf(p); return i >= 0 ? (names[i] || TEAMS[i].name) : 'SOMEONE'; });
+    return who.length ? who.join(', ') + (who.length > 1 ? ' are' : ' is') + ' on an older version of the game and must reload the page before you can start.' : '';
+  }
+  function netPvNote() { const w = netPvWait(); if (w && state === 'menu') el('setup-note').textContent = w; }
+  { const stop = function (e) { const w = netPvWait(); if (!w || state !== 'menu') return; e.stopImmediatePropagation(); e.preventDefault(); el('setup-note').textContent = w; snd('ui'); };
+    el('btn-start').addEventListener('click', stop, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !(e.target && (e.target.tagName === 'INPUT' || (e.target.closest && e.target.closest('#slots, #opts'))))) stop(e); }, true); }
   function netIn(m) {
     if (m.t === 'room') {
       NET.on = true; NET.me = m.you; NET.host = !!m.host; NET.code = m.code; NET.peers = m.peers || []; NET.note = '';
       names = [null, null, null, null, null, null, null, null];
       if (NET.host) { let mine = setup.indexOf(1); if (mine < 0) mine = 0; for (let i = 0; i < 8; i++) { if (setup[i] === 1) setup[i] = 0; seats[i] = null; } setup[mine] = 1; seats[mine] = NET.me; names[mine] = myName || null; }
-      else if (myName) netSend({ k: 'name', name: myName }, 1);         // the host keeps everyone's name
+      else { netSend({ k: 'hello', pv: PV }, 1); if (myName) netSend({ k: 'name', name: myName }, 1); }   // the host keeps everyone's name, and checks everyone's version
       drawSetup(); snd('start');
     } else if (m.t === 'err') { NET.note = m.why || 'Could not join.'; const ws = NET.ws; NET.ws = null; if (ws) try { ws.close(); } catch (e) { /* gone */ } netReset(); drawSetup(); }
     else if (m.t === 'closed') { netClose(); NET.note = 'The host closed the game.'; toMenu(); }
     else if (m.t === 'peer') {
-      if (m.on) { NET.peers.push(m.id); if (NET.host) { let i = setup.indexOf(0); if (i >= SLOTS) i = -1; if (i < 0) for (let k = 0; k < SLOTS; k++) if (setup[k] > 1) { i = k; break; } if (i >= 0) { setup[i] = 1; seats[i] = m.id; } netLobby(); } drawSetup(); snd('ui'); }
+      if (m.on) { NET.peers.push(m.id); if (NET.host) { let i = setup.indexOf(0); if (i >= SLOTS) i = -1; if (i < 0) for (let k = 0; k < SLOTS; k++) if (setup[k] > 1) { i = k; break; } if (i >= 0) { setup[i] = 1; seats[i] = m.id; } netLobby(); } drawSetup(); netPvNote(); snd('ui'); }
       else {
-        NET.peers = NET.peers.filter(function (p) { return p !== m.id; });
+        NET.peers = NET.peers.filter(function (p) { return p !== m.id; }); delete NET.pv[m.id];
         const i = seats.indexOf(m.id);
-        if (state === 'menu') { if (NET.host && i >= 0) { setup[i] = 0; seats[i] = null; names[i] = null; netLobby(); } drawSetup(); }
+        if (state === 'menu') { if (NET.host && i >= 0) { setup[i] = 0; seats[i] = null; names[i] = null; netLobby(); } drawSetup(); netPvNote(); }
         else if (i >= 0) {                                              // mid-game: the computer takes the tank over
           seats[i] = null; const p = players.filter(function (q) { return q.id === i; })[0], t = tanks.filter(function (q) { return q.id === i; })[0];
           const was = t ? tName(t) : ''; names[i] = null;
           if (p) { p.cpu = true; p.mode = 'trained'; p.seat = 0; p.name = null; }   // back to its colour's name
-          if (t) { t.cpu = true; t.ai = 'trained'; buildTankHud(); if (t.alive) banner(was + ' LEFT · CPU TAKES OVER', t.team.lite); if (NET.host && tanks[cur] === t && state === 'aim' && !vol) ai = { t: 0, plan: null }; }   // in a volley the host plans for it (volStep)
+          if (t) { t.cpu = true; t.ai = 'trained'; t.gone = m.id; buildTankHud(); if (t.alive) banner(was + ' LEFT · CPU TAKES OVER', t.team.lite); if (NET.host && tanks[cur] === t && state === 'aim' && !vol) ai = { t: 0, plan: null }; }   // in a volley the host plans for it (volStep)
+          // gone: what it sent before it went is still its word (netFromOk). Mid-shot the host is the authority now: still playing the
+          // shot out, it decides it at its decision point (netDP); already there, waiting for the sync that will not come, it decides now
+          if (t && NET.host && tanks[cur] === t && !vol) netTake('left');
           if (NET.host && state === 'shop') netCheckKits();
+          if (NET.host && state === 'util' && p) netUtilLeft(p);         // in the utility phase the computer deploys for it at once, and it is done
+          if (state === 'shop' || state === 'util') netWaitDraw();       // gone from the waiting list on every device (the host's next list says so too)
           hudDirty = true;
         }
       }
     } else if (m.t === 'msg' && m.d) netMsg(m.from, m.d);
   }
+  // what waits its turn in the queue. next: the host's NEXT ROUND with its new field, behind the sync that ended the round (its pay is in it)
+  const NET_SIM = { sync: 1, fire: 1, volley: 1, mid: 1, item: 1, ev: 1, next: 1 };
+  function ints8(a, lo, hi) { return Array.isArray(a) && a.length === 8 && a.every(function (v) { return v === null || (Number.isInteger(v) && v >= lo && v <= hi); }); }
   function netMsg(from, d) {
+    if (!d || typeof d !== 'object') return;
+    if (num(d.ser)) {                                                     // every message is numbered by its sender: one had already is a copy (the HTTP fallback can post a batch twice)
+      if (d.ser <= (NET.seen[from] || 0)) { NET.drop++; netLog('dropped ' + d.k + ' from ' + from + ': seen'); return; }
+      NET.seen[from] = d.ser;
+    }
     if (d.k === 'lobby' || d.k === 'start') {
-      if (from !== 1 || !Array.isArray(d.setup) || !Array.isArray(d.sides) || !Array.isArray(d.seats) || !d.opts) return;
+      if (from !== 1 || !ints8(d.setup, 0, MODES.length - 1) || !ints8(d.sides, 0, 3) || !ints8(d.seats, 0, 1e9) || !d.opts || typeof d.opts !== 'object') return;
+      if (d.kinds !== undefined && !ints8(d.kinds, 0, KINDS.length)) return;
       if ((d.ed || 'full') !== EDITION) { netClose(); NET.note = 'That game is running a different edition of Fire for Effect.'; toMenu(); return; }   // the editions have different arsenals: they cannot share a battle
-      setup = d.setup; sides = d.sides; seats = d.seats; names = namesIn(d.names); if (Array.isArray(d.kinds)) { if (d.k === 'start') kindsNow = d.kinds; else kinds = d.kinds; } for (const k in DEF) if (typeof d.opts[k] === 'string') opts[k] = d.opts[k];
+      if ((d.k === 'lobby' || d.pv !== undefined) && d.pv !== PV) { netClose();   // (the lobby says; an old host's says nothing)
+        NET.note = (d.pv || 0) > PV ? 'That game is on a newer version of Fire for Effect: reload the page to update, then join again.' : 'That game is on an older version of Fire for Effect: the host must reload the page to update.'; toMenu(); return; }
+      setup = d.setup; sides = d.sides; seats = d.seats; names = namesIn(d.names); if (Array.isArray(d.kinds)) { if (d.k === 'start') kindsNow = d.kinds; else kinds = d.kinds; } for (const k in DEF) if (typeof d.opts[k] === 'string') opts[k] = d.opts[k]; if (d.k === 'lobby') bioHost = Array.isArray(d.bioff) ? d.bioff.filter(function (k) { return typeof k === 'string'; }).slice(0, 64) : null;
       if (d.k === 'start') startGame(); else if (state === 'menu') drawSetup();
-    } else if (d.k === 'name') { if (!NET.host) return; const i = seats.indexOf(from); if (i >= 0) { names[i] = cleanName(d.name) || null; netLobby(); drawSetup(); } }   // a player in the lobby says what to call them
-    else if (d.k === 'next') { if (from === 1) nextRound(); }
+    } else if (d.k === 'hello') { if (NET.host) { NET.pv[from] = Number.isInteger(d.pv) ? d.pv : 0; if (state === 'menu') { drawSetup(); netPvNote(); } } }
+    else if (d.k === 'name') { if (!NET.host) return; const i = seats.indexOf(from); if (i >= 0) { names[i] = cleanName(d.name) || null; netLobby(); drawSetup(); netPvNote(); } }   // a player in the lobby says what to call them
     else if (d.k === 'lobby0') { if (from === 1) toMenu(); }
+    else if (d.k === 'kits') { if (from === 1 && Array.isArray(d.done) && d.done.length <= 8) { NET.kitsDone = d.done.filter(function (n) { return typeof n === 'number'; }); netWaitDraw(); } }   // who has finished shopping, from the host
+    else if (d.k === 'utils') netUtilIn(from, d);                         // the utility phase, from the host: who must choose, who is done, what has gone up
+    else if (d.k === 'dep') netDepIn(from, d);                            // a player's choice in the utility phase, to the host
     else if (d.k === 'kit') {
-      if (!NET.host) return; const p = players.filter(function (q) { return q.id === d.id && q.seat === from; })[0]; if (!p) return;
-      p.money = +d.money || 0; p.fuel = +d.fuel || 0; p.items = d.items || {}; p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; });
+      if (!NET.host || state !== 'shop') return; const p = players.filter(function (q) { return q.id === d.id && q.seat === from; })[0]; if (!p) return;
+      if (!Array.isArray(d.ammo) || d.ammo.length !== WEAPONS.length || !d.ammo.every(num) || !plainCounts(d.items)) return netLog('bad kit from ' + from);
+      p.money = Math.max(0, +d.money || 0); p.fuel = Math.max(0, +d.fuel || 0); p.items = Object.assign({}, d.items); p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; });
       NET.kits[p.id] = true; netCheckKits();
-    } else if (d.k === 'sync') { d.at = Date.now(); NET.queue.push(d); netPump(false); }
+    } else if (NET_SIM[d.k]) { if (state !== 'menu') { d.from = from; d.at = Date.now(); NET.queue.push(d); } }   // played at the top of a step, in order (netInbox)
+    else if (d.k === 'evc') { if (from === 1 && state !== 'menu' && lookOk(d)) envLook(d); }   // looks only: at once
+    else if (d.k === 'need') { NET.full = true; if (NET.host && NET.needs.length < 8) NET.needs.push({ to: from, seq: num(d.seq) ? d.seq : 0 }); }   // someone's terrain is wrong: the next snapshot from here goes whole, and the host sends its own (netTick)
+    else if (d.k === 'terr') { if (from === 1) terrIn(d); }
     else if (d.k === 'plan') volPlanIn(from, d);                          // a player's shot in a volley being planned (08b-volley.js)
-    else if (d.k === 'volley') { netPump(true); if (from !== 1 || !vol || vol.ph !== 'plan' || !Array.isArray(d.plans)) return; volFire(d.plans, true); }   // the host fires the volley: play it back
-    else if (d.k === 'aim' || d.k === 'fire') {
+    else if (d.k === 'aim') {
       if (vol) return;
-      if (d.k === 'fire') netPump(true);
-      const t = tanks[cur]; if (!t || state !== 'aim' || netAuth(cur) || (t.cpu ? from !== 1 : t.pl.seat !== from)) return;
-      t.a = d.a; t.p = d.p; t.w = d.w; t.x = d.x; t.y = d.y; hudDirty = true;
-      if (d.k === 'fire') { if (!(t.ammo[t.w] > 0)) t.ammo[t.w] = 1; NET.ready = false; NET.ghost = true; fire(); NET.ghost = false; }
-    } else if (d.k === 'item') {
-      const t = tanks.filter(function (q) { return q.id === d.tank; })[0], it = item(d.id); if (!t || !it || (vol ? netOwn(t) : netAuth(cur))) return;
-      t.pl.items[it.id] = Math.max(1, t.pl.items[it.id] || 0); if (it.shield) t.sh = null; NET.ghost = true; useItem(t, it); NET.ghost = false;
+      const t = tanks[cur]; if (!t || state !== 'aim' || netAuth(cur) || from !== netOwner(t) || !num(d.a) || !num(d.p) || !num(d.x) || !num(d.y) || !WEAPONS[d.w]) return;
+      t.a = clamp(d.a, 0, 180); t.p = clamp(d.p, 5, 100); t.w = d.w; t.x = clamp(d.x, 0, W - 1); t.y = clamp(d.y, 0, H - 1); hudDirty = true;
     }
   }
-  function netTick() {
-    netPump(false);
+  function plainCounts(o) { if (!o || typeof o !== 'object' || Array.isArray(o)) return false; for (const k in o) if (!num(o[k])) return false; return true; }   // an items list: { id: how many }
+  function netTick() {                                                    // every tick, from step(): this device's aim, to the others
     if (vol) volTick();                                                   // a volley: this device's own plan goes out instead
     else if (state === 'aim' && (tickN & 7) === 0 && netAuth(cur)) { const t = tanks[cur], sig = t.a + '|' + t.p + '|' + t.w + '|' + t.x + '|' + t.y + '|' + cur; if (sig !== NET.lastAim) { NET.lastAim = sig; netSend({ k: 'aim', a: t.a, p: t.p, w: t.w, x: t.x, y: t.y }); } }
+    if (NET.rain.length && ((tickN & 7) === 0 || NET.rain.length > 40)) netRain();
+    if (NET.host && ENV.key === 'desert' && weeds.length && (state === 'aim' || state === 'flight' || state === 'settle') && (NET.weedT += DT) > 1) { NET.weedT = 0; netSend({ k: 'evc', e: 'weeds', d: weeds.map(function (w) { return [w.x, w.y, w.vx, w.vy, w.rot, w.wait, w.k]; }) }); }   // tumbleweeds: where the host's are, while there is a battle to see them in
+    if (NET.needs.length) NET.needs = NET.needs.filter(function (n) { if (NET.seq < n.seq) return true; netTerr(n.to); return false; });   // once this device has had the snapshot that did not fit there
+    if (NET.host && NET.inShot && NET.dp && Date.now() - NET.dpAt > NET_TAKE) netTake('no word for ' + (NET_TAKE / 1000) + ' s');   // the authority has gone quiet (a phone asleep): the host decides
   }
-  // results wait for the local replay of the shot to finish, within reason
-  function netPump(force) {
-    while (NET.queue.length) {
-      const d = NET.queue[0], age = Date.now() - d.at;
-      if (!force && (state === 'flight' ? age < 15000 : state === 'settle' ? !NET.ready && age < 6000 : false)) return;
-      NET.queue.shift(); netApply(d);
+  // ---- the queue, at the top of every step ----
+  // A sync waits until this device's own playing of the shot has settled (or 15 s in flight, 6 s in settle: then it is late).
+  // A shot start never waits: whatever is before it is applied first. Weather from the host belongs to the time between two
+  // shots: it waits for the sync before it, and one from before the latest shot start is dropped. Nothing of a battle is taken
+  // while there is none (the lobby, the shop and utility phase, the scores; but they take the new round's first sync, which ends them).
+  function netStart(d) { return d.k === 'fire' || d.k === 'volley' || d.k === 'mid'; }
+  function netSyncDue(d) { return !NET.inShot || !!NET.dp || Date.now() - d.at > (state === 'flight' ? 15000 : 6000); }
+  function netBehind() { return NET.inShot && !NET.dp && NET.queue.length > 0; }   // playing a shot out while the others have moved on: catch up (frame)
+  function netInbox() {
+    const Q = NET.queue; let ahead = false;
+    for (let i = 0; i < Q.length; i++) if (netStart(Q[i])) { ahead = true; break; }
+    while (Q.length) {
+      const d = Q[0];
+      if (d.k === 'next') { Q.shift(); if (d.from === 1) { nextRound(d); return; } continue; }   // the host's next round, with its field
+      if (d.k === 'sync') { if (!ahead && !netSyncDue(d)) return; Q.shift(); if (netAccept(d, state === 'menu' || state === 'over' || ((state === 'shop' || state === 'util') && !d.first))) netApply(d); continue; }   // in the shop or the utility phase only the one that starts the round
+      if (d.k === 'ev') {
+        if (d.from !== 1 || !num(d.n) || d.n < NET.shotN || (ahead && (NET.inShot || d.n > NET.shotN))) { Q.shift(); continue; }   // stale: a shot started since
+        if (NET.inShot || d.n > NET.shotN) { if (Q.some(function (q) { return q.k === 'sync'; })) { Q.shift(); continue; } return; }   // from before the sync behind it: the sync says what is true
+        Q.shift(); if (state !== 'shop' && state !== 'util' && state !== 'over' && evOk(d)) { envIn(d); NET.evs++; } continue;
+      }
+      if (d.k === 'item') { Q.shift(); if (!NET.inShot && state === 'aim') netItem(d); continue; }   // one that crossed a shot start is dropped: the start says what is true
+      Q.shift(); if (netAccept(d, state !== 'aim' && state !== 'flight' && state !== 'settle')) { netGo(d); return; }   // a shot starts: one a step
     }
   }
+  // a shot start or a sync, taken or not: only from whoever runs the turn here, and not out of its time
+  function netAccept(d, off) {
+    let why = off ? 'no battle' : !netFromOk(d) ? 'not theirs' : '';
+    if (!why && d.k === 'fire' && !(num(d.a) && num(d.p) && num(d.x) && num(d.y) && WEAPONS[d.w])) why = 'malformed';
+    if (!why && d.k === 'volley' && !(Number.isInteger(d.n) && Array.isArray(d.plans) && d.plans.length <= 8 && d.plans.every(function (P) { return P && num(P.id) && num(P.a) && num(P.p) && num(P.w) && num(P.x) && num(P.y); }))) why = 'malformed';
+    if (!why && netStart(d) && d.ss != null && !(d.V = snapCheck(d.ss, false, d.k === 'fire' && !vol))) why = 'malformed snapshot';   // (V: what it decodes, for netGo)
+    if (!why) return true;
+    NET.drop++; netLog('dropped ' + d.k + ' from ' + d.from + ': ' + why); return false;
+  }
+  // Who may start a shot or end one here: the driver of the tank whose turn it is here (t.gone: one who has left, for what it sent
+  // before it went), the host for the computer and for every volley. A sync from the host is always taken: it sends one only when
+  // it has the say (its turn, the computer's, a volley, a new round, a shot it decided itself: took), and so a device that has
+  // somehow lost the thread is put back on it. After a took, a sync for that shot from the authority the host stood in for is stale.
+  function netFromOk(d) {
+    if (d.k === 'volley') return d.from === 1;
+    if (d.k === 'sync') {
+      if (d.from === 1) return true;
+      if (d.h && num(d.h.n) && d.h.n <= NET.took) return false;
+    }
+    if (vol) return d.from === 1;
+    const t = tanks[cur]; return !!t && (d.from === netOwner(t) || d.from === t.gone);
+  }
+  function netSyncQ() { return NET.queue.some(function (q) { return q.k === 'sync' && netFromOk(q); }); }   // the authority's word is already here
+  // the host decides a shot it has played to its decision point in its authority's place: one who has left, or who has said
+  // nothing for NET_TAKE ms since the host got there (a phone asleep, still connected). Its sync goes whole and says so (took).
+  // A sync from the sleeper that comes after that is stale everywhere (netFromOk); the sleeper itself, if it hears the host before
+  // it settles, never sends one (netDP).
+  const NET_TAKE = 20000;
+  function netTake(why) {
+    if (!NET.host || !NET.inShot || !NET.dp || netSyncQ()) return;
+    NET.dpH = { n: NET.shotN, h: NET.dp.h, tk: NET.dp.tk, r: NET.rough }; NET.inShot = false; NET.took = NET.shotN; NET.taking = true; NET.full = true;
+    netLog('took shot ' + NET.shotN + ': ' + why); console.warn('FFE: the host decides shot ' + NET.shotN + ' (' + why + ')');
+  }
+  // items. Offline, and online on one's own turn, an item is used at once and the others are told (k 'item'). In a volley the host's
+  // start snapshot says what everyone has, so a player asks the host instead (ask): the host uses it if the volley has not gone yet
+  // and tells everyone, the asker included; one that comes too late is not used, and the asker is told so (netGo). So no device
+  // ever sees an item used and then undone.
+  function netItem(d) {
+    const t = num(d.tank) ? byId(tanks, d.tank) : null, it = typeof d.id === 'string' ? item(d.id) : null, sd = num(d.sd) ? d.sd >>> 0 : undefined; if (!t || !it) return;
+    if (d.ask) {
+      if (!NET.host || !vol || vol.ph !== 'plan' || t.cpu || t.pl.seat !== d.from || vol.grp.indexOf(t) < 0 || (vol.plans[t.id] && vol.plans[t.id].ready)) return;
+      const s = sd === undefined ? (vrnd() * 4294967296) >>> 0 : sd;
+      if (useItem(t, it, s)) netSend({ k: 'item', tank: t.id, id: it.id, sd: s });
+      return;
+    }
+    if (vol ? d.from !== 1 || NET.host : d.from !== netOwner(t) || netAuth(cur)) return;
+    NET.ask = NET.ask.filter(function (a) { return a.tank !== t.id || a.id !== it.id; });   // the host's word on what this device asked for
+    t.pl.items[it.id] = Math.max(1, t.pl.items[it.id] || 0); if (it.shield) t.sh = null; NET.ghost = true; useItem(t, it, sd); NET.ghost = false;
+  }
+  function netAsk(t, it) { NET.ask.push({ tank: t.id, id: it.id }); netSend({ k: 'item', ask: 1, tank: t.id, id: it.id, sd: (vrnd() * 4294967296) >>> 0 }, 1); snd('ui'); }
+  // ---- shot starts ----
+  // fire(), volGo() and a death in the middle of an aim only ask (goReq); here, at the top of the next step, the authority takes
+  // the start snapshot, loads it itself (so whatever it does not carry is reset the same way here as everywhere), sends it, and
+  // starts the shot. Every other device does the same with the message at the top of one of its own steps (netGo).
+  function goRun() {
+    const g = goReq; goReq = null;
+    if (state !== 'aim') return;
+    if (g.k === 'fire') { if (vol || !tanks[cur] || (NET.on && !netAuth(cur))) return; payPot(); }   // whatever the last shot earned is paid before the snapshot
+    let d = { k: g.k };
+    if (g.k === 'volley') { if (!vol || vol.ph !== 'plan') return; d.n = vol.n; d.plans = g.list; g.list.forEach(function (P) { const t = volById(P.id); if (t) { P.x = t.x; P.y = t.y; } }); }   // where they stand now, as the snapshot has them
+    if (g.k === 'fire') { const t = tanks[cur]; d.a = t.a; d.p = t.p; d.w = t.w; d.x = t.x; d.y = t.y; }
+    if (NET.on) {
+      rngS = (Math.random() * 4294967296) | 0;                            // fresh dice for the shot
+      const was = { base: NET.base ? NET.base.slice() : null, seq: NET.seq, bh: NET.bh, full: NET.full, bad: NET.bad };   // the terrain chain as it stands, in case this one is not sent
+      d.ss = snapMake(false, true); let s = JSON.stringify(d);
+      if (s.length > (NET.cap || 500000)) {                               // too big to send in good time: this shot is played back the old way, and the chain is left where everyone has it
+        NET.big++; NET.base = was.base; NET.seq = was.seq; NET.bh = was.bh; NET.full = was.full; NET.bad = was.bad;
+        console.warn('FFE: start snapshot of ' + s.length + ' bytes not sent'); delete d.ss; s = JSON.stringify(d);
+      } else snapLoad(d.ss, true);
+      if (NET.ws && NET.ws.readyState === 1) NET.ws.send('{"t":"msg","d":' + s.slice(0, -1) + ',"ser":' + (++NET.ser) + '}}');
+    }
+    shotBegin(!d.ss); if (testHold) NET.lastGo = d;                       // (lastGo: for the tests that drive step() themselves)
+    goDo(d, true);
+  }
+  function netGo(d) {                                                     // a shot start from the authority
+    if (d.ss && !snapLoad(d.ss, false, d.V)) d.ss = null;                // (it sets the dice too)
+    if (NET.ask.length) { const t = byId(tanks, NET.ask[0].tank), it = item(NET.ask[0].id); if (t && it) say(t, 'TOO LATE: ' + it.name, 'pay'); NET.ask = []; }   // an item asked for that the host did not get in time: not used, still in the kit (said where pay is, so the guns' one-liners do not cover it)
+    shotBegin(!d.ss || NET.bad);
+    goDo(d, false);
+  }
+  function netRain() { if (NET.on && NET.host && NET.rain.length) netSend({ k: 'ev', e: 'rain', n: NET.shotN, xs: NET.rain }); NET.rain = []; }   // the host's rain, a few cells at a time
+  function shotBegin(rough) { netRain(); NET.shotN++;                     // (rain from before the shot goes as from before it)
+    NET.tk = 0; NET.dp = null; NET.dpH = null; NET.inShot = NET.on; NET.rough = rough; }
+  function goDo(d, mine) {
+    if (d.k === 'fire') {
+      const t = tanks[cur]; if (!t) return;
+      if (!mine) { if (!d.ss) { t.a = d.a; t.p = d.p; t.w = d.w; t.x = d.x; t.y = d.y; } if (!(t.ammo[t.w] > 0)) t.ammo[t.w] = 1; pot = null; }
+      state = 'aim'; NET.ghost = !mine; blame = t; pot = { by: t, sum: 0, hit: [] }; shoot(t); NET.ghost = false;
+    } else if (d.k === 'volley') { if (vol && Array.isArray(d.plans)) { state = 'aim'; vol.ph = 'plan'; volFire(d.plans, !mine); } }
+    else if (d.k === 'mid') { state = 'settle'; stT = 0; quiet = 0; again = true; ai = null; closePicker(); }   // weather or a mine got someone mid-turn
+  }
+  // the decision point: a shot has settled (14-update.js). Its ending is hashed with the ticks it took; the authority sends that
+  // with its sync, anyone else keeps it to compare when the sync comes. (An authority that finds a sync already waiting does not
+  // decide: it is the host's, which decided in its place while this device slept, or the word of one who ran the shot and has left.)
+  function netDP() {
+    if (!NET.on || !NET.inShot || NET.dp) return;
+    NET.dp = { h: simHash(), tk: NET.tk }; NET.dpAt = Date.now();
+    if (netCur() && !netSyncQ()) { NET.dpH = { n: NET.shotN, h: NET.dp.h, tk: NET.tk, r: NET.rough }; NET.inShot = false; }
+  }
+  const HASH_F = new Float64Array(1), HASH_U = new Uint32Array(HASH_F.buffer);
+  function simHash() {                                                    // terrain, tanks, mines, debris in the air, and where the shared dice are
+    let h = 0x811c9dc5 | 0;
+    for (let i = 0, n = G.length; i < n; i++) h = Math.imul(h ^ G[i], 16777619);
+    const f = function (v) { HASH_F[0] = v; h = Math.imul(h ^ HASH_U[0], 16777619); h = Math.imul(h ^ HASH_U[1], 16777619); };
+    for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; f(t.x); f(t.y); f(t.hp); f(t.alive ? 1 : 0); f(t.burn); f(t.sh ? t.sh.hp : -1); }
+    for (let i = 0; i < mines.length; i++) { f(mines[i].x); f(mines[i].y); f(mines[i].fuse); }
+    f(grains.length); f(rngS); f(wind);
+    return h >>> 0;
+  }
+  // ---- end of a turn ----
   function netApply(d) {
-    if (d.env) applyEnv(d.env);
-    snapLoad(d.snap); NET.ready = false; cooks = []; shots = []; bullets = []; strikes = []; planes = []; balls = []; salvos = []; sfw.length = 0; dfRays.length = 0; digs.length = 0; portals.length = 0; if (AU) AU.whistle(null);
-    (d.pays || (d.pay ? [d.pay] : [])).forEach(function (p) { const t = tanks.filter(function (q) { return q.id === p.id; })[0]; if (t) say(t, p.text, 'pay'); });   // a volley pays several
+    const sn = d.snap, V = snapCheck(sn, false, !d.over && !(sn && sn.vol)), pays = d.pays || (d.pay ? [d.pay] : []);
+    if (!V || (sn.vol && !volOk(sn.vol)) || (d.sn !== undefined && !Number.isInteger(d.sn)) || (d.r !== undefined && !Number.isInteger(d.r)) || !Array.isArray(pays) || pays.length > 8) {
+      NET.drop++; netLog('dropped a malformed sync from ' + d.from); console.warn('FFE: a malformed sync from ' + d.from + ' was not taken'); return;
+    }
+    if (NET.inShot) {                                                     // how this device's playing of the shot compares with the authority's
+      const H = d.h && typeof d.h === 'object' ? d.h : null;
+      if (H && H.n === NET.shotN && !H.r && !NET.rough) {
+        if (!NET.dp) { NET.late++; netLog('late shot ' + H.n + ' at tick ' + NET.tk + ' of ' + H.tk); }
+        else if (NET.dp.h !== H.h || NET.dp.tk !== H.tk) { NET.desync++; netLog('desync shot ' + H.n + ': ' + NET.dp.h + '/' + NET.dp.tk + ' here, ' + H.h + '/' + H.tk + ' there'); console.warn('FFE desync on shot ' + H.n, NET.dp, H); }
+      } else if (H && H.n === NET.shotN) NET.rs++;
+    }
+    NET.inShot = false; NET.dp = null; if (d.sn !== undefined) NET.shotN = d.sn;
+    if (d.took && d.from === 1) NET.took = Math.max(NET.took, NET.shotN);  // the host decided this one: a sync for it from anyone else is stale
+    if (!snapLoad(sn, false, V)) return;
+    cooks = []; shots = []; bullets = []; strikes = []; planes = []; balls = []; salvos = []; sfw.length = 0; dfRays.length = 0; digs.length = 0; portals.length = 0; if (AU) AU.whistle(null);
+    pays.forEach(function (p) { const t = p && num(p.id) ? byId(tanks, p.id) : null; if (t && typeof p.text === 'string') say(t, p.text.slice(0, 60), 'pay'); });   // a volley pays several
     if (d.over) { showOver(); return; }
-    if (d.env) { show(null); snd('start'); amb(); el('env').textContent = envLabel(); }
-    if (d.snap.vol) volStart(d.snap.vol); else { vol = null; beginTurn(d.snap.cur, true); }   // a volley's planning, or one tank's turn
+    const first = d.first && d.from === 1 && (state === 'shop' || state === 'util');   // the round starts: shop and utility phase are over
+    if (first) { phaseEnd(); if (d.r !== undefined) rngS = d.r | 0; }      // (the shared dice as the host has them at the start)
+    if (sn.vol) volStart(sn.vol); else { vol = null; beginTurn(sn.cur, true); }   // a volley's planning, or one tank's turn
+    if (first) { camReset(); snd('start'); amb(); el('env').textContent = envLabel(); }
   }
   function netSync(over) {
-    const d = { k: 'sync', over: !!over, pay: NET.lastPay, snap: snapMake(NET.fresh) }; NET.lastPay = null;
+    const d = { k: 'sync', over: !!over, pay: NET.lastPay, snap: snapMake(false), h: NET.dpH, sn: NET.shotN }; NET.lastPay = null; NET.dpH = null; NET.inShot = false;
+    if (NET.taking) { d.took = 1; NET.taking = false; }                   // the host's decision in place of a silent authority (netTake)
     if (vol) { d.pays = NET.pays || []; NET.pays = []; if (!over) d.snap.vol = volSnap(); }   // a volley: everyone it paid, and the next one's planning
-    if (NET.fresh) { const b = ENV.b; d.env = { key: ENV.key, time: ENV.time, weather: ENV.weather, sky: ENV.sky, g: ENV.g, wall: WALL, cs: cityStreet ? Array.from(cityStreet) : null, cb: cityBld ? Array.from(cityBld) : null, fl: b.flavors ? [b.dirt, b.top, b.mud] : null }; NET.fresh = false; }
+    if (NET.first) { d.first = 1; d.r = rngS; NET.first = false; }       // the round's first turn: everyone leaves the utility phase (or the shop) with it
     netSend(d);
+  }
+  // ---- a new round's field: the host rolls it and sends it with the round (k 'next'), before anyone shops ----
+  function envPack() { const b = ENV.b; return { key: ENV.key, time: ENV.time, weather: ENV.weather, sky: ENV.sky, g: ENV.g, wall: WALL, cs: cityStreet ? Array.from(cityStreet) : null, cb: cityBld ? Array.from(cityBld) : null, fl: b.flavors ? [b.dirt, b.top, b.mud] : null, wxT: wxT, metT: metT }; }
+  function netField() { NET.fresh = true; const d = { k: 'next', env: envPack(), snap: snapMake(true), r: rngS }; NET.fresh = false; netSend(d); }   // whole, and new (nf): the others build their tanks from it
+  function fieldIn(d) {                                                   // a client: the host's field, checked whole before anything is changed by it
+    const sn = d && d.snap, V = sn && sn.full && sn.nf ? snapCheck(sn, false, false) : null;
+    if (!V || !envOk(d.env, sn.W) || !Number.isInteger(d.r)) { NET.drop++; netLog('dropped a malformed field from ' + (d && d.from)); console.warn('FFE: a malformed field was not taken'); return false; }
+    applyEnv(d.env); fieldClear(); cur = -1; paused = false;
+    if (!snapLoad(sn, false, V)) return false;
+    rngS = d.r | 0; el('env').textContent = envLabel(); return true;
+  }
+  function strs(o, keys) { return keys.every(function (k) { return typeof o[k] === 'string' && o[k].length < 40; }); }
+  function nums(a, max) { return Array.isArray(a) && a.length <= max && a.every(num); }
+  function envOk(e, w) {                                                  // a new round's world, from the host
+    return !!e && typeof e === 'object' && strs(e, ['key', 'time', 'weather', 'sky', 'wall']) && num(e.g) && e.g > 0 && e.g <= 10 &&
+      (e.cs === null || (nums(e.cs, 4096) && e.cs.length === w)) && (e.cb === null || (nums(e.cb, 4096) && e.cb.length === w)) &&
+      (e.fl === null || (Array.isArray(e.fl) && e.fl.length === 3 && e.fl.every(function (c) { return typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c); })));
+  }
+  function onField(x, y) { return num(x) && num(y) && x >= -100 && x <= W + 100 && y >= -2000 && y <= H; }
+  function evOk(d) {                                                      // the host's weather between shots (envIn, 10-weather.js)
+    const opt = function (v) { return v === undefined || num(v); };
+    return d.e === 'bolt' ? onField(d.x, 0) && Number.isInteger(d.r) && opt(d.wxT) : d.e === 'met' ? nums(d.m, 4) && d.m.length === 4 && onField(d.m[0], d.m[1]) && num(d.id) && opt(d.metT) && opt(d.wxT) :
+      d.e === 'mhit' ? onField(d.x, d.y) && num(d.id) && Number.isInteger(d.r) : d.e === 'rain' ? nums(d.xs, 4096) : d.e === 'mine' ? onField(d.x, d.y) && Number.isInteger(d.r) : false;
+  }
+  function lookOk(d) {                                                    // looks only, from the host (envLook, 10-weather.js)
+    return d.e === 'ufo' ? num(d.dir) && num(d.sp) && num(d.a) && num(d.yf) : d.e === 'weeds' ? Array.isArray(d.d) && d.d.length <= 16 && d.d.every(function (a) { return nums(a, 7) && a.length === 7; }) : true;
+  }
+  function volOk(v) {                                                     // a volley's planning, from the host (volStart)
+    const ids = function (a) { return Array.isArray(a) && a.length <= 8 && a.every(function (x) { return Number.isInteger(x); }); };
+    return !!v && typeof v === 'object' && Number.isInteger(v.n) && (v.side === null || Number.isInteger(v.side)) && ids(v.grp) && ids(v.off) && (v.rdy === undefined || ids(v.rdy)) && num(v.clk);
   }
   function applyEnv(e) {
     const b = BIOMES[e.key] || BIOMES.grass; if (e.fl) { b.dirt = e.fl[0]; b.top = e.fl[1]; b.mud = e.fl[2]; }
     ENV = { key: e.key, b: b, time: e.time, weather: e.weather, sky: e.sky, g: e.g }; WALL = e.wall; GRAV = 120 * e.g; SOFT = b.soft || 0; FIRM = !!b.firm; JELLO = !!b.jello;
-    buildPal(b); inBg(buildBackdrop); wxT = 4 + rnd() * 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = 20 + rnd() * 80; metT = 8 + rnd() * 12;
+    buildPal(b); inBg(buildBackdrop); wxT = +e.wxT || 6; bolts = []; meteors = []; skyFlash = 0; ufos = []; ufoT = Infinity; metT = +e.metT || 10;   // the host's weather clocks; saucers are the host's to send
     cityStreet = e.cs ? Int16Array.from(e.cs) : null; cityBld = e.cb ? Int16Array.from(e.cb) : null; shocks = []; cityOut = 0;   // the host's street plan, so towers stand and fall the same here
   }
   function b64(u8) { let o = ''; for (let i = 0; i < u8.length; i += 0x8000) o += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(o); }
   function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-  // the terrain travels as what changed since the last time everyone agreed: mostly long runs of nothing
+  function bytesHash(u8) { let h = 0x811c9dc5 | 0; for (let i = 0, n = u8.length; i < n; i++) h = Math.imul(h ^ u8[i], 16777619); return h >>> 0; }
+  // the terrain travels as what changed since the last time everyone agreed: mostly long runs of nothing. Only the authority of the
+  // moment sends one, numbered, with a hash of the terrain it was made against; a device that sees a gap or a different base asks
+  // for a whole one (k 'need') and leaves its terrain alone until then. rle: a XOR b (b null: nothing) as runs of one value.
+  function rle(a, b) {
+    const n = a.length, out = []; let i = 0;
+    while (i < n) { const v = b ? a[i] ^ b[i] : a[i]; let j = i + 1; while (j < n && (b ? a[j] ^ b[j] : a[j]) === v) j++; let run = j - i; out.push(v); while (run > 127) { out.push((run & 127) | 128); run >>>= 7; } out.push(run); i = j; }
+    return Uint8Array.from(out);
+  }
+  function rleLen(d) {                                                    // how many cells the runs cover (-1: not runs at all)
+    let k = 0, n = 0;
+    while (k < d.length) { k++; let run = 0, sh = 0, b = 128; while (b & 128) { if (k >= d.length || sh > 21) return -1; b = d[k++]; run += (b & 127) << sh; sh += 7; } n += run; }
+    return n;
+  }
+  function unrle(d, into) {                                               // into ^= the runs (checked already: rleLen)
+    const n = into.length; let i = 0, k = 0;
+    while (k < d.length && i < n) { const v = d[k++]; let run = 0, sh = 0, b; do { b = d[k++]; run |= (b & 127) << sh; sh += 7; } while (b & 128); const e = Math.min(n, i + run); if (v) for (; i < e; i++) into[i] ^= v; else i = e; }
+  }
   function packG(full) {
     if (full || !NET.base || NET.base.length !== G.length) NET.base = new Uint8Array(G.length);
-    const base = NET.base, n = G.length, out = []; let i = 0;
-    while (i < n) { const v = G[i] ^ base[i]; let j = i + 1; while (j < n && (G[j] ^ base[j]) === v) j++; let run = j - i; out.push(v); while (run > 127) { out.push((run & 127) | 128); run >>>= 7; } out.push(run); i = j; }
-    base.set(G); return b64(Uint8Array.from(out));
+    const out = rle(G, NET.base); NET.base.set(G); NET.bh = bytesHash(NET.base); return b64(out);
   }
-  function unpackG(str) {
-    const d = unb64(str), base = NET.base, n = base.length; let i = 0, k = 0;
-    while (k < d.length && i < n) { const v = d[k++]; let run = 0, sh = 0, b; do { b = d[k++]; run |= (b & 127) << sh; sh += 7; } while (b & 128); const e = Math.min(n, i + run); if (v) for (; i < e; i++) base[i] ^= v; else i = e; }
-    G.set(base);
+  function unpackG(d) { unrle(d, NET.base); G.set(NET.base); NET.bh = bytesHash(NET.base); }
+  // A device whose terrain is known wrong (NET.bad: it has sent 'need') may be the next to fire, and its start snapshot would then
+  // give everyone its wrong terrain. So the host answers a 'need' at once with the terrain everyone last agreed on (its base, as of
+  // NET.seq, once it has had the snapshot the device could not take) and its own as it is now against that; the device takes it if
+  // it still stands where the host did, between shots. (Otherwise the next snapshot, made whole for it, puts it right as before.)
+  function netTerr(to) {
+    if (NET.bad || !NET.base || NET.base.length !== G.length || state === 'menu') return;
+    netSend({ k: 'terr', W: W, seq: NET.seq, bh: NET.bh, b: b64(rle(NET.base, null)), g: b64(rle(G, NET.base)) }, to);
   }
-  function snapMake(full) {
-    return { full: !!full, W: W, g: packG(full), wind: wind, cur: cur, round: round,
-      tanks: tanks.map(function (t) { return { id: t.id, x: t.x, y: t.y, a: t.a, p: t.p, w: t.w, hp: t.hp, alive: t.alive, cpu: t.cpu, ai: t.ai, sh: t.sh ? { kind: t.sh.kind, hp: t.sh.hp, max: t.sh.max, col: t.sh.col, flash: 0 } : null, pd: t.pd ? { left: t.pd.left } : null, beacon: t.beacon, emp: t.emp || 0 }; }),
-      players: players.map(function (p) { return { id: p.id, name: p.name || null, money: p.money, earned: p.earned, got: p.got, kills: p.kills, wins: p.wins, fuel: p.fuel, items: p.items, cpu: p.cpu, mode: p.mode, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }; }),
-      mines: mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: m.own ? m.own.id : -1 }; }), screens: scrSnap() };   // screens: smoke screens (12d-smoke.js)
+  function terrIn(d) {
+    if (!NET.bad || NET.inShot || d.seq !== NET.seq || d.W !== W || typeof d.b !== 'string' || typeof d.g !== 'string') return;
+    let b, g; try { b = unb64(d.b); g = unb64(d.g); } catch (e) { return; }
+    const n = W * H; if (rleLen(b) !== n || rleLen(g) !== n) return;
+    const base = new Uint8Array(n); unrle(b, base); if (bytesHash(base) !== d.bh) return;
+    NET.base = base; G.set(base); unrle(g, G); NET.bh = d.bh; NET.bad = false; netLog('terrain put right at ' + d.seq);
   }
-  function snapLoad(sn) {
-    const byId = function (list, id) { for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; };
-    if (sn.full) { W = sn.W; G = new Uint8Array(W * H); NET.base = new Uint8Array(W * H); }
-    if (!NET.base || NET.base.length !== G.length) return;               // never saw this round begin
-    unpackG(sn.g); wind = sn.wind; round = sn.round;
-    sn.players.forEach(function (d) { const p = byId(players, d.id); if (!p) return; if ('name' in d) p.name = cleanName(d.name) || null; p.money = d.money; p.earned = d.earned; p.got = d.got; p.kills = d.kills; p.wins = d.wins; p.fuel = d.fuel; p.items = d.items || {}; p.cpu = d.cpu; p.mode = d.mode; p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; }); });
-    if (sn.full) {
-      tanks = sn.tanks.map(function (d) { const pl = byId(players, d.id); return { id: d.id, pl: pl, kind: pl.kind, team: pl.col, side: pl.side, cpu: d.cpu, ai: d.ai, sh: null, chute: false, threat: 0, lastHit: null, x: d.x, y: d.y, a: d.a, p: d.p, hp: d.hp, alive: d.alive, w: d.w, vy: 0, fall: 0, burn: 0, trace: null, beacon: null, ammo: pl.ammo }; });
+  // a snapshot's numbers that must arrive exactly (positions, speeds, timers) go as one Float64Array in base64: JSON would lose -0,
+  // Infinity and NaN (left out: NaN). Integers and names go as JSON.
+  function fPack(a) { return b64(new Uint8Array(Float64Array.from(a).buffer)); }
+  // start: a shot's start snapshot, which also carries what is in the air and the clocks (see snapLoad)
+  function snapMake(full, start) {
+    full = !!full || NET.full || NET.bad; NET.full = false;
+    const F = [], f = function (v) { F.push(v === undefined || v === null ? NaN : +v); };
+    const sn = { full: full, nf: !!NET.fresh, W: W, seq: ++NET.seq, bc: full ? 0 : NET.bh };
+    sn.g = packG(full); if (full) NET.bad = false;
+    f(wind); sn.cur = cur; sn.round = round;                              // (wind among the exact numbers: it can be -0)
+    sn.tanks = tanks.map(function (t) {
+      f(t.x); f(t.y); f(t.a); f(t.p); f(t.hp); f(t.burn); f(t.vy); f(t.fy); f(t.fall); f(t.soft); f(t.mvT); f(t.threat); f(t.hitN);
+      f(t.sh ? t.sh.hp : NaN); f(t.sh ? t.sh.max : NaN); f(t.pd ? t.pd.left : NaN); f(t.pd ? t.pd.cd : NaN); f(t.pd ? t.pd.a : NaN); f(t.emp || 0);
+      return { id: t.id, w: t.w, alive: t.alive, cpu: t.cpu, ai: t.ai, chute: !!t.chute, dying: !!t.dying, sh: t.sh ? { kind: t.sh.kind, col: t.sh.col } : null, pp: !!(t.pd && t.pd.pre), beacon: t.beacon ? { x: t.beacon.x, y: t.beacon.y, spent: !!t.beacon.spent } : null, lh: t.lastHit ? t.lastHit.id : -1 };
+    });
+    sn.players = players.map(function (p) { return { id: p.id, name: p.name || null, money: p.money, earned: p.earned, got: p.got, kills: p.kills, wins: p.wins, fuel: p.fuel, items: Object.assign({}, p.items), cpu: p.cpu, mode: p.mode, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }; });
+    sn.mines = mines.map(function (m) { f(m.x); f(m.y); f(m.t); f(m.fuse); return m.own ? m.own.id : -1; });
+    sn.screens = scrSnap();                                               // smoke screens (12d-smoke.js): looks and the computer's aim only
+    if (start) {
+      f(time); f(wxT); f(metT); f(outBack === null ? NaN : outBack - time);
+      grains.forEach(function (g) { f(g.x); f(g.y); f(g.vx); f(g.vy); f(g.c); f(g.sz || 0); });
+      meteors.forEach(function (m) { f(m.x); f(m.y); f(m.vx); f(m.vy); f(m.t); f(m.id || 0); f(m.hold ? 1 : 0); f(m.wet ? 1 : 0); });
+      shocks.forEach(function (s) { f(s.x); f(s.r0); f(s.t); f(s.dur); f(s.last); });
+      fires.forEach(function (o) { f(o.x); f(o.y); });
+      sn.st = { r: rngS, tickN: tickN, co: cityOut, mi: NET.metId, ng: grains.length, nm: meteors.length, nk: shocks.length, fo: fires.map(function (o) { return o.own ? o.own.id : -1; }) };
+    }
+    sn.f = fPack(F);
+    return sn;
+  }
+  // Everything a snapshot from a peer says is checked before anything is changed by it: a malformed one is refused whole (and
+  // logged), never half taken. Returns what it decodes ({ F: the exact numbers, g: the terrain's runs }), or null.
+  // needCur: the snapshot hands a turn to tanks[cur] (beginTurn), so that tank must be there.
+  function snapCheck(sn, own, needCur) {
+    try {
+      if (!sn || typeof sn !== 'object' || typeof sn.f !== 'string' || !Array.isArray(sn.tanks) || !Array.isArray(sn.players) || !Array.isArray(sn.mines)) return null;
+      if (sn.tanks.length > 8 || sn.players.length > 8 || sn.mines.length > 400 || (sn.screens != null && (!Array.isArray(sn.screens) || sn.screens.length > SCR_MAX))) return null;
+      const fresh = !!sn.full && !!sn.nf && !own, id = function (v) { return Number.isInteger(v) && v >= -1 && v < 8; }, flag = function (v) { return v === undefined || typeof v === 'boolean'; };
+      if (!Number.isInteger(sn.round) || sn.round < 0 || sn.round > 999) return null;
+      const nT = fresh ? sn.tanks.length : tanks.length;
+      if (!Number.isInteger(sn.cur) || sn.cur < -1 || sn.cur >= nT || (needCur && sn.cur < 0)) return null;
+      if (!sn.tanks.every(function (d) { return d && id(d.id) && d.id >= 0 && WEAPONS[d.w] && (d.ai === undefined || d.ai === null || typeof d.ai === 'string') && flag(d.alive) && flag(d.cpu) && flag(d.chute) && flag(d.dying) && flag(d.pp) && id(d.lh) &&
+        (d.sh === null || (d.sh && typeof d.sh.kind === 'string' && typeof d.sh.col === 'string')) && (d.beacon === null || (d.beacon && num(d.beacon.x) && num(d.beacon.y))) && (!fresh || byId(players, d.id)); })) return null;
+      if (!sn.players.every(function (d) { return d && id(d.id) && (d.name === undefined || d.name === null || typeof d.name === 'string') && ['money', 'earned', 'got', 'kills', 'wins', 'fuel'].every(function (k) { return num(d[k]); }) &&
+        plainCounts(d.items) && flag(d.cpu) && typeof d.mode === 'string' && Array.isArray(d.ammo) && d.ammo.length === WEAPONS.length && d.ammo.every(num); })) return null;
+      if (!sn.mines.every(id)) return null;
+      if (sn.screens && !sn.screens.every(function (c) { return c && num(c.x) && num(c.y) && num(c.t) && id(c.own) && nums(c.b, 200) && c.b.length > 0; })) return null;
+      const st = sn.st, cnt = function (v, max) { return Number.isInteger(v) && v >= 0 && v <= max; };
+      if (st !== undefined && !(st && Number.isInteger(st.r) && Number.isInteger(st.tickN) && num(st.co) && Number.isInteger(st.mi) && cnt(st.ng, 20000) && cnt(st.nm, 2000) && cnt(st.nk, 2000) && Array.isArray(st.fo) && st.fo.length <= 4000 && st.fo.every(id))) return null;
+      const u = unb64(sn.f), want = 1 + 19 * sn.tanks.length + 4 * sn.mines.length + (st ? 4 + 6 * st.ng + 8 * st.nm + 5 * st.nk + 2 * st.fo.length : 0);
+      if (u.length !== want * 8) return null;
+      let g = null;
+      if (!own) {
+        if (!Number.isInteger(sn.W) || sn.W < 560 || sn.W > 1260 || !Number.isInteger(sn.seq) || sn.seq < 0 || !num(sn.bc) || typeof sn.g !== 'string') return null;
+        g = unb64(sn.g); if ((sn.full || sn.W === W) && rleLen(g) !== sn.W * H) return null;
+      }
+      return { F: new Float64Array(u.buffer, 0, want), g: g };
+    } catch (e) { return null; }                                          // (not base64)
+  }
+  // own: the authority loading the snapshot it has just made (its terrain is already the one sent). False: not taken (a malformed
+  // one, or a delta for a field this device does not have). V: snapCheck's, if it has been checked already.
+  function snapLoad(sn, own, V) {
+    V = V || snapCheck(sn, own, false);
+    if (!V) { if (sn) { NET.drop++; netLog('dropped a malformed snapshot'); console.warn('FFE: a malformed snapshot was not taken'); } return false; }
+    if (!own) {
+      if (sn.full) {
+        if (sn.nf || sn.W !== W || !G || G.length !== sn.W * H) { W = sn.W; G = new Uint8Array(W * H); }   // a new field (a new round)
+        NET.base = new Uint8Array(W * H); unpackG(V.g); NET.bad = false; NET.full = false;
+      } else if (NET.bad || !NET.base || NET.base.length !== G.length || sn.W !== W || sn.seq !== NET.seq + 1 || sn.bc !== NET.bh) {   // a gap, or a base that is not ours: leave the terrain, ask for all of it
+        if (!NET.bad) { NET.bad = true; NET.gaps++; netLog('terrain gap at ' + sn.seq + ' (had ' + NET.seq + ')'); console.warn('FFE: terrain delta ' + sn.seq + ' does not fit; asking for a whole one'); netSend({ k: 'need', seq: sn.seq }); }
+        if (sn.W !== W) { NET.seq = sn.seq; return false; }               // another field altogether: nothing in it fits this one
+      } else unpackG(V.g);
+      NET.seq = sn.seq;
+    }
+    const F = V.F; let k = 0; const g = function () { return F[k++]; };
+    wind = g(); round = sn.round;
+    sn.players.forEach(function (d) { const p = byId(players, d.id); if (!p) return; if (d.name !== undefined) p.name = cleanName(d.name) || null; p.money = d.money; p.earned = d.earned; p.got = d.got; p.kills = d.kills; p.wins = d.wins; p.fuel = d.fuel; p.items = Object.assign({}, d.items); p.cpu = d.cpu; p.mode = d.mode; p.ammo = d.ammo.map(function (a) { return a < 0 ? Infinity : a; }); });
+    if (sn.full && sn.nf && !own) {
+      tanks = sn.tanks.map(function (d) { const pl = byId(players, d.id); return { id: d.id, pl: pl, kind: pl.kind, team: pl.col, side: pl.side, cpu: d.cpu, ai: d.ai, sh: null, chute: false, threat: 0, lastHit: null, x: 0, y: 0, a: 0, p: 0, hp: 100, alive: d.alive, w: d.w, vy: 0, fall: 0, burn: 0, trace: null, beacon: null, ammo: pl.ammo }; });
       says = []; pot = null; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; cones = []; paused = false; buildTankHud();
     }
     sn.tanks.forEach(function (d) {
-      const t = byId(tanks, d.id); if (!t) return;
+      const t = byId(tanks, d.id), v = []; for (let q = 0; q < 19; q++) v.push(g()); if (!t) return;
       if (t.alive && !d.alive) { booms.push({ x: t.x, y: t.y - 6, r: 18, t: 0, kind: 'fire' }); snd('death', 13); say(t, pick(SAY_DIE), 'die'); }
-      t.x = d.x; t.y = d.y; t.a = d.a; t.p = d.p; t.w = d.w; t.hp = d.hp; t.alive = d.alive; t.cpu = d.cpu; t.ai = d.ai; t.sh = d.sh; t.pd = d.pd || null; t.beacon = d.beacon; t.emp = d.emp || 0; t.ammo = t.pl.ammo; t.vy = 0; t.fy = 0; t.fall = 0; t.chute = false;
+      t.x = v[0]; t.y = v[1]; t.a = v[2]; t.p = v[3]; t.hp = v[4]; t.burn = v[5]; t.vy = v[6]; t.fy = v[7]; t.fall = v[8]; t.soft = v[9] !== v[9] ? undefined : v[9]; t.mvT = v[10] !== v[10] ? undefined : v[10]; t.threat = v[11]; t.hitN = v[12] !== v[12] ? undefined : v[12];
+      if (d.sh) { if (!t.sh || t.sh.kind !== d.sh.kind) t.sh = { kind: d.sh.kind, col: d.sh.col, flash: 0 }; t.sh.hp = v[13]; t.sh.max = v[14]; } else t.sh = null;
+      if (v[15] === v[15]) { if (!t.pd) t.pd = {}; t.pd.left = v[15]; t.pd.cd = v[16] !== v[16] ? undefined : v[16]; t.pd.a = v[17] !== v[17] ? undefined : v[17]; t.pd.pre = !!d.pp; } else t.pd = null;
+      t.emp = v[18]; t.w = d.w; t.alive = d.alive; t.cpu = d.cpu; t.ai = d.ai; t.chute = d.chute; t.dying = d.dying; t.beacon = d.beacon; t.lastHit = byId(tanks, d.lh); t.ammo = t.pl.ammo; t.vpot = null;
     });
-    mines = sn.mines.map(function (m) { return { x: m.x, y: m.y, t: m.t, fuse: m.fuse, own: byId(tanks, m.own) }; }); scrLoad(sn.screens);   // smoke screens (12d-smoke.js)
-    hudDirty = true; if (sn.full) snapCam();
+    mines = sn.mines.map(function (o) { return { x: g(), y: g(), t: g(), fuse: g(), own: byId(tanks, o) }; });
+    if (!own) scrLoad(sn.screens);                                        // smoke screens (12d-smoke.js)
+    if (sn.st) {                                                          // a shot's start: what is in the air, the clocks, the dice
+      const st = sn.st; tickN = st.tickN; NET.metId = st.mi | 0; if (!vol) cur = sn.cur; cityOut = st.co; time = g(); wxT = g(); metT = g(); { const ob = g(); outBack = ob !== ob ? null : time + ob; }
+      grains = []; for (let i = 0; i < st.ng; i++) grains.push({ x: g(), y: g(), vx: g(), vy: g(), c: g(), sz: g() });
+      meteors = []; for (let i = 0; i < st.nm; i++) { const m = { x: g(), y: g(), vx: g(), vy: g(), t: g(), id: g(), hold: g() ? 1 : 0, wet: !!g(), w: METEOR, own: null, kid: true, calm: true, jet: true }; meteors.push(m); }
+      shocks = []; for (let i = 0; i < st.nk; i++) shocks.push({ x: g(), r0: g(), t: g(), dur: g(), last: g() });
+      fires = st.fo.map(function (o) { return { x: g(), y: g(), own: byId(tanks, o) }; });
+      // nothing else outlives a shot's start: these are the same nothing on every device
+      cooks = []; shots = []; bullets = []; strikes = []; planes = []; balls = []; salvos = []; sfw.length = 0; dfRays.length = 0; digs.length = 0; portals.length = 0; fws.length = 0;
+      geysers = []; drops = []; storms = storms.filter(function (s) { return s.t >= STORM_T; }); eRods = []; eNets = eNets.filter(function (N) { return N.done; });
+      SHC.k = -1; meltDone = false; again = false; blame = null; pot = null; stT = 0; quiet = 0; NET.ghost = false;
+      if (!own) rngS = st.r;
+    }
+    hudDirty = true; if (sn.full && sn.nf && !own) snapCam();
+    return true;
   }
   function netKitDone() {
     const p = players.filter(function (q) { return q.seat === NET.me && !q.cpu; })[0];
-    el('wait-text').textContent = 'Waiting for the other players to finish in the shop…'; show('wait');
+    el('wait-text').textContent = 'Waiting for the other players to finish in the shop\u2026'; phaseShow('wait'); netWaitDraw();
     if (NET.host) { if (p) NET.kits[p.id] = true; netCheckKits(); }
     else if (p) netSend({ k: 'kit', id: p.id, money: p.money, fuel: p.fuel, items: p.items, ammo: p.ammo.map(function (a) { return a === Infinity ? -1 : a; }) }, 1);
   }
   function netCheckKits() {
+    if (NET.host) { NET.kitsDone = Object.keys(NET.kits).map(Number).sort(function (a, b) { return a - b; }); netSend({ k: 'kits', done: NET.kitsDone }); netWaitDraw(); }   // everyone hears who is done, every time it changes
     if (!NET.host || state !== 'shop' || shopPl) return;
     if (!players.every(function (p) { return p.cpu || NET.kits[p.id]; })) return;
-    NET.kits = {}; NET.fresh = true; show(null); newMatch();
+    NET.kits = {}; utilBegin();                                           // every kit is in: the utility phase (or, if nobody has any, the round)
+  }
+  // ---- the utility phase online ----
+  // The host is the one who knows (it has every kit): it says who has something to deploy (utilNeed) and, as each is done, who is
+  // done and everything that has gone up so far in its order (deps), to everyone, every time it changes (k 'utils'). A player with
+  // nothing counts as ready at once; the computer deploys at once; one who leaves is done (netUtilLeft). A player sends their choice
+  // to the host (k 'dep'), which checks it, puts it up, and passes it on. Every device shows what has gone up as it hears of it, and
+  // the host's first sync, when everyone is done, says exactly what every tank has (snapshot), so all start the round the same.
+  function netUtils() { netSend({ k: 'utils', need: NET.utilNeed, done: NET.utilDone, dep: NET.deps }); }
+  function idList(a) { return Array.isArray(a) && a.length <= 8 && a.every(function (v) { return Number.isInteger(v) && v >= 0 && v < 8; }); }
+  function netUtilIn(from, d) {
+    if (from !== 1 || NET.host || (state !== 'shop' && state !== 'util')) return;
+    if (!idList(d.need) || !idList(d.done) || !Array.isArray(d.dep) || d.dep.length > 32 || !d.dep.every(function (x) { return Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && typeof x[1] === 'string' && utilItem(item(x[1])); })) { NET.drop++; netLog('dropped malformed utils from ' + from); return; }
+    const begin = state === 'shop'; NET.utilNeed = d.need; NET.utilDone = d.done;
+    if (begin) { state = 'util'; shopPl = null; shopQ = []; }            // (anyone still in the shop is past it: the host has every kit)
+    depIn(d.dep);
+    if (begin) { utilQ = players.filter(function (p) { return !p.cpu && p.seat === NET.me && d.need.indexOf(p.id) >= 0 && d.done.indexOf(p.id) < 0; }); utilPl = null; utilNext(); }
+    else netWaitDraw();
+  }
+  function depIn(list) {                                                  // what has gone up since this device last heard, shown here as the host did it
+    for (let i = NET.depN; i < list.length; i++) {
+      const t = byId(tanks, list[i][0]), it = item(list[i][1]); if (!t) continue;
+      t.pl.items[it.id] = Math.max(1, t.pl.items[it.id] || 0); if (it.shield) t.sh = null;
+      NET.ghost = true; useItem(t, it); NET.ghost = false;
+    }
+    NET.depN = Math.max(NET.depN, list.length);
+  }
+  function netDepIn(from, d) {                                            // the host: a player's choice
+    if (!NET.host || state !== 'util') return;
+    const p = players.filter(function (q) { return q.id === d.id && q.seat === from && !q.cpu; })[0], t = p ? byId(tanks, p.id) : null;
+    if (!p || !t || NET.utilNeed.indexOf(p.id) < 0 || NET.utilDone.indexOf(p.id) >= 0 || !Array.isArray(d.use) || d.use.length > 4 || !d.use.every(function (id) { return typeof id === 'string' && utilItem(item(id)); })) { NET.drop++; netLog('dropped a bad dep from ' + from); return; }
+    d.use.forEach(function (id) { deploy(t, item(id)); });               // each is checked again as it goes up (useItem: owned, one shield)
+    NET.utilDone.push(p.id); netCheckUtil();
+  }
+  function netUtilDone() {                                                // this device's cards are all done
+    el('wait-text').textContent = 'Waiting for the other players to ready their shields and kit\u2026'; phaseShow('wait'); netWaitDraw();
+    if (!NET.host) return;
+    players.forEach(function (p) { if (!p.cpu && p.seat === NET.me && NET.utilNeed.indexOf(p.id) >= 0 && NET.utilDone.indexOf(p.id) < 0) NET.utilDone.push(p.id); });
+    netCheckUtil();
+  }
+  function netUtilLeft(p) {                                               // the host: a player left in the utility phase; the computer has their tank now
+    if (NET.utilNeed.indexOf(p.id) < 0 || NET.utilDone.indexOf(p.id) >= 0) return;
+    const t = byId(tanks, p.id); if (t) aiDeploy(t, deploy); NET.utilDone.push(p.id); netCheckUtil();
+  }
+  function netCheckUtil() {                                               // the host: everyone hears it, and once all are done the round starts
+    if (!NET.host || state !== 'util') return;
+    netUtils(); netWaitDraw();
+    if (utilPl || !NET.utilNeed.every(function (id) { return NET.utilDone.indexOf(id) >= 0; })) return;
+    roundGo();
+  }
+  // The waiting list (STAND BY card), in the shop and in the utility phase: every human player with their colour, READY or SHOPPING
+  // (CHOOSING). The host is the one who knows (its NET.kits starts the utility phase, its utilDone the round), so it sends the whole
+  // list to everyone whenever it changes, and each device draws the last one it heard, so a device that reaches this card late still
+  // shows it right. This device's own player is READY as soon as it is done; one with nothing to deploy is READY from the start.
+  function netWaitDraw() {
+    let box = el('wait-list'); if (!box) { box = document.createElement('div'); box.id = 'wait-list'; el('wait-text').after(box); }
+    if (!NET.on || fieldWait || el('card-wait').hidden) { box.innerHTML = ''; return; }
+    const util = state === 'util', done = util ? NET.utilDone : NET.kitsDone, rows = players.filter(function (p) { return !p.cpu; }).map(function (p) {
+      const me = p.seat === NET.me, ok = done.indexOf(p.id) >= 0 || (util ? NET.utilNeed.indexOf(p.id) < 0 || (me && !utilPl) : me && state === 'shop' && !shopPl);
+      return '<tr><td><i style="background:' + p.col.main + '"></i>' + esc(pName(p)) + (me ? ' <em>YOU</em>' : '') + '</td><td' + (ok ? ' style="color:var(--gold)"' : '') + '>' + (ok ? 'READY' : '<em>' + (util ? 'CHOOSING' : 'SHOPPING') + '\u2026</em>') + '</td></tr>'; });
+    box.innerHTML = rows.length ? '<table class="tbl" style="font-size:9px">' + rows.join('') + '</table>' : '';
   }
   function netLink() { return location.origin + location.pathname + '?join=' + NET.code; }
   function quitMatch() { if (NET.on) { if (NET.host) { netSend({ k: 'lobby0' }); netRaw({ t: 'lock', on: false }); } else netClose(); } toMenu(); }
-
   // ---------- the line on the ribbon under the title: a different one each visit, and each time the menu comes back ----------
   const TAGLINES = ['BIG GUNS. BAD MATH.', 'ADJUST FIRE. LOWER EXPECTATIONS.', 'EVERY HILL IS TEMPORARY.', 'AIM HIGH. DUCK LOW.', 'POOR AIM. GREAT EXPLOSIONS.', 'MAKING MOUNTAINS INTO CRATERS.', 'TURN-BASED. TERRAIN-OPTIONAL.', 'A GAME OF ANGLES AND REGRETS.', 'DIPLOMACY HAS LEFT THE BATTLEFIELD.', 'CLOSE ENOUGH IS A BLAST RADIUS.',
     'YOUR TURN. THEIR PROBLEM.', 'WIND HAPPENS. ADJUST ACCORDINGLY.', 'SOME ASSEMBLY REQUIRED AFTER IMPACT.', 'FRIENDSHIP ENDS AT MAXIMUM ELEVATION.', 'ALL SALES FINAL. ALL HILLS NEGOTIABLE.', 'CALCULATE TWICE. EXPLODE ONCE.', 'THE FORECAST CALLS FOR SHELLS.', 'ONE SHELL CAN CHANGE THE LANDSCAPE.', 'GOOD FRIENDS. QUESTIONABLE COORDINATES.', 'MISS SMALL. EXPLODE BIG.'];
@@ -5582,7 +6278,7 @@
     walls: { label: 'WALLS', vals: ['random', 'out', 'solid', 'rubber', 'spring', 'wrap'], names: { out: 'OPEN', solid: 'SOLID', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' },
       desc: { out: 'Shells that leave the field are gone.', solid: 'Shells go off when they hit the sides.', rubber: 'Shells bounce off the sides and lose a little speed.', spring: 'Shells bounce off the sides faster than they arrived.', wrap: 'Shells leave one side and come back in on the other.', random: 'A different wall every round.' } },
     grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' }, desc: {} },
-    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city', 'rainy', 'thunder'], names: { random: 'RANDOM' }, desc: {} },
+    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city'], names: { random: 'RANDOM' }, desc: {} },   // rain and thunderstorms are each biome's own weather, not biomes
     win: { label: 'WAR WON ON', vals: ['score', 'wins', 'kills'], names: { score: 'SCORE', wins: 'ROUNDS WON', kills: 'KILLS' },
       desc: { score: 'Most earned over the war wins it.', wins: 'Most rounds won wins the war. Score breaks a tie.', kills: 'Most kills wins the war. Score breaks a tie.' } },
     rounds: { label: 'ROUNDS', vals: ['1', '3', '5', '10', '15', '20'], names: {}, desc: {} },
@@ -5601,14 +6297,41 @@
   OPTS.scale.vals.forEach(function (v) { OPTS.scale.desc[v] = 'Explosion scale ' + v + '\u00D7, damage scale ' + DMG_SCALE[v] + '\u00D7'; });
   // how each computer driver plays, by MODES name
   const DRIVERS = { nub: 'Wild shots, and rarely anything but the basic shell.', lobber: 'Modest aim, lobs shells in high arcs.', tosser: 'Modest aim, fires flat and fast.', trained: 'Modest aim, goes for the nearest tank.', vet: 'Decent aim, goes for the biggest threat.', expert: 'Good aim, goes for the biggest threat.', cyborg: 'Near-perfect aim and fond of the biggest weapons.' };
+  // RANDOM BIOME's pick list: which biomes a random roll may choose (the roll is bioRoll, 08-game-state.js). A tile beside BIOME while it is
+  // RANDOM, whose list ticks several and stays open. Kept per edition as the ones left out, so a biome added later starts ticked; at least
+  // one this edition offers stays ticked. Online the host's list is the one that counts: it travels in the lobby message, and joiners can
+  // open it to look (bioHost) but not change it.
+  const BIO_ALL = OPTS.biome.vals.filter(function (v) { return v !== 'random'; }), KEY_BIO = FREE ? 'ffe-bio-off-free' : 'ffe-bio-off';
+  let bioOff = [], bioHost = null;
+  try { const bo = JSON.parse(store(KEY_BIO) || 'null'); if (Array.isArray(bo)) bioOff = bo.filter(function (k) { return BIO_ALL.indexOf(k) >= 0; }); } catch (e) { /* all of them, then */ }
+  function bioOn(k, off) { return optOk('biome', k) && (off || bioOff).indexOf(k) < 0; }
+  if (!BIO_ALL.some(function (k) { return bioOn(k); })) bioOff = [];
+  function bioSeen() { return NET.on && !NET.host ? bioHost || [] : bioOff; }       // the list this screen shows: a joiner's is the host's
+  function bioTile() {
+    const off = bioSeen(), n = BIO_ALL.filter(function (k) { return bioOn(k, off); }).length, m = BIO_ALL.filter(function (k) { return optOk('biome', k); }).length;
+    return '<button class="slot opt" data-bpick aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-bpick]') + '"><span>RANDOM BIOMES</span><b>' + n + ' OF ' + m + '</b></button>';
+  }
+  function bioShow() {
+    const ro = NET.on && !NET.host;
+    ddShow('[data-bpick]', ro ? 'RANDOM BIOMES \u00B7 HOST\'S' : 'RANDOM BIOMES', (ro ? [] : [{ v: 'all', name: 'ALL', act: true }, { v: 'none', name: 'NONE', act: true }]).concat(BIO_ALL.map(function (k) { return { v: k, name: BIOMES[k].name, off: !optOk('biome', k) }; })),
+      null, bioPick, { on: function (k) { return bioOn(k, bioSeen()); }, ro: ro });
+  }
+  function bioPick(v) {                                                   // a biome in or out (the last one ticked cannot go); ALL; NONE leaves the first still ticked
+    const ok = BIO_ALL.filter(function (k) { return optOk('biome', k); });
+    if (v === 'all') bioOff = [];
+    else if (v === 'none') { const keep = ok.filter(function (k) { return bioOn(k); })[0] || ok[0]; bioOff = BIO_ALL.filter(function (k) { return k !== keep; }); }
+    else { const i = bioOff.indexOf(v); if (i >= 0) bioOff.splice(i, 1); else if (ok.some(function (k) { return k !== v && bioOn(k); })) bioOff.push(v); else return; }
+    store(KEY_BIO, JSON.stringify(bioOff)); drawSetup(); netLobby(); snd('ui');
+  }
   function optName(k, v) { const o = OPTS[k]; if (v === undefined) v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
   function drawSetup() {
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
     optFix(); if (typeof drawFly === 'function') drawFly();
     const tm = opts.teams === 'on';
     const optX = el('opts').scrollLeft;                                    // the row stays where it was scrolled to when it is redrawn
-    el('opts').innerHTML = Object.keys(OPTS).filter(function (k) { return !(FREE && FREE_HIDE[k]); }).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]], fixed = two && FREE && FREE_OPT[k] && FREE_OPT[k].length < 2; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (fixed ? ' disabled title="Not in this edition"' : two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
+    el('opts').innerHTML = Object.keys(OPTS).filter(function (k) { return !(FREE && FREE_HIDE[k]); }).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]], fixed = two && FREE && FREE_OPT[k] && FREE_OPT[k].length < 2; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (fixed ? ' disabled title="Not in this edition"' : two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>' + (k === 'biome' && opts.biome === 'random' ? bioTile() : ''); }).join('');
     el('opts').scrollLeft = optX; el('optbox').classList.toggle('fits', el('opts').clientWidth > 0 && el('opts').scrollWidth <= el('opts').clientWidth + 2);
+    if (ddOpen) { if (!document.querySelector(ddOpen.sel)) ddClose(); else { if (ddOpen.multi) ddMark(); ddPlace(); } }   // a list left open (a lobby message redraws the row under it) stays put, scrolled where it was
     el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '" aria-haspopup="listbox"' + (i >= SLOTS ? ' disabled title="Not in this edition"' : '') + '><i style="background:' + t.main + '"></i><span>' + esc(slotName(i) || t.name) + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name).replace('HUMAN', NET.on ? (seats[i] === NET.me ? 'YOU' : 'ONLINE') : 'HUMAN') + '</b></button>' + (m ? '<button class="slot kind" data-kind="' + i + '" aria-haspopup="listbox" aria-label="Vehicle: ' + (kinds[i] ? KINDS[kinds[i] - 1].name : 'random') + '">' + (kinds[i] ? '<img alt="" src="' + (tm ? tankIcon(SIDE_COL[sides[i]], kinds[i] - 1, t) : tankIcon(t, kinds[i] - 1)) + '">' : '?') + '</button>' : '') + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-haspopup="listbox" aria-label="Team ' + 'ABCD'[sides[i]] + ', ' + SIDE_NAME[sides[i]].toLowerCase() + '" style="color:' + SIDE_COL[sides[i]].main + ';border-color:' + SIDE_COL[sides[i]].main + '">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
     const on = []; for (let i = 0; i < 8; i++) if (setup[i]) on.push(i);
     const split = on.some(function (i) { return sides[i] !== sides[on[0]]; }), bad = on.length < 2 ? 'Pick at least two tanks.' : tm && !split ? 'Put the tanks on at least two teams.' : '';
@@ -5633,22 +6356,27 @@
     d.style.left = Math.min(Math.max(m, r.left), vw - m - w) + 'px'; d.style.top = y + 'px';
   }
   // items: [{ v: value, name, desc, img, sw }]; desc, img (a picture) and sw (a colour swatch) are optional. pick(value) runs when one is chosen. Asking again for the open list closes it.
-  function ddShow(sel, title, items, cur, pick) {
+  // multi { on(value), ro }: a list of tick boxes that stays open while several are ticked (on says which are); items with act (ALL, NONE) sit
+  // side by side at the top. ro: shown, not changed.
+  function ddShow(sel, title, items, cur, pick, multi) {
     if (ddOpen && ddOpen.sel === sel) { ddClose(true); return; }
     ddClose();
     const a = document.querySelector(sel), d = el('dd'); if (!a) return;
-    d.innerHTML = '<p class="dd-h">' + title + '</p>' + items.map(function (it, i) {
-      return '<button class="dd-o" role="option" data-i="' + i + '" aria-selected="' + (it.v === cur) + '"' + (it.off ? ' disabled aria-disabled="true" title="Not in this edition"' : '') + '>' + (it.img ? '<img alt="" src="' + it.img + '">' : '') + (it.sw ? '<i style="background:' + it.sw + '"></i>' : '') + '<b>' + it.name + '</b>' + (it.desc ? '<span>' + it.desc + '</span>' : '') + '</button>';
-    }).join('');
-    d.setAttribute('aria-label', title); d.hidden = false; d.scrollTop = 0; a.setAttribute('aria-expanded', 'true');
-    ddOpen = { sel: sel, items: items, pick: pick }; ddPlace();
-    const on = d.querySelector('[aria-selected="true"]:not(:disabled)') || d.querySelector('.dd-o:not(:disabled)');
+    const one = function (it, i) {
+      if (it.act) return '<button class="dd-o" role="button" data-i="' + i + '"><b>' + it.name + '</b></button>';
+      return '<button class="dd-o' + (multi ? ' tick' + (multi.ro ? ' ro' : '') : '') + '" role="option" data-i="' + i + '" aria-selected="' + (multi ? multi.on(it.v) : it.v === cur) + '"' + (it.off ? ' disabled aria-disabled="true" title="Not in this edition"' : multi && multi.ro ? ' aria-disabled="true"' : '') + '>' + (it.img ? '<img alt="" src="' + it.img + '">' : '') + (it.sw ? '<i style="background:' + it.sw + '"></i>' : multi ? '<i></i>' : '') + '<b>' + it.name + '</b>' + (it.desc ? '<span>' + it.desc + '</span>' : '') + '</button>';
+    }, acts = items.map(function (it, i) { return it.act ? one(it, i) : ''; }).join('');
+    d.innerHTML = '<p class="dd-h">' + title + '</p>' + (acts ? '<div class="dd-acts">' + acts + '</div>' : '') + items.map(function (it, i) { return it.act ? '' : one(it, i); }).join('');
+    d.setAttribute('aria-label', title); d.setAttribute('aria-multiselectable', multi ? 'true' : 'false'); d.hidden = false; d.scrollTop = 0; a.setAttribute('aria-expanded', 'true');
+    ddOpen = { sel: sel, items: items, pick: pick, multi: multi || null }; ddPlace();
+    const on = !multi && d.querySelector('[aria-selected="true"]:not(:disabled)') || d.querySelector('.dd-o:not(:disabled)');
     if (on) { on.focus({ preventScroll: true }); if (on.offsetTop + on.offsetHeight > d.clientHeight) d.scrollTop = on.offsetTop - d.clientHeight / 2; }
   }
-  function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
-  function toMenu() { rollTagline(); says = []; NET.queue = []; NET.kits = {}; shopPl = null; shopQ = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); camReset(); }
-  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
-  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
+  function ddMark() { Array.prototype.forEach.call(el('dd').querySelectorAll('.dd-o.tick'), function (b) { b.setAttribute('aria-selected', ddOpen.multi.on(ddOpen.items[+b.getAttribute('data-i')].v) ? 'true' : 'false'); }); }   // a tick list, after a change
+  function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'util', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
+  function toMenu() { rollTagline(); says = []; netCalm(); NET.kits = {}; NET.kitsDone = []; netUtilReset(); phaseEnd(); amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); netWaitDraw(); camReset(); }
+  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); for (let n = 0; n < 99 && (state === 'shop' || state === 'util'); n++) if (state === 'shop') shopNext(); else utilNext(); }   // straight to the field, for tests (nothing deployed)
+  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop' || state === 'util') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 
   // ---------- input ----------
   // the tank cards: driver, vehicle and (in a team game) team each open a dropdown
@@ -5671,21 +6399,40 @@
       ddShow('[data-slot="' + i + '"]', TEAMS[i].name + ' TANK', items, setup[i], function (v) { setup[i] = v; done(); });
     }
   });
-  function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } }
+  function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } drawVols(); }
+  // the three sound levels (AU.setVol): a slider each on the menu and on the pause card, the two sets kept in step. They live in their own
+  // block, not in #opts, which is redrawn all the time. Moving one is heard at once; letting go of AMBIENT or GAME SOUNDS plays a short sample
+  const VOLS = [['music', 'MUSIC'], ['ambient', 'AMBIENT'], ['game', 'GAME SOUNDS']], volHeard = {};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-vols]'), function (box, n) {
+    box.innerHTML = VOLS.map(function (g) { const id = 'vol-' + g[0] + n; return '<label class="vol" for="' + id + '"><span>' + g[1] + '</span><input type="range" id="' + id + '" min="0" max="100" step="1" data-vol="' + g[0] + '" aria-label="' + g[1] + ' volume" /><b></b></label>'; }).join('');
+  });
+  function drawVols() {
+    const on = !AU || AU.get();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-vol]'), function (r) { const v = AU && AU.getVol ? AU.getVol(r.getAttribute('data-vol')) : 100; if (+r.value !== v) r.value = v; r.style.setProperty('--p', v + '%'); r.nextSibling.textContent = v; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-vols]'), function (box) { box.classList.toggle('muted', !on); });   // still set while the sound is off, for when it comes back on
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-vol]'), function (r) {
+    const g = r.getAttribute('data-vol');
+    r.addEventListener('input', function () { if (AU && AU.setVol) AU.setVol(g, +r.value); drawVols(); });
+    r.addEventListener('change', function () { const now = performance.now(); if (AU && AU.preview && !(now - (volHeard[g] || 0) < 250)) { volHeard[g] = now; AU.preview(g); } });   // change comes on release (and on each key press: hence the gap)
+  });
   function toggleSound() { if (!AU) return; AU.unlock(); AU.set(!AU.get()); drawSound(); snd('ui'); }
   Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.addEventListener('click', toggleSound); });
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU) AU.unlock(); }, true); });
   drawSound();
   el('opts').addEventListener('click', function (e) {
+    if (e.target.closest('[data-bpick]')) { bioShow(); return; }      // RANDOM BIOMES: its own list of tick boxes (22-menu.js); a joiner may look
     const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return;
     const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { if (!optOk(k, v)) return; opts[k] = v; store(KEY_OPTS, JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
     if (o.vals.length < 3) { ddClose(); set(o.vals[(o.vals.indexOf(opts[k]) + 1) % o.vals.length]); const again = document.querySelector('[data-opt="' + k + '"]'); if (again) again.focus(); return; }   // two choices: just flip
     ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v], off: !optOk(k, v) }; }), opts[k], set);
   });
-  // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes
+  // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes. A list of tick boxes stays open
   el('dd').addEventListener('click', function (e) {
     const b = e.target.closest('.dd-o'); if (!b || !ddOpen) return;
-    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; if (it.off) return; ddOpen = null; el('dd').hidden = true;
+    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; if (it.off) return;
+    if (o.multi) { if (!o.multi.ro) o.pick(it.v); return; }
+    ddOpen = null; el('dd').hidden = true;
     o.pick(it.v);                                                   // redraws the setup buttons
     const a = document.querySelector(o.sel); if (a) a.focus();
   });
@@ -5719,6 +6466,11 @@
   el('btn-score-close').addEventListener('click', function () { setPause(false); });
   el('btn-shop-done').addEventListener('click', shopNext);
   el('btn-shop-quit').addEventListener('click', quitMatch);
+  el('btn-util-done').addEventListener('click', function () { if (state === 'util' && utilPl) utilNext(); });
+  el('btn-util-quit').addEventListener('click', quitMatch);
+  el('util-list').addEventListener('click', function (e) { const b = e.target.closest('[data-dep]'); if (b) utilPick(b.getAttribute('data-dep')); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mini]'), function (b) { b.addEventListener('click', function () { setMini(true); }); });   // the shop, the utility card or the waiting list tucked away, to look at the field
+  el('btn-mini').addEventListener('click', function () { setMini(false); });
   el('tab-w').addEventListener('click', function () { shopTab = 'w'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('tab-i').addEventListener('click', function () { shopTab = 'i'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('shop-list').addEventListener('click', function (e) {
@@ -5746,12 +6498,20 @@
   });
   const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd', a: 'ml', A: 'ml', d: 'mr', D: 'mr' };
   document.addEventListener('keydown', function (e) {
-    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') { if (e.target.id === 'join-code') joinNow(); else e.target.blur(); } return; }
+    if (e.target && e.target.tagName === 'INPUT') {
+      if (e.target.type !== 'range') { if (e.key === 'Enter') { if (e.target.id === 'join-code') joinNow(); else e.target.blur(); } return; }
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') e.target.blur(); else if (e.key !== 'm' && e.key !== 'M') return;   // a sound slider keeps the arrows, Home and End; pause and mute still work from it
+    }
+    if (e.key === 'Escape' && (state === 'shop' || state === 'util')) { setMini(!mini); return; }   // the cards over the field: Escape tucks them away and brings them back
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state !== 'menu' && state !== 'over') setPause(!paused); return; }
     if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
     if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled && !(e.target.closest && e.target.closest('#slots, #opts'))) hostStart(); return; }   // Enter on a setup button opens its list
     if (state === 'over') { if (e.key === 'Enter') el('btn-again').click(); return; }
-    if (state === 'shop') { if (e.key === 'Enter' && shopPl) shopNext(); return; }
+    if (state === 'shop' || state === 'util') {                           // Enter: back from the field, else READY (a focused button takes Enter itself)
+      if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('button'))) { if (mini) setMini(false); else if (state === 'shop' && shopPl) shopNext(); else if (state === 'util' && utilPl) utilNext(); }
+      else if (mini && (e.key === 'Home' || e.key === '0')) camReset();
+      return;
+    }
     if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); openScore(); return; }
     if (e.key === 'Home' || e.key === '0') { camReset(); return; }
     const k = KEYS[e.key];
@@ -5809,7 +6569,7 @@
   document.addEventListener('touchmove', function (e) { if (e.target && e.target.closest && e.target.closest('#picker, .card, #dd')) return; if (e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden && state !== 'menu' && state !== 'over' && state !== 'shop' && !paused) setPause(true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && !NET.on && state !== 'menu' && state !== 'over' && state !== 'shop' && state !== 'util' && !paused) setPause(true); });   // online the game goes on without us (25-main-loop.js)
   window.addEventListener('resize', layout);
   window.addEventListener('pagehide', function (e) { if (!e.persisted && NET.ws) try { NET.ws.close(); } catch (err) { /* going anyway */ } });
 
@@ -5834,17 +6594,29 @@
   el('btn-fly').addEventListener('click', function () { if (NET.on) return; const v = OPTS.fly.vals; opts.fly = v[(v.indexOf(opts.fly) + 1) % v.length]; store(KEY_OPTS, JSON.stringify(opts)); drawFly(); snd('ui'); });
   drawFly();
   // ---------- main loop ----------
-  let last = 0, acc = 0, testHold = false;                                // testHold: a test driving step() itself
+  // Online the game never stops for one player: the pause card is this device's own and the battle carries on under it, and a
+  // device that has fallen behind (a slow phone, a tab that was hidden) plays the shot out without drawing until it has caught up.
+  let last = 0, acc = 0, testHold = false, bgLast = 0;                    // testHold: a test driving step() itself
   function frame(now) {
     requestAnimationFrame(frame);
     layoutCheck();
-    if (AU && AU.music) AU.music(state === 'menu' ? 'menu' : state === 'shop' ? 'shop' : null);
-    const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
+    if (AU && AU.music) AU.music(state === 'menu' ? 'menu' : state === 'shop' || state === 'util' ? 'shop' : null);
+    const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; bgLast = performance.now();
     const w = watching(); if (w !== watch) { watch = w; hudDirty = true; }
-    const sp = watch ? fast : flySpeed(paused || testHold ? 0 : dt);
-    if (!paused && !testHold) { acc += dt * sp; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 3 * sp && (n < 3 || performance.now() - t0 < (sp > 1 ? 30 : 14))) { step(); acc -= DT; n++; } if (acc > DT) acc = 0; }
-    draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'over' ? 0 : dt * sp);
+    const run = (!paused || NET.on) && !testHold, sp = watch ? fast : flySpeed(run ? dt : 0);
+    if (run) {
+      acc += dt * sp; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 3 * sp && (n < 3 || performance.now() - t0 < (sp > 1 ? 30 : 14))) { step(); acc -= DT; n++; } if (acc > DT) acc = 0;
+      while (NET.on && netBehind() && performance.now() - t0 < 40) step();   // behind the others: catch up, drawing nothing in between
+    }
+    draw(); drawHud(); drawSays(paused || state === 'menu' || state === 'shop' || state === 'util' || state === 'over' ? 0 : dt * sp);
   }
+  // a hidden tab gets no animation frames: online it keeps time on a timer instead (browsers slow timers down there, so it steps
+  // as many ticks as the clock says it owes), and never draws
+  setInterval(function () {
+    const now = performance.now(), gap = (now - bgLast) / 1000; if (!document.hidden || !NET.on || testHold) { if (document.hidden) bgLast = now; return; }
+    bgLast = now; let n = Math.min(3600, Math.round(gap / DT)); while (n-- > 0 && performance.now() - now < 1000) step();
+    while (netBehind() && performance.now() - now < 80) step();
+  }, 250);
 
   // start-up: the loading card shows over a freshly rolled scene while the sounds and fonts come in, then the menu takes over
   let booting = true;
@@ -5866,10 +6638,10 @@
 
   // test hook
   window.FFE = {
-    get state() { return state; }, get tanks() { return tanks; }, get cur() { return cur; }, get wind() { return wind; }, set wind(v) { wind = v; },
+    get state() { return state; }, set state(v) { state = v; }, get busy() { return { shots: shots.length, cooks: cooks.length, salvos: salvos.length, bullets: bullets.length, strikes: strikes.length, planes: planes.length, balls: balls.length, digs: digs.length, portals: portals.length, dfRays: dfRays.length, sfw: sfw.length, elec: elecBusy(), fw: fwBusy(), water: waterBusy(), shocks: shocks.length, vol: volBusy() }; }, get tanks() { return tanks; }, get cur() { return cur; }, get wind() { return wind; }, set wind(v) { wind = v; },
     get moves() { return moves; }, get fireN() { return fireN; }, get bullets() { return bullets; }, get mines() { return mines; }, get strikes() { return strikes; }, get planes() { return planes; }, get balls() { return balls; }, get grains() { return grains; }, get shots() { return shots; }, get W() { return W; }, H: H, get G() { return G; },
     get view() { return { S: S, VW: VW, VH: VH, camX: camX, camY: camY, zoom: zEff, want: zoom, k: pxK(), vx: vx, vy: vy, hold: camHold }; }, camMove: camMove, stepOnce: step, drawOnce: draw,
-    get art() { return ART; }, get net() { return NET; }, get seats() { return seats; }, get kinds() { return kinds; }, KINDS: KINDS, netOpen: netOpen, hostStart: hostStart, get shopPl() { return shopPl; },
+    get art() { return ART; }, get net() { return NET; }, get rng() { return rngS; }, set rng(v) { rngS = v | 0; }, snapMake: snapMake, snapLoad: snapLoad, simHash: simHash, goRun: goRun, netGo: netGo, get goReq() { return goReq; }, set goReq(v) { goReq = v; }, get ai() { return ai; }, set ai(v) { ai = v; }, set cur(v) { cur = v; }, get stT() { return stT; }, netInbox: netInbox, envRole: envRole, get time() { return time; }, set tickN(v) { tickN = v; }, get sparks() { return sparks; }, get smokes() { return smokes; }, get drops() { return drops; }, get geysers() { return geysers; }, get fires() { return fires; }, get shocks() { return shocks; }, get cooks() { return cooks; }, get wxT() { return wxT; }, set wxT(v) { wxT = v; }, get metT() { return metT; }, set metT(v) { metT = v; }, setCam: function (x, y, z) { vx = x; vy = y; if (z) zoom = z; camHold = true; }, spawnMeteor: spawnMeteor, layout: layout, get seats() { return seats; }, get kinds() { return kinds; }, KINDS: KINDS, netOpen: netOpen, hostStart: hostStart, get shopPl() { return shopPl; }, get utilPl() { return utilPl; }, utilNext: utilNext, utilPick: utilPick, get mini() { return mini; }, setMini: setMini, PV: PV,
     get says() { return says; }, get pot() { return pot; }, get vol() { return vol; }, get paused() { return paused; }, get tickN() { return tickN; }, set hold(v) { testHold = !!v; }, redraw: function () { hudDirty = true; drawHud(); }, get salvos() { return salvos; }, get digs() { return digs; }, get sfw() { return sfw; }, get storms() { return storms; },
     start: start, startGame: startGame, shopNext: shopNext, nextRound: nextRound, get players() { return players; }, get round() { return round; }, get sides() { return sides; }, get setup() { return setup; }, useItem: useItem, item: item, moveTank: moveTank, plan: plan, simShot: simShot, step: step, WEAPONS: WEAPONS, ITEMS: ITEMS, get final() { return final; },
     fire: fire, burst: burst, get env() { return ENV; }, get opts() { return opts; }, get wall() { return WALL; }, get grav() { return GRAV; }, lightning: lightning, get meteors() { return meteors; }, get ufos() { return ufos; }, get lum() { return lum; }, get lights() { return lights; }, get fx() { return { sparks: sparks.length, smokes: smokes.length, lights: lights.length, show: fsN, racks: fsRacks.length, showOn: !!fsShow }; }, tick: tick, step: step, WEAPONS: WEAPONS, simShot: simShot,

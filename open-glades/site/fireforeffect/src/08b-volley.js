@@ -5,8 +5,9 @@
   // 'flight' and one 'settle' for the lot), the shooters are paid, and the next volley's planning begins.
   // On one device the humans plan one after another: cur is whoever is setting a shot, and FIRE locks it in (READY). SYNCHRONOUS
   // gives each of them the fire clock. Computer tanks plan with plan()/aiKit, one a tick. Online the host runs the volley: each
-  // device plans its own tank at the same time and sends {k:'plan'}; the host (one shared clock) sends {k:'volley'} and everyone
-  // fires it (the others as a ghost); the host's snapshot then sets everyone straight, as after any turn.
+  // device plans its own tank at the same time and sends {k:'plan'} (an item is asked of the host: netItem, 21-online-play.js); the
+  // host (one shared clock) sends {k:'volley'} with its start snapshot, every device plays the volley out from that, and the host's
+  // sync then says how it ended and who plans next, as after any turn.
   // Credit: with several shooters at once, `blame` (and with it kills and the bounty pot) is set wherever damage is done, from
   // whatever did it (cred: a shot's by or own, a strike's, a dig's, a storm's...); each shooter keeps its own pot (t.vpot) until
   // the volley is paid.
@@ -19,7 +20,7 @@
   function seqClockStep() {                                               // every tick of an aim; at zero the tank fires as it is set, as if FIRE was pressed
     const was = Math.ceil(turnClk); turnClk = Math.max(0, turnClk - DT); const now = Math.ceil(turnClk);
     if (now !== was) { hudDirty = true; if (now <= 3 && now > 0) snd('clock'); }
-    if (turnClk <= 0) { turnClk = -1; closePicker(); fire(); }
+    if (turnClk <= 0) { turnClk = -1; closePicker(); fire(true); }
   }
   function volMode() { return opts.fire === 'sync' || (opts.fire === 'team' && opts.teams === 'on'); }   // BY TEAM without teams is SEQUENTIAL
   function netCur() { return vol ? NET.host : netAuth(cur); }            // who runs what is happening now: the host, for the whole of a volley
@@ -37,7 +38,7 @@
   function volStart(nv) {
     if (cityOut === 1 && outBack === null) outBack = time + 3;           // the city's power comes back three seconds into the volley after a nuclear burst
     el('dial-move').classList.add('shut'); hits = []; deathFocus = null; camHold = false; portals.length = 0;
-    state = 'aim'; blame = null; ai = null; pot = null; closePicker(); NET.ready = false;
+    state = 'aim'; blame = null; ai = null; pot = null; closePicker();
     for (let i = 0; i < tanks.length; i++) tanks[i].vpot = null;
     const first = !vol, prev = vol ? vol.side : null, off = []; let grp, side = null, n = vol ? vol.n + 1 : 1;
     if (nv) {
@@ -52,12 +53,12 @@
         grp = live.filter(function (t) { return t.side === side; });
       } else { grp = live; if (!first) wind = clamp(wind + Math.round((rnd() - 0.5) * 8), -10, 10); }   // once a volley: everyone has had a shot
       grp = grp.filter(function (t) {
-        if (t.pd) { t.pd = null; hudDirty = true; }                       // point defence lasts to the tank's own next shot (12c-shields.js)
+        if (t.pd) { if (t.pd.pre) t.pd.pre = false; else { t.pd = null; hudDirty = true; } }   // point defence lasts to the tank's own next shot (12c-shields.js); armed before the round (pre), to the one after
         if (!t.emp) return true;
         t.emp = 0; off.push(t); return false;                             // knocked offline by an EMP: it sits this volley out (11c-emp-portal.js)
       });
     }
-    off.forEach(function (t) { for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 26, y: t.y - 4 - rnd() * 12, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 40, life: 0.3 + rnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 }); });
+    off.forEach(function (t) { for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 26, y: t.y - 4 - vrnd() * 12, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 40, life: 0.3 + vrnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 }); });
     grp.forEach(function (t) { if (t.beacon && t.beacon.spent) t.beacon = null; if (t.ammo[t.w] <= 0) t.w = 0; });   // a beacon lasts for the one shot after the tracer
     vol = { ph: 'plan', n: n, side: side, grp: grp, off: off.map(function (t) { return t.id; }), plans: {}, q: [], fq: [], clk: -1, cpuT: 0.3, gap: 0, t: 0, ghost: false, sig: '' };
     if (nv) { (nv.rdy || []).forEach(function (id) { const t = volById(id); if (t) vol.plans[id] = { a: t.a, p: t.p, w: t.w, ready: true }; }); }
@@ -79,7 +80,7 @@
   }
   // FIRE in a volley's planning: the shot is locked in (and the next human on this device has the controls)
   function volReady() {
-    if (!vol || vol.ph !== 'plan' || state !== 'aim' || paused) return;
+    if (!vol || vol.ph !== 'plan' || state !== 'aim' || paused || goReq) return;
     const t = tanks[cur]; if (!t || locked(t)) return;
     vol.plans[t.id] = { a: t.a, p: t.p, w: t.w, ready: true }; closePicker(); snd('arm'); say(t, 'READY', ''); hudDirty = true;
     if (NET.on) netSend({ k: 'plan', id: t.id, a: t.a, p: t.p, w: t.w, x: t.x, y: t.y, f: t.pl.fuel, ready: true });
@@ -111,11 +112,13 @@
   }
   function volPlanCpu(t) { aiKit(t); const P = airPlan(t, plan(t)); vol.plans[t.id] = { a: P.a, p: P.p, w: P.w, ready: true }; t.w = P.w; hudDirty = true; }
   // the host (or the one device) has every plan it is going to get: fire the volley, and tell the others to
+  // (it goes at the top of the next step, with the start snapshot: goRun, 21-online-play.js). A gun out of the planned shell fires
+  // its plain shell, settled here so that the list everyone fires says so
   function volGo() {
+    if (goReq) return;
     vol.grp.forEach(function (t) { if (t.alive && t.cpu && !vol.plans[t.id] && (!NET.on || NET.host)) volPlanCpu(t); });
-    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || t; return { id: t.id, a: P.a, p: P.p, w: P.w, x: t.x, y: t.y }; });
-    if (NET.on && NET.host) netSend({ k: 'volley', n: vol.n, plans: list });
-    volFire(list);
+    const list = vol.grp.filter(function (t) { return t.alive; }).map(function (t) { const P = vol.plans[t.id] || t, w = clamp(P.w | 0, 0, WEAPONS.length - 1); return { id: t.id, a: P.a, p: P.p, w: t.ammo[w] > 0 ? w : 0, x: t.x, y: t.y }; });
+    goReq = { k: 'volley', list: list };
   }
   // every gun in the list goes, left to right, VOL_GAP ticks apart; ghost: a client playing back the host's volley
   function volFire(list, ghost) {
@@ -127,7 +130,7 @@
       vol.fq.push(t);
     });
     vol.fq.sort(function (a, b) { return a.x - b.x; });
-    if (vol.fq.length) { state = 'flight'; NET.ready = false; } else { state = 'settle'; stT = 0; quiet = 0; }
+    if (vol.fq.length) state = 'flight'; else { state = 'settle'; stT = 0; quiet = 0; }
     hudDirty = true; bannerT = 0; el('banner').classList.remove('on');
   }
   function volShoot(t) {                                                  // one gun of the volley: its own pot, its own credit

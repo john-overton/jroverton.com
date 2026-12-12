@@ -23,17 +23,20 @@
   }
   function drawHud() {
     if (!hudDirty) return; hudDirty = false;
-    document.body.className = 'mode-' + (state === 'shop' ? 'menu' : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '') + (watch ? ' watch' : '');
+    const ph = state === 'shop' || state === 'util';                     // the cards over the new field (20-rounds-and-shop.js); mini: tucked away, the field's bar shown
+    document.body.className = 'mode-' + (ph ? 'menu shop' + (mini ? ' mini' : '') : state === 'menu' || state === 'over' ? state : 'play') + (paused ? ' paused' : '') + (watch ? ' watch' : '');
     if (state === 'menu') return;
     tanks.forEach(function (t, i) { const e = el('tk' + i); if (!e) return; e.className = 'tk' + (t.alive ? '' : ' dead') + ((vol ? (vol.ph === 'plan' ? i === cur : vol.grp.indexOf(t) >= 0) : i === cur) && state !== 'over' ? ' cur' : ''); });   // a volley firing: all its guns
     volBar();                                                             // the volley strip and the READY button (08b-volley.js)
-    const t = tanks[cur]; if (!t) return;
+    const t = tanks[cur];
+    { let me = t ? t.pl : shopPl || utilPl || players.filter(function (p) { return !p.cpu; })[0] || players[0]; if (NET.on) for (let i = 0; i < players.length; i++) if (players[i].seat === NET.me) me = players[i]; if (me) el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(me.money) + '</b>'; }
+    el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
+    if (!t) return;                                                       // (no turn yet: the shop and the utility phase)
     const mine = state === 'aim' && !locked(t);
     el('ctl').classList.toggle('off', !mine);
     el('v-ang').textContent = (t.a > 90 ? '◄' : '') + String(t.a > 90 ? 180 - t.a : t.a) + (t.a < 90 ? '►' : '');
     el('v-pow').textContent = String(t.p);
     el('w-name').textContent = wName(WEAPONS[t.w]); el('w-icon').style.backgroundImage = 'url(' + ICON[WEAPONS[t.w].id] + ')'; el('w-ammo').innerHTML = t.ammo[t.w] === Infinity ? '<i class="inf">\u221E</i>' : 'x' + t.ammo[t.w];
-    el('v-fuel').textContent = el('mv-fuel').textContent = String(t.pl.fuel); { let me = t.pl; if (NET.on) for (let i = 0; i < players.length; i++) if (players[i].seat === NET.me) me = players[i]; el('info').innerHTML = 'RD ' + round + '/' + opts.rounds + ' <b>$' + fmt(me.money) + '</b>'; }
-    el('wind').innerHTML = 'WIND <b>' + (wind < 0 ? '◄ ' : '') + Math.abs(wind) + (wind > 0 ? ' ►' : '') + '</b>';
+    el('v-fuel').textContent = el('mv-fuel').textContent = String(t.pl.fuel);
   }
 

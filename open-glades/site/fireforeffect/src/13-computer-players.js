@@ -39,7 +39,7 @@
   function beamAim(t, w, foe, A) {
     const wp = WEAPONS[w], K = KINDS[t.kind || 0], x0 = t.x, y0 = t.y - K.py * 2, dx = foe.x - x0, dy = (foe.y - 6) - y0, d = Math.sqrt(dx * dx + dy * dy);
     if (wp.elec === 'prod') return prodAim(t, w, A, x0, y0, dx, dy, d);   // the cattle prod: short, flat at a foe on its own level, stopped by earth (11d-electric.js)
-    let a = Math.atan2(-dy, dx) * 180 / Math.PI; if (a < 0 || a > 180 || d < 24) return null;
+    let a = DM.atan2(-dy, dx) * 180 / Math.PI; if (a < 0 || a > 180 || d < 24) return null;
     if (wp.cone && d > 66) return null; if (wp.beam && !wp.ray && d > 310) return null; if (wp.bore && d > wp.bore + 30) return null;   // the cutter reaches 48 past the muzzle; the lance, at full power, 330 and burns through earth on the way; the drill, its own length
     if (wp.gun) { let blocked = 0; for (let q = 22; q < d - 12; q += 3) if (solid(cell(Math.round(x0 + dx * q / d), Math.round(y0 + dy * q / d))) && ++blocked > (wp.gun ? 14 : 4)) return null; }   // bullets want a fairly clear line; the beams burn through earth, the drill is for the hill in the way
     const err = rnd() < A.acc ? 1 : 5; a += (rnd() + rnd() - 1) * err;
@@ -48,9 +48,12 @@
   function aiKit(t) {                                                     // patch up, and raise the best shield it owns
     if (t.hp <= 50) useItem(t, item('health'));
     if (t.hp < 60 && !scrIn(t)) useItem(t, item('smoke'));               // hurt and out in the open: pop smoke if it has some (12d-smoke.js)
-    if (!t.sh) ['sh_heavy', 'sh_med', 'sh_spring', 'canopy', 'sh_light'].some(function (id) { return useItem(t, item(id)); });
-    if (!t.pd) useItem(t, item('pdef'));                                  // and point defence for the round, if it has one
+    aiDeploy(t, useItem);
     showAi(t);                                                            // a fireworks show after a kill, or rarely for fun (09e-fireworks-show.js)
+  }
+  function aiDeploy(t, use) {                                             // the best shield it owns, and point defence; also in the utility phase before a round (use: deploy)
+    if (!t.sh) ['sh_heavy', 'sh_med', 'sh_spring', 'canopy', 'sh_light'].some(function (id) { return use(t, item(id)); });
+    if (!t.pd) use(t, item('pdef'));                                      // and point defence for the round, if it has one
   }
   function aiShop(p) {
     const A = AIS[p.mode] || AIS.trained, buy = function (id) { const it = item(id); if (barred(it) || p.money < it.cost) return false; p.money -= it.cost; p.items[id] = (p.items[id] || 0) + 1; return true; };
@@ -68,15 +71,17 @@
       if (rnd() < 0.12) break;
     }
   }
-  function useItem(t, it) {
+  function useItem(t, it, sd) {                                           // sd: a fireworks show's seed (the host's word on it, online)
     const p = t.pl; if (!it || !(p.items[it.id] > 0)) return false;
+    if (NET.on && !NET.host && vol && !NET.ghost && netOwn(t)) { if (state !== 'aim' || vol.ph !== 'plan') return false; netAsk(t, it); return true; }   // a volley online: the host uses it, if it is in time (netItem)
+    if (sd === undefined) sd = (vrnd() * 4294967296) | 0;
     if (it.shield) { if (t.sh) return false; t.sh = { kind: it.shield, hp: it.hp, max: it.hp, col: it.col, flash: 0.4 }; shRaise(t); }
     else if (it.pd) { if (!pdArm(t, it)) return false; }                  // point defence, carried beside any shield (12c-shields.js)
     else if (it.smoke) { if (!scrPop(t)) return false; }                  // a smoke screen where it stands, for the rest of the round (12d-smoke.js)
-    else if (it.show) { if (!showStart(t)) return false; }                // a fireworks show, just for show (09e-fireworks-show.js)
-    else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 24, y: t.y - 8, vx: (rnd() - 0.5) * 10, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
+    else if (it.show) { if (!showStart(t, sd)) return false; }                // a fireworks show, just for show (09e-fireworks-show.js)
+    else if (it.heal) { if (t.hp >= 100) return false; t.hp = Math.min(100, t.hp + it.heal); snd('start'); for (let k = 0; k < 10; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 24, y: t.y - 8, vx: (vrnd() - 0.5) * 10, vy: -20 - vrnd() * 30, life: 0.5 + vrnd() * 0.4, col: '#7dff5a', g: -0.1 }); }
     else return false;
-    p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && (vol ? netOwn(t) : netAuth(cur))) netSend({ k: 'item', tank: t.id, id: it.id }); return true;
+    p.items[it.id]--; hudDirty = true; if (NET.on && !NET.ghost && state === 'aim' && (vol ? netOwn(t) : netAuth(cur))) netSend({ k: 'item', tank: t.id, id: it.id, sd: sd }); return true;
   }
   // driving: a pixel at a time, a pixel of fuel each, up anything short of a wall
   function moveTank(t, dir) {
@@ -95,6 +100,6 @@
     const da = ai.plan.a - t.a, dp = ai.plan.p - t.p;
     if (da) { t.a += Math.sign(da) * Math.min(Math.abs(da), 1); hudDirty = true; ai.hold = 0; return; }
     if (dp) { t.p += Math.sign(dp) * Math.min(Math.abs(dp), 1); hudDirty = true; ai.hold = 0; return; }
-    ai.hold = (ai.hold || 0) + DT; if (ai.hold > 0.35) fire();
+    ai.hold = (ai.hold || 0) + DT; if (ai.hold > 0.35) fire(true);
   }
 

@@ -28,7 +28,7 @@
     const x0 = dir > 0 ? -50 : W + 50, P = { kind: 'jet', x: x0, y: 0, py: 0, dir: dir, face: dir, drops: drops, own: own, w: w, spd: 190, alt: alt, a0: drops[0] * dir - 40, a1: drops[drops.length - 1] * dir + 24, fr: 2 };   // a0..a1: the level stretch, along the run
     P.y = P.py = jetY(P, x0); planes.push(P);
   }
-  function swoop(u, tn, u0, M) { if (u <= 0) return 0; const D = u < u0 ? tn * u * u / (2 * u0) : tn * (u - u0 / 2); return M * (1 - Math.exp(-D / M)); }   // height gained u px from the level stretch: eases in, slope tn, levels out near M
+  function swoop(u, tn, u0, M) { if (u <= 0) return 0; const D = u < u0 ? tn * u * u / (2 * u0) : tn * (u - u0 / 2); return M * (1 - DM.exp(-D / M)); }   // height gained u px from the level stretch: eases in, slope tn, levels out near M
   function jetY(P, x) { const a = x * P.dir; return P.alt - swoop(P.a0 - a, 0.47, 70, 130) - swoop(a - P.a1, 0.36, 50, 150); }   // a 25 degree dive in, a 20 degree climb out
   function jetStep(P) {
     P.x += P.dir * P.spd * DT; P.py = P.y; P.y = jetY(P, P.x);
@@ -54,8 +54,8 @@
     if (off > 40 && off < 140 && ax > 1 && ax < W - 1) {                 // rakes the ground ahead, and holds fire over the smoke: a round every 7.5 px it moves, as many as it always fired
       P.acc += d;
       while (P.acc >= 7.5) {
-        P.acc -= 7.5; const mx = P.x + P.dir * 25, my = P.y + 4, a = Math.atan2(groundAt(ax) - my, ax - mx) + (rnd() - 0.5) * 0.09;
-        bullets.push({ x: mx, y: my, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, own: null, by: P.own, life: 1.2 }); snd('gun'); P.fl = 0.07;
+        P.acc -= 7.5; const mx = P.x + P.dir * 25, my = P.y + 4, a = DM.atan2(groundAt(ax) - my, ax - mx) + (rnd() - 0.5) * 0.09;
+        bullets.push({ x: mx, y: my, vx: DM.cos(a) * 430, vy: DM.sin(a) * 430, own: null, by: P.own, life: 1.2 }); snd('gun'); P.fl = 0.07;
       }
     }
     P.fr = s < -160 ? 0 : s > 150 ? 3 : P.fl > 0 ? 2 : 1;
@@ -73,11 +73,11 @@
       return false;
     }
     if (P.ph === 1) {
-      const s0 = Math.sin(P.phi); P.phi += AC_W * DT; P.ot += DT; P.fl -= DT;
-      P.x = P.cx + P.dir * AC_RX * Math.sin(P.phi); P.y = P.gy - AC_RY * (1 - Math.cos(P.phi)); P.face = Math.cos(P.phi) >= 0 ? P.dir : -P.dir;
+      const s0 = DM.sin(P.phi); P.phi += AC_W * DT; P.ot += DT; P.fl -= DT;
+      P.x = P.cx + P.dir * AC_RX * DM.sin(P.phi); P.y = P.gy - AC_RY * (1 - DM.cos(P.phi)); P.face = DM.cos(P.phi) >= 0 ? P.dir : -P.dir;
       while (P.si < AC_PLAN.length && AC_PLAN[P.si][0] <= P.ot) acFire(P, AC_PLAN[P.si++][1]);
       P.fr = P.fl > 0 ? 2 : 1;
-      if (P.si >= AC_PLAN.length && P.ot > AC_PLAN[AC_PLAN.length - 1][0] + 0.4 && (s0 > 0) !== (Math.sin(P.phi) > 0)) { P.ph = 2; P.dir = P.face; P.spd = AC_RX * AC_W; }   // levels out the next time it is over the smoke, and goes on the way it faces
+      if (P.si >= AC_PLAN.length && P.ot > AC_PLAN[AC_PLAN.length - 1][0] + 0.4 && (s0 > 0) !== (DM.sin(P.phi) > 0)) { P.ph = 2; P.dir = P.face; P.spd = AC_RX * AC_W; }   // levels out the next time it is over the smoke, and goes on the way it faces
       return false;
     }
     P.spd = Math.min(270, P.spd + 110 * DT); P.x += P.dir * P.spd * DT; P.y -= 14 * DT; P.fr = 0; P.face = P.dir;
@@ -126,14 +126,14 @@
     if (t.beacon) { g = { x: t.beacon.x, y: t.beacon.y }; t.beacon.spent = true; }
     else { const s = simShot(t, t.a, t.p); g = s ? { x: s.x, y: s.y } : { x: m.c < 0 ? -500 : W + 500, y: m.y, off: true }; }
     shots.push({ x: m.x, y: m.y, vx: m.c * 110, vy: -m.s * 110, w: w, own: t, t: 0, wet: false, jet: true, toma: tomaPlan(m, g) });
-    for (let i = 0; i < 10; i++) smoke(m.x - m.c * i * 2, m.y + m.s * i * 2, 2 + rnd() * 3, 0.8 + rnd() * 0.8, -m.c * 20 + (rnd() - 0.5) * 16, m.s * 20 - 6, i * 0.02);
+    for (let i = 0; i < 10; i++) smoke(m.x - m.c * i * 2, m.y + m.s * i * 2, 2 + vrnd() * 3, 0.8 + vrnd() * 0.8, -m.c * 20 + (vrnd() - 0.5) * 16, m.s * 20 - 6, i * 0.02);
     light(m.x, m.y, 30, 0.2); snd('fire'); snd('cruise');                    // SOUND: cruise missile boost, then a jet whine while it flies
   }
   // the flight plan: cruise height clear of the ground between, and the dive angle (30 degrees, steeper if a ridge by the target needs it)
   function tomaPlan(m, g) {
     const x0 = clamp(Math.round(Math.min(m.x, g.x)), 0, W - 1), x1 = clamp(Math.round(Math.max(m.x, g.x)), 0, W - 1); let top = H, tn = 0.577;
     for (let x = x0; x <= x1; x += 3) { const gy = groundAt(x); top = Math.min(top, gy); if (!g.off && Math.abs(x - g.x) > 6) tn = Math.max(tn, (g.y - gy + 8) / Math.abs(x - g.x)); }
-    return { gx: g.x, gy: g.y, cy: Math.max(-170, Math.min(top - 45, m.y - 35, g.y - 60)), ph: 0, h0: Math.atan2(-m.s, m.c), tn: g.off ? 1e9 : Math.min(tn, 2.7), fuse: g.off ? 12 : 25 };
+    return { gx: g.x, gy: g.y, cy: Math.max(-170, Math.min(top - 45, m.y - 35, g.y - 60)), ph: 0, h0: DM.atan2(-m.s, m.c), tn: g.off ? 1e9 : Math.min(tn, 2.7), fuse: g.off ? 12 : 25 };
   }
   // steers a Tomahawk one tick (after it has moved): boost along the barrel, level cruise, then the dive. Touches nothing but s.
   // Returns true when it should burst where it is (at the target, or out of time).
@@ -144,11 +144,11 @@
     if (T.ph < 2 && s.t > 0.45 && dy > 0 && dy >= T.tn * Math.abs(dx)) T.ph = 2;
     if (T.ph === 0 && s.y <= T.cy) T.ph = 1;
     let want = T.h0, rate = 2.6;
-    if (T.ph === 1) want = Math.atan2(clamp((T.cy - s.y) * 0.04, -0.6, 0.6), dx < 0 ? -1 : 1);   // level, holding the cruise height
-    else if (T.ph === 2) { want = Math.atan2(dy, dx); rate = Math.max(2.6, 260 / (d + 1)); }   // straight at it, turning harder the closer it gets
-    let h = Math.atan2(s.vy, s.vx), df = want - h; df -= Math.round(df / 6.283185) * 6.283185;
+    if (T.ph === 1) want = DM.atan2(clamp((T.cy - s.y) * 0.04, -0.6, 0.6), dx < 0 ? -1 : 1);   // level, holding the cruise height
+    else if (T.ph === 2) { want = DM.atan2(dy, dx); rate = Math.max(2.6, 260 / (d + 1)); }   // straight at it, turning harder the closer it gets
+    let h = DM.atan2(s.vy, s.vx), df = want - h; df -= Math.round(df / 6.283185) * 6.283185;
     h += clamp(df, -rate * DT, rate * DT); const sp = Math.min(240, 110 + s.t * 220);
-    s.vx = Math.cos(h) * sp; s.vy = Math.sin(h) * sp;
+    s.vx = DM.cos(h) * sp; s.vy = DM.sin(h) * sp;
     return false;
   }
   // per tick in flight, after the shots have moved: the Tomahawk and the bomb steer, the gunship's rounds give up their motor in water
@@ -157,7 +157,7 @@
       const s = shots[i];
       if (s.toma) {
         if (tomaSteer(s)) { shots.splice(i, 1); s.dir = s.vx < 0 ? -1 : 1; burst(s.x, s.y, s.w, s); continue; }
-        if (s.jet && tickN % 2 === 0) { const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1; ember(s.x - s.vx / sp * 12, s.y - s.vy / sp * 12, -s.vx * 0.2 + (rnd() - 0.5) * 20, -s.vy * 0.2 + (rnd() - 0.5) * 20, 0.15 + rnd() * 0.2, 0.1); if (s.t < 0.8 || tickN % 6 === 0) smoke(s.x - s.vx / sp * 14, s.y - s.vy / sp * 14, 1.5 + rnd(), 0.6 + rnd() * 0.5, 0, -4); }
+        if (s.jet && tickN % 2 === 0) { const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1; ember(s.x - s.vx / sp * 12, s.y - s.vy / sp * 12, -s.vx * 0.2 + (vrnd() - 0.5) * 20, -s.vy * 0.2 + (vrnd() - 0.5) * 20, 0.15 + vrnd() * 0.2, 0.1); if (s.t < 0.8 || tickN % 6 === 0) smoke(s.x - s.vx / sp * 14, s.y - s.vy / sp * 14, 1.5 + vrnd(), 0.6 + vrnd() * 0.5, 0, -4); }
       } else if (s.lgb) {
         if (s.wet) continue;                                              // steers on the fins: straight down onto the spot, whatever the wind
         const k = s.lgb, h = Math.max(1, k.y - s.y), tl = (Math.sqrt(s.vy * s.vy + 2 * GRAV * h) - s.vy) / GRAV, want = (k.x - s.x) / Math.max(0.12, tl);
@@ -178,7 +178,7 @@
   function airBurst(x, y, w, s) {
     if (w.air2 === 'mark') {                                              // the laser spot: a bomber is on its way
       strikes.push({ kind: 'lgb', x: x, y: y, dir: s && s.dir ? s.dir : 1, t: 0, own: s ? s.own : null });
-      for (let k = 0; k < 8; k++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 40, vy: -10 - rnd() * 30, life: 0.4, col: k & 1 ? '#ff3a3a' : '#ffd6d6', g: 0.6 });
+      for (let k = 0; k < 8; k++) sparks.push({ x: x, y: y, vx: (vrnd() - 0.5) * 40, vy: -10 - vrnd() * 30, life: 0.4, col: k & 1 ? '#ff3a3a' : '#ffd6d6', g: 0.6 });
       light(x, y, 24, 0.4); snd('lock');
     }
   }

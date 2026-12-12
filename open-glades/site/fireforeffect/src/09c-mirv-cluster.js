@@ -9,10 +9,10 @@
     const n = s.w.mirv;
     for (let k = 0; k < n; k++) {
       const a = (k / (n - 1) - 0.5) * 20 * Math.PI / 180, v = 210 + ((k * 3) % n) * 10;   // evenly over 5 degrees either side of straight down, driven down hard so the wind only nudges them; a little apart in speed so they do not all land on one tick
-      shots.push({ x: s.x, y: s.y + 2, vx: Math.sin(a) * v, vy: Math.cos(a) * v, w: s.w, own: s.own, t: 1, kid: true, wet: false });   // none of the bus's sideways speed: they fall under the split
+      shots.push({ x: s.x, y: s.y + 2, vx: DM.sin(a) * v, vy: DM.cos(a) * v, w: s.w, own: s.own, t: 1, kid: true, wet: false });   // none of the bus's sideways speed: they fall under the split
     }
-    for (let k = 0; k < 16; k++) ember(s.x, s.y, (rnd() - 0.5) * 110, (rnd() - 0.5) * 80 - 10, 0.25 + rnd() * 0.25, 0.3);
-    for (let k = 0; k < 8; k++) sparks.push({ x: s.x, y: s.y, vx: (rnd() - 0.5) * 140, vy: -rnd() * 60, life: 0.3 + rnd() * 0.2, col: k & 1 ? '#ffffff' : '#d8dce8', g: 0.4 });   // the shroud and the bus kicked apart
+    for (let k = 0; k < 16; k++) ember(s.x, s.y, (vrnd() - 0.5) * 110, (vrnd() - 0.5) * 80 - 10, 0.25 + vrnd() * 0.25, 0.3);
+    for (let k = 0; k < 8; k++) sparks.push({ x: s.x, y: s.y, vx: (vrnd() - 0.5) * 140, vy: -vrnd() * 60, life: 0.3 + vrnd() * 0.2, col: k & 1 ? '#ffffff' : '#d8dce8', g: 0.4 });   // the shroud and the bus kicked apart
     smoke(s.x, s.y, 3, 0.7, s.vx * 0.2, -4); smoke(s.x - 3, s.y, 2, 0.5, s.vx * 0.15 - 8, -2); smoke(s.x + 3, s.y, 2, 0.5, s.vx * 0.15 + 8, -2);
     booms.push({ x: s.x, y: s.y, r: 5, t: 0, kind: 'fire', dur: 0.3 }); light(s.x, s.y, 40, 0.2);
     if (state === 'flight' && hits.length < 80) hits.push(Math.round(s.x), Math.round(s.y));   // keep the split in view while the warheads come down
@@ -23,7 +23,7 @@
     let y0 = y - 4; for (let k = 0; k < 24 && y0 > 6 && solid(cell(x, y0)); k++) y0--;   // up out of whatever it sank into (jello)
     const k = w.dmg / (Object.getPrototypeOf(w).dmg || w.dmg);           // WEAPON SCALE: scaleW hands over a child of the weapon with its damage scaled
     sfw.push({ k: 'can', x: x, y: y0, y0: y0, t: 0, top: SFW_RISE, x0: x, n: w.skeet, dmg: (w.slug || 12) * k, spin: 0, own: cred(s) });
-    for (let q = 0; q < 6; q++) smoke(x + (rnd() - 0.5) * 6, y0, 2 + rnd() * 2, 0.6 + rnd() * 0.4, (rnd() - 0.5) * 14, -14 - rnd() * 8);
+    for (let q = 0; q < 6; q++) smoke(x + (vrnd() - 0.5) * 6, y0, 2 + vrnd() * 2, 0.6 + vrnd() * 0.4, (vrnd() - 0.5) * 14, -14 - vrnd() * 8);
     light(x, y0, 24, 0.15); snd('pop');                              // SOUND: canister pop (a dull kick-charge thump as the canister is thrown up)
   }
   function sfwTargets(x0) {                                               // living tanks within reach of the impact, nearest first
@@ -38,10 +38,10 @@
       const i = py * W + px, m = G[i] & 7; if (m !== DIRT && m !== LOOSE && m !== MUD) continue;
       if (d2 <= 4) G[i] = 0; else if (m !== MUD && rnd() < 0.7) G[i] = m | SCORCH << 3;
     }
-    for (let q = 0; q < 5; q++) sparks.push({ x: x, y: y - 1, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 50, life: 0.3 + rnd() * 0.2, col: q & 1 ? '#c9a070' : '#e08a4a', g: 1 });
+    for (let q = 0; q < 5; q++) sparks.push({ x: x, y: y - 1, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 50, life: 0.3 + vrnd() * 0.2, col: q & 1 ? '#c9a070' : '#e08a4a', g: 1 });
   }
   function sfwHit(x, y) {                                                 // a slug strikes: a small burst of copper sparks
-    for (let q = 0; q < 8; q++) sparks.push({ x: x, y: y, vx: (rnd() - 0.5) * 110, vy: -15 - rnd() * 70, life: 0.25 + rnd() * 0.25, col: q % 3 ? '#ff9a3c' : '#ffe2b0', g: 0.8 });
+    for (let q = 0; q < 8; q++) sparks.push({ x: x, y: y, vx: (vrnd() - 0.5) * 110, vy: -15 - vrnd() * 70, life: 0.25 + vrnd() * 0.25, col: q % 3 ? '#ff9a3c' : '#ffe2b0', g: 0.8 });
     light(x, y, 16, 0.12); if (state === 'flight' && hits.length < 80) hits.push(Math.round(x), Math.round(y));
   }
   function updateSfw() {
@@ -50,9 +50,9 @@
       if (o.k === 'can') {                                                // up it goes, spinning faster and faster
         o.spin += DT * (6 + o.t * 40);
         if (o.t < 0.7) {
-          const e = 1 - Math.pow(1 - o.t / 0.7, 2.2), ny = o.y0 - o.top * e;
+          const e = 1 - DM.pow(1 - o.t / 0.7, 2.2), ny = o.y0 - o.top * e;
           if (ny < 6 || solid(cell(Math.round(o.x), Math.round(ny) - 4))) o.top = o.y0 - o.y; else o.y = ny;   // stops under an overhang
-          if (tickN % 2 === 0) sparks.push({ x: o.x + (rnd() - 0.5) * 2, y: o.y + 4, vx: (rnd() - 0.5) * 10, vy: 20 + rnd() * 20, life: 0.3, col: '#d8d2e8', g: 0 });
+          if (tickN % 2 === 0) sparks.push({ x: o.x + (vrnd() - 0.5) * 2, y: o.y + 4, vx: (vrnd() - 0.5) * 10, vy: 20 + vrnd() * 20, life: 0.3, col: '#d8d2e8', g: 0 });
           continue;
         }
         if (o.t < 0.9) { if (tickN % 4 === 0) snd('whirr'); continue; }   // SOUND: spin whirr (a rising rotor whine as the canister spins up at the top)
@@ -60,9 +60,9 @@
         const T = sfwTargets(o.x0);
         for (let k = 0; k < o.n; k++) {
           const a = (k + 0.5) / o.n * 6.283, v = 62 + rnd() * 24;
-          sfw.push({ k: 'skeet', x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4 - 28, t: 0, fire: 0.38 + k * 0.07, tgt: T.length ? T[k % T.length] : null, x0: o.x0, dmg: o.dmg, spin: a, own: o.own });   // round-robin from the nearest tank out
+          sfw.push({ k: 'skeet', x: o.x, y: o.y, vx: DM.cos(a) * v, vy: DM.sin(a) * v * 0.4 - 28, t: 0, fire: 0.38 + k * 0.07, tgt: T.length ? T[k % T.length] : null, x0: o.x0, dmg: o.dmg, spin: a, own: o.own });   // round-robin from the nearest tank out
         }
-        for (let k = 0; k < 10; k++) sparks.push({ x: o.x, y: o.y, vx: (rnd() - 0.5) * 120, vy: (rnd() - 0.5) * 60, life: 0.3, col: '#d8dce8', g: 0.3 });
+        for (let k = 0; k < 10; k++) sparks.push({ x: o.x, y: o.y, vx: (vrnd() - 0.5) * 120, vy: (vrnd() - 0.5) * 60, life: 0.3, col: '#d8dce8', g: 0.3 });
         smoke(o.x, o.y, 3, 0.6, 0, -4); light(o.x, o.y, 22, 0.12);
         if (state === 'flight' && hits.length < 80) hits.push(Math.round(o.x), Math.round(o.y));
         snd('whirr');                                                     // SOUND: spin whirr (the skeets whirring off the canister in a ring)
@@ -77,7 +77,7 @@
         let t = o.tgt; if (t && !t.alive) { const T = sfwTargets(o.x0); t = T.length ? T[0] : null; }   // its tank is already gone: the next nearest, if any
         const tx = t ? t.x : o.x, ty = t ? t.y - 6 : o.y + 200, dx = tx - o.x, dy = ty - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
         sfw.push({ k: 'slug', x: o.x, y: o.y, vx: dx / d * SFW_SLUG, vy: dy / d * SFW_SLUG, t: 0, dmg: o.dmg, own: o.own });
-        for (let q = 0; q < 4; q++) sparks.push({ x: o.x, y: o.y, vx: -dx / d * 40 + (rnd() - 0.5) * 40, vy: -dy / d * 40 + (rnd() - 0.5) * 40, life: 0.2, col: '#ffe2b0', g: 0 });
+        for (let q = 0; q < 4; q++) sparks.push({ x: o.x, y: o.y, vx: -dx / d * 40 + (vrnd() - 0.5) * 40, vy: -dy / d * 40 + (vrnd() - 0.5) * 40, life: 0.2, col: '#ffe2b0', g: 0 });
         smoke(o.x, o.y, 1.5, 0.4, -dx / d * 10, -dy / d * 10 - 4); light(o.x, o.y, 14, 0.08);
         snd('slug');                                                      // SOUND: slug crack (an explosively formed penetrator: a sharp supersonic crack)
         continue;

@@ -15,8 +15,12 @@
   let eagleT = 12;
   const CALLS = { mountain: ['eagle', 20, 25], beach: ['gull', 7, 18], desert: ['cicada', 12, 20, true], 'city-day': ['horn', 6, 16], 'city-night': ['horn', 9, 22] };   // bed -> a call heard over it now and then: [sound, shortest gap, spread, by day only]
   function step() {
+    if (NET.on) netInbox();                                               // what has come in for the battle: syncs, shot starts, the host's weather (21-online-play.js)
+    if (state === 'shop' || state === 'util') { if (NET.on) netTick(); return; }   // the new field waits under the shop and the utility phase: nothing on it moves, no weather, no clock, no dice
+    if (goReq) goRun();                                                   // a shot decided here starts now, at the top of a step, as it does everywhere else
+    if (NET.inShot && !NET.dp) NET.tk++;
     time += DT; if (vol) blame = null;                                    // a volley: each thing that does damage says whose it is (08b-volley.js)
-    if (CALLS[ambSet]) { eagleT -= DT; if (eagleT <= 0) { const c = CALLS[ambSet]; eagleT = c[1] + Math.random() * c[2]; if (!c[3] || ENV.time !== 'night') snd(c[0]); } }   // sound only, so it stays off the shared dice
+    if (CALLS[ambSet]) { eagleT -= DT; if (eagleT <= 0) { const c = CALLS[ambSet]; eagleT = c[1] + vrnd() * c[2]; if (!c[3] || ENV.time !== 'night') snd(c[0]); } }   // sound only, so it stays off the shared dice
     for (const k in held) { const h = held[k]; h.t += DT; if (h.t > 0.28) { h.acc += DT * (h.t > 1.2 ? 60 : 28); while (h.acc >= 1) { h.acc--; nudge(k, 1); } } }
     tick();
     if (ENV.b.city) { if (tickN % 4 === 0) cityStand(); if (tickN % 12 === 0) cityLights(); }
@@ -42,8 +46,8 @@
       for (let sd = -1; sd <= 1; sd += 2) {
         const gx = Math.round(b.x + sd * ring); if (gx < 2 || gx >= W - 2) continue;
         const gy = groundAt(gx); if (Math.abs(gy - b.y) > ring * 0.9 + 30) continue;
-        puff(gx, gy - 2, 2 + rnd() * 3, 0.5 + rnd() * 0.6, sd * (30 + rnd() * 30), -6 - rnd() * 10, 0, rnd() < 0.5 ? '#b89a78' : '#8a7460');
-        for (let k = 0; k < 2; k++) sparks.push({ x: gx, y: gy - 1, vx: sd * (40 + rnd() * 60), vy: -20 - rnd() * 50, life: 0.3 + rnd() * 0.4, col: '#c9a070', g: 1 });
+        puff(gx, gy - 2, 2 + vrnd() * 3, 0.5 + vrnd() * 0.6, sd * (30 + vrnd() * 30), -6 - vrnd() * 10, 0, vrnd() < 0.5 ? '#b89a78' : '#8a7460');
+        for (let k = 0; k < 2; k++) sparks.push({ x: gx, y: gy - 1, vx: sd * (40 + vrnd() * 60), vy: -20 - vrnd() * 50, life: 0.3 + vrnd() * 0.4, col: '#c9a070', g: 1 });
       }
       shake = Math.max(shake, 3 * (1 - q));
     }
@@ -54,10 +58,10 @@
     updateWeather();
     waterStep();                                                          // geysers, thunder clouds, drops of water in the air, molten cheese (10b-water.js)
     if (NET.on) netTick();
-    if (state === 'aim' && (!NET.on || netCur())) for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { state = 'settle'; stT = 0; quiet = 0; again = true; ai = null; closePicker(); break; }   // weather or a mine got someone mid-turn
-    if (state === 'aim' && ai) updateAI();
+    if (state === 'aim' && !goReq && (!NET.on || netCur())) for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && tanks[i].hp <= 0) { goReq = { k: 'mid' }; closePicker(); break; }   // weather or a mine got someone mid-turn: everyone plays out the settle from here (goRun)
+    if (state === 'aim' && ai && !goReq) updateAI();
     if (state === 'aim' && vol) volStep();
-    else if (state === 'aim' && turnClk >= 0 && !paused) seqClockStep();  // SEQUENTIAL with the FIRE CLOCK on                                // a volley being planned (08b-volley.js)
+    else if (state === 'aim' && turnClk >= 0 && (!paused || NET.on) && !goReq) seqClockStep();  // SEQUENTIAL with the FIRE CLOCK on                                // a volley being planned (08b-volley.js)
     updateMines();
     if (screens.length) scrStep();                                        // smoke screens spreading (12d-smoke.js)
     for (let i = cones.length - 1; i >= 0; i--) { cones[i].t += DT; if (cones[i].t > 0.32) cones.splice(i, 1); }
@@ -70,8 +74,13 @@
       stT += DT; quiet = moves < (ENV.weather === 'rain' || ENV.weather === 'storm' ? 110 : 24) ? quiet + 1 : 0;   // mud oozes for a long while; a trickle does not hold up the next shot
       let fused = false; for (let i = 0; i < mines.length; i++) if (mines[i].fuse >= 0) fused = true;
       const calm = !falling && !fused;   // only what decides the turn: tanks at rest and no mine about to go off. Debris, smoke, water and fire carry on into the next turn.
-      if (calm && stT > 0.9 && NET.on && !netCur()) { killDead(true); NET.ready = true; }   // watching someone else's turn: wait to be told how it ended
-      else if (calm && stT > 0.9) { const kd = meltTurn() ? -1 : killDead(); if (kd === -1) stT = 0.4; else if (kd) { stT = kd === 1 ? 0.45 : 0.15; quiet = 0; } else if (again && (vol || tanks[cur].alive) && sidesAlive() > 1) { again = false; payPot(); if (vol) volResume(); else beginTurn(cur); } else { again = false; nextTurn(); } }   // molten cheese burns whoever sits in it first (meltTurn, 10b-water.js)
+      // Every device plays the settle the same way, cook-offs and all, up to the point where what comes next is decided (netDP). That is
+      // the authority's alone: anyone watching someone else's turn waits there to be told how it ended (the sync).
+      if (calm && stT > 0.9 && !(NET.on && NET.dp && NET.inShot)) {
+        const kd = meltTurn() ? -1 : killDead();                          // molten cheese burns whoever sits in it first (meltTurn, 10b-water.js)
+        if (kd === -1) stT = 0.4; else if (kd) { stT = kd === 1 ? 0.45 : 0.15; quiet = 0; }
+        else { netDP(); if (NET.on && (NET.inShot || !netCur())) { /* the authority's word on what comes next is awaited (its sync) */ } else if (again && (vol || tanks[cur].alive) && sidesAlive() > 1) { again = false; payPot(); if (vol) volResume(); else beginTurn(cur); } else { again = false; nextTurn(); } }
+      }
     }
     followCam();
   }

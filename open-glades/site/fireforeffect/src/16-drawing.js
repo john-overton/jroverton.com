@@ -51,14 +51,35 @@
     const lw = wide === true ? 3 : wide || 1, lo = lw >> 1;                 // wide: true for 3 across, or a width
     for (;;) { g.fillRect(x0 - lo, y0 - lo, lw, lw); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
   }
-  function disc(x, y, r, col, dither) {
-    cx.fillStyle = col; r = Math.round(r); if (r < 1) { cx.fillRect(x, y, 1, 1); return; }
-    for (let dy = -r; dy <= r; dy++) {
-      const hw = Math.floor(Math.sqrt(r * r - dy * dy));
-      if (!dither) cx.fillRect(x - hw, y + dy, hw * 2 + 1, 1);
-      else for (let dx = -hw; dx <= hw; dx++) if (((x + dx + y + dy) & 1) === (dither & 1) && (dither < 3 || ((x + dx) & 1))) cx.fillRect(x + dx, y + dy, 1, 1);
-    }
+  // A disc, solid or dithered (dither 1: the pixels where x + y is odd, 2: where it is even, 3: odd and x odd too, one in four).
+  // Smoke comes by the hundred at a large WEAPON SCALE, each puff a big disc, so the shape of a disc of each size is kept (rows of
+  // whole pixels, as a Path2D) and filled in one go, and a dithered one is filled with a two-by-two pattern lined up on the canvas's
+  // own pixels: the same pixels as setting them one by one, for a handful of calls a disc. Discs wholly out of the canvas are skipped.
+  const DPATH = new Map(), DITH = new Map();
+  function discPath(r) {
+    let p = DPATH.get(r); if (p) return p;
+    if (DPATH.size > 600) DPATH.clear();
+    p = new Path2D(); for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy)); p.rect(-hw, dy, hw * 2 + 1, 1); }
+    DPATH.set(r, p); return p;
   }
+  function dithPat(col, q, o) {                                           // pixels where (x + y) & 1 is q, and (o >= 0) x & 1 is o, counted from where the disc is centred
+    const k = col + q + o; let p = DITH.get(k); if (p) return p;
+    if (DITH.size > 400) DITH.clear();                                    // (puffs of dust come in many shades)
+    const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = col;
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) if (((x + y) & 1) === q && (o < 0 || (x & 1) === o)) g.fillRect(x, y, 1, 1);
+    p = cx.createPattern(c, 'repeat'); DITH.set(k, p); return p;
+  }
+  function disc(x, y, r, col, dither) {
+    r = Math.round(r); if (r < 1) { cx.fillStyle = col; cx.fillRect(x, y, 1, 1); return; }
+    if (x + r < 0 || x - r >= VW || y + r < 0 || y - r >= VH) return;
+    if (x !== (x | 0) || y !== (y | 0)) {                                 // off the pixel grid (nothing draws one so): the old way
+      cx.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy)); if (!dither) cx.fillRect(x - hw, y + dy, hw * 2 + 1, 1); else for (let dx = -hw; dx <= hw; dx++) if (((x + dx + y + dy) & 1) === (dither & 1) && (dither < 3 || ((x + dx) & 1))) cx.fillRect(x + dx, y + dy, 1, 1); }
+      return;
+    }
+    cx.fillStyle = !dither ? col : dithPat(col, ((dither < 3 ? dither : 1) ^ x ^ y) & 1, dither < 3 ? -1 : (1 ^ x) & 1);
+    cx.translate(x, y); cx.fill(discPath(r)); cx.translate(-x, -y);
+  }
+  const PAL_CSS = new Map();                                              // a palette colour as the canvas wants it, made once
   const FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111', '-': '000000111000000' };
   function digits(str, x, y, col) {
     x = Math.round(x - str.length * 4); y = Math.round(y);                // drawn at double size, to be read on a phone
@@ -121,18 +142,30 @@
   // whatever ground it strikes and stops there, so only surfaces facing the blast light up and anything
   // behind a ridge stays in shadow. Water lets light through and glints a little.
   const DEPTH = [1, 1, 0.92, 0.82, 0.7, 0.58, 0.46, 0.34, 0.22, 0.12];
+  // Most of a ray's way is through air, and a ray going up can only meet ground that stands higher than it is: hiR[x] is the top of the
+  // highest ground from column x rightward, hiL[x] from x leftward, so a rising ray above that has nothing left to light and is let go.
+  let hiR = null, hiL = null;
   function castLights() {
     if (!lights.length) { if (lumUsed) { lum.fill(0); lumUsed = false; } return; }
     lum.fill(0); lumUsed = true;
+    if (!hiR || hiR.length !== W) { hiR = new Int32Array(W); hiL = new Int32Array(W); }
+    for (let x = 0; x < W; x++) { let y = 0; while (y < H && (G[y * W + x] & 7) === AIR) y++; hiR[x] = hiL[x] = y; }
+    for (let x = W - 2; x >= 0; x--) if (hiR[x + 1] < hiR[x]) hiR[x] = hiR[x + 1];
+    for (let x = 1; x < W; x++) if (hiL[x - 1] < hiL[x]) hiL[x] = hiL[x - 1];
     for (let i = 0; i < lights.length; i++) {
       const L = lights[i], f = 1 - L.t / L.dur, a = f * Math.sqrt(f) * 255 * L.k, R = L.r, pen = L.pen || 10, n = Math.ceil(6.283 * R * (R > 160 ? 0.9 : 1.2));
+      // Light is drawn in steps of 16 (drawTerrain), so a ray is followed only as far as it is still that bright, a light too faint to
+      // show anywhere is passed over, and so is one whose reach is wholly out of view: the frame comes out the same, for less work.
+      const top = a * 1.5; if (top < 16) continue;
+      const reach = Math.min(R, R * (1 - 16 / top) + 1);
+      if (L.x + reach + 2 < camXi || L.x - reach - 2 > camXi + VW || L.y + reach + 2 < camYi || L.y - reach - 2 > camYi + VH) continue;
       for (let k = 0; k < n; k++) {
-        const ang = k / n * 6.283, dx = Math.cos(ang), dy = Math.sin(ang); let x = L.x + 0.5, y = L.y + 0.5, depth = 0;
-        for (let d = 1; d < R; d++) {
+        const ang = k / n * 6.283, dx = Math.cos(ang), dy = Math.sin(ang), up = dy <= 0, hi = dx >= 0 ? hiR : hiL; let x = L.x + 0.5, y = L.y + 0.5, depth = 0;
+        for (let d = 1; d < reach; d++) {
           x += dx; y += dy; const ix = Math.floor(x), iy = Math.floor(y);
-          if (ix < 0 || ix >= W || iy >= H) break; if (iy < 0) continue;
+          if (ix < 0 || ix >= W || iy >= H) break; if (iy < 0) { if (up) break; continue; }
           const m = G[iy * W + ix] & 7;
-          if (m === AIR) { if (depth) break; continue; }
+          if (m === AIR) { if (depth || (up && iy < hi[ix])) break; continue; }
           let v = Math.min(255, a * 1.5 * (1 - d / R));
           if (m === WATER || m === FIRE) v *= 0.3; else v *= DEPTH[(depth++ * 10 / pen) | 0];
           const vx = ix - camXi, vy = iy - camYi;
@@ -167,7 +200,7 @@
     const ww = wx1 - wx0, wh = wy1 - wy0; if (ww > 0 && wh > 0) { tctx.putImageData(img, 0, 0, wx0, wy0, ww, wh); cx.drawImage(tcv, wx0, wy0, ww, wh, wx0, wy0, ww, wh); }
   }
   function draw() {
-    camXi = Math.round(camX + (shake ? (rnd() - 0.5) * shake : 0)); camYi = Math.round(camY + (shake ? (rnd() - 0.5) * shake : 0));
+    camXi = Math.round(camX + (shake ? (vrnd() - 0.5) * shake : 0)); camYi = Math.round(camY + (shake ? (vrnd() - 0.5) * shake : 0));
     fgx.clearRect(Math.floor(camOX) - 8, Math.floor(camOY) - 8, Math.ceil(VW / zEff) + 16, Math.ceil(VH / zEff) + 16);   // just the view, with a margin
     inBg(function () {
     cx.drawImage(sky, 0, 0);
@@ -196,7 +229,7 @@
       const p = 1 - m.life / m.max, x = Math.round(m.x) - camXi, y = Math.round(m.y) - camYi;
       disc(x, y, m.r * (0.55 + p * 0.9), m.col ? m.col : m.hot && p < 0.12 ? '#ff9a3c' : m.hot && p < 0.22 ? '#8a4a50' : p < 0.55 ? '#4e4660' : '#6a6480', p < 0.3 ? 0 : p < 0.65 ? 1 + ((x + y) & 1) : 3);
     }
-    for (let i = 0; i < grains.length; i++) { const g = grains[i], c = PAL[g.c & 63]; cx.fillStyle = 'rgb(' + (c & 255) + ',' + (c >> 8 & 255) + ',' + (c >> 16 & 255) + ')'; cx.fillRect((g.x | 0) - camXi - (g.sz >> 1), (g.y | 0) - camYi - (g.sz ? g.sz - 1 : 0), g.sz || 1, g.sz || 1); }
+    for (let i = 0; i < grains.length; i++) { const g = grains[i], c = PAL[g.c & 63]; let k = PAL_CSS.get(c); if (!k) { if (PAL_CSS.size > 400) PAL_CSS.clear(); k = 'rgb(' + (c & 255) + ',' + (c >> 8 & 255) + ',' + (c >> 16 & 255) + ')'; PAL_CSS.set(c, k); } cx.fillStyle = k; cx.fillRect((g.x | 0) - camXi - (g.sz >> 1), (g.y | 0) - camYi - (g.sz ? g.sz - 1 : 0), g.sz || 1, g.sz || 1); }
     for (let i = 0; i < sparks.length; i++) { const p = sparks[i]; cx.fillStyle = p.hot ? HEAT[Math.min(4, (p.life / p.max * 5) | 0)] : p.col; cx.fillRect((p.x | 0) - camXi, (p.y | 0) - camYi, 1, 1); }
     drawWater();                                                          // storm clouds, rain and geyser spray (10b-water.js)
     for (let i = 0; i < shots.length; i++) {
@@ -232,7 +265,7 @@
         const q = p / 0.6;
         if (q < 1) {                                                      // the shock ring
           const ring = R0 * (0.6 + 2.8 * q), n = Math.ceil(ring * 6.283); cx.fillStyle = q < 0.45 ? '#ffffff' : '#d8d2e8';
-          for (let k = 0; k < n; k++) { if (q > 0.5 && (k & 1)) continue; if (q > 0.8 && (k & 2)) continue; const a = k / n * 6.283, px = Math.round(x + Math.cos(a) * ring), py = Math.round(y + Math.sin(a) * ring); cx.fillRect(px, py, q < 0.3 ? 2 : 1, q < 0.3 ? 2 : 1); }
+          for (let k = 0; k < n; k++) { if (q > 0.5 && (k & 1)) continue; if (q > 0.8 && (k & 2)) continue; const a = k / n * 6.283, px = Math.round(x + Math.cos(a) * ring), py = Math.round(y + Math.sin(a) * ring); if (px < -2 || px >= VW || py < -2 || py >= VH) continue; cx.fillRect(px, py, q < 0.3 ? 2 : 1, q < 0.3 ? 2 : 1); }
         }
       } else if (b.kind === 'disco') {
         if (p < 0.75) disc(x, y, r, ((b.t * 24) | 0) & 1 ? b.col2 : b.col, p < 0.4 ? 0 : 1 + ((b.t * 30) & 1));

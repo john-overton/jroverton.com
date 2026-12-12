@@ -14,9 +14,9 @@
     for (let i = 0; i < tanks.length; i++) { const t = tanks[i]; if (t.alive && Math.abs(x - t.x) <= 16 && y >= t.y - KINDS[t.kind || 0].hh * 2 - 3 && y <= t.y + 3) hit = t; }   // the tank the shell went off on, if any
     for (let k = 0; k < n && shots.length < 300; k++) {
       const a = (-(FR_FAN - 180) / 2 + FR_FAN * (k + 0.5) / n + (rnd() - 0.5) * 9) * Math.PI / 180, v = FR_V + rnd() * 70;   // evenly round the fan, a little jitter: the lowest skim the ground
-      shots.push({ x: x, y: y - 2, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w: FR_BIT, own: hit || by, by: by, t: hit ? 0 : 0.3, wet: false, kid: true, jet: true, drop: 0.5, range: FR_RANGE + rnd() * FR_SPREAD, run: 0 });   // own + t: the struck tank is left alone for a moment (hitsTank); by: who gets the credit (cred)
+      shots.push({ x: x, y: y - 2, vx: DM.cos(a) * v, vy: -DM.sin(a) * v, w: FR_BIT, own: hit || by, by: by, t: hit ? 0 : 0.3, wet: false, kid: true, jet: true, drop: 0.5, range: FR_RANGE + rnd() * FR_SPREAD, run: 0 });   // own + t: the struck tank is left alone for a moment (hitsTank); by: who gets the credit (cred)
     }
-    for (let k = 0; k < 10 && sparks.length < 900; k++) { const a = FS_R() * Math.PI, v = 120 + FS_R() * 120; sparks.push({ x: x, y: y - 2, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, life: 0.15 + FS_R() * 0.15, col: k & 1 ? '#ffe27a' : '#ffffff', g: 0.3 }); }
+    for (let k = 0; k < 10 && sparks.length < 900; k++) { const a = FS_R() * Math.PI, v = 120 + FS_R() * 120; sparks.push({ x: x, y: y - 2, vx: DM.cos(a) * v, vy: -DM.sin(a) * v, life: 0.15 + FS_R() * 0.15, col: k & 1 ? '#ffe27a' : '#ffffff', g: 0.3 }); }
     snd('shrapnel');                                                           // SOUND: frag burst: the bang has a ringing crack, then a spray of shrapnel whizzing off
     snd('flechette');                                                     // SOUND: shrapnel whizz (many small fragments tearing past)
   }
@@ -27,7 +27,7 @@
     if (!t) for (let i = 0; i < tanks.length; i++) { const o = tanks[i]; if (o.alive && o.sh && o.sh.kind === 'canopy' && Math.abs(x - o.x) <= 21 && y >= o.y - 37 && y <= o.y - 29) t = o; }   // came down on a canopy
     if (t) {                                                              // metal on metal: a shower of bright sparks thrown back and out
       damage(t, w.dmg, vy > 150 || y < t.y - 22 ? t.y - 40 : t.y, false, 1);
-      for (let k = 0; k < 28 && sparks.length < 900; k++) { const a = Math.atan2(-uy, -ux) + (FS_R() - 0.5) * 2.4, sp = 60 + FS_R() * 170; sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.2 + FS_R() * 0.35, col: k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#ffe27a' : '#fff3c4', g: 0.7 }); }
+      for (let k = 0; k < 28 && sparks.length < 900; k++) { const a = DM.atan2(-uy, -ux) + (FS_R() - 0.5) * 2.4, sp = 60 + FS_R() * 170; sparks.push({ x: x, y: y, vx: DM.cos(a) * sp, vy: DM.sin(a) * sp - 20, life: 0.2 + FS_R() * 0.35, col: k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#ffe27a' : '#fff3c4', g: 0.7 }); }
       light(x, y, 30, 0.12); shake = Math.max(shake, 2.5);
       snd('sabothit');                                                       // SOUND: sabot strike: a sharp crack and a ringing clang of steel on armour
       return;

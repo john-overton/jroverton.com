@@ -1,7 +1,8 @@
 /*
  * Fire for Effect — sound effects. Most are synthesised with Web Audio; the ones listed in SAMPLES
  * are recordings in sfx/, with the synthesised version as the fallback until they have loaded.
- * window.FFEAudio = { preload(onStep), unlock, sfx(name, arg), whistle(vy | null), burn(n), ambient(kind), music(name | null), set(on), get() }
+ * window.FFEAudio = { preload(onStep), unlock, sfx(name, arg), whistle(vy | null), burn(n), ambient(kind), music(name | null), set(on), get(),
+ *   setVol(group, 0..100), getVol(group), preview(group) }, the groups being 'music', 'ambient' and 'game'
  */
 (function () {
   'use strict';
@@ -9,14 +10,26 @@
   const KEY = 'ffe-sfx';
   let meter = null, ctx = null, out = null, master = null, noiseBuf = null, on = true, wh = null, fr = null, am = null, amKind = null, lastTick = 0, lastSteam = 0, lastHit = 0, lastClink = 0, fxIn = null, fxLp = null, thin = false, rotor = null;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* private mode */ }
+  // three levels, 0 to 100, each on its own gain (a bus): MUSIC (menu and shop), AMBIENT (weather and biome beds, and the calls heard over them)
+  // and GAME (everything the fight makes). 100 is the level the game always had; the curve is squared so the slider feels even to the ear.
+  // SOUND ON/OFF stays the master switch over all three. Kept on this device only.
+  const VKEY = 'ffe-vol', vols = { music: 100, ambient: 100, game: 100 };
+  let gameBus = null, ambBus = null, musBus = null, amIn = null, amLp = null, dest = null;   // dest: where tone(), noise() and sample() go while an AMBIENT sound is being made (null: fxIn)
+  try { const v = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (v) for (const g in vols) if (typeof v[g] === 'number' && v[g] >= 0 && v[g] <= 100) vols[g] = Math.round(v[g]); } catch (e) { /* private mode, or nothing kept */ }
+  function curve(v) { return (v / 100) * (v / 100); }
 
   function boot() {
     if (ctx || !AC) return;
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
     out = ctx.createGain(); out.gain.value = on ? 0.9 : 0; out.connect(comp); comp.connect(ctx.destination); master = comp;
-    // every sound effect goes in at fxIn, so that where there is next to no air (see thin) the whole battle can be muffled at once; beds and music go straight to out
-    fxIn = ctx.createGain(); fxLp = ctx.createBiquadFilter(); fxLp.type = 'lowpass'; fxLp.frequency.value = thin ? THIN_HZ : 20000; fxIn.gain.value = thin ? THIN_VOL : 1; fxIn.connect(fxLp); fxLp.connect(out);
+    // the three buses (see vols). Music goes to the compressor past out, as it always did: SOUND OFF stops it in music() instead
+    gameBus = ctx.createGain(); ambBus = ctx.createGain(); musBus = ctx.createGain(); gameBus.gain.value = curve(vols.game); ambBus.gain.value = curve(vols.ambient); musBus.gain.value = curve(vols.music);
+    gameBus.connect(out); ambBus.connect(out); musBus.connect(comp);
+    // every sound effect goes in at fxIn, so that where there is next to no air (see thin) the whole battle can be muffled at once; beds go straight to their bus.
+    // The calls heard over the beds (birds, the cheese room, a saucer) have their own pair, amIn and amLp, muffled the same way but on the AMBIENT bus
+    fxIn = ctx.createGain(); fxLp = ctx.createBiquadFilter(); fxLp.type = 'lowpass'; fxLp.frequency.value = thin ? THIN_HZ : 20000; fxIn.gain.value = thin ? THIN_VOL : 1; fxIn.connect(fxLp); fxLp.connect(gameBus);
+    amIn = ctx.createGain(); amLp = ctx.createBiquadFilter(); amLp.type = 'lowpass'; amLp.frequency.value = thin ? THIN_HZ : 20000; amIn.gain.value = thin ? THIN_VOL : 1; amIn.connect(amLp); amLp.connect(ambBus);
     const an = ctx.createAnalyser(); an.fftSize = 2048; comp.connect(an); const md = new Float32Array(2048);
     meter = function () { an.getFloatTimeDomainData(md); let m = 0; for (let i = 0; i < md.length; i++) m = Math.max(m, Math.abs(md[i])); return m; };
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -50,7 +63,7 @@
     const now = Date.now();
     if (ctx && ctx.state !== 'running' && lastTry && now - lastTry > 400) {
       try { ctx.close(); } catch (e) { /* already closed */ }
-      ctx = null; out = null; master = null; wh = null; fr = null; am = null; meter = null; rotor = null; Object.keys(tracks).forEach(function (k) { clearTimeout(tracks[k].stop); tracks[k].a.pause(); delete tracks[k]; }); mus = null;
+      ctx = null; out = null; master = null; gameBus = ambBus = musBus = amIn = amLp = null; wh = null; fr = null; am = null; meter = null; rotor = null; Object.keys(tracks).forEach(function (k) { clearTimeout(tracks[k].stop); tracks[k].a.pause(); delete tracks[k]; }); mus = null;
     }
     boot();
     if (on && !document.hidden) playback(true);
@@ -142,7 +155,7 @@
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = bufs[name][pick]; s.playbackRate.value = (rate || 1) * (steady ? 1 : 0.95 + Math.random() * 0.1); g.gain.value = vol;
     if (lowpass) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; s.connect(f); f.connect(g); } else s.connect(g);
-    g.connect(raw ? out : fxIn); s.start(ctx.currentTime + (at || 0));
+    g.connect(raw ? gameBus : dest || fxIn); s.start(ctx.currentTime + (at || 0));
     return true;
   }
   // recorded weather beds: kind -> layers of [file, level]. Each file is a 20 s seamless loop with LOOP_PAD
@@ -175,14 +188,14 @@
   function music(name) {
     musWant = name && MUSIC[name] ? name : null;
     if (!ctx) return;
-    const want = on ? musWant : null, t = ctx.currentTime;
+    const want = on && vols.music ? musWant : null, t = ctx.currentTime;   // at MUSIC 0 the track is not even started
     if (mus && mus.playing && mus.name !== want) { const o = mus; o.playing = false; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.25); o.stop = setTimeout(function () { o.a.pause(); }, 1200); }
     if (!want) return;
     let m = tracks[want];
     if (!m) {
       const a = new Audio(musicUrl[MUSIC[want]] || 'sfx/' + MUSIC[want] + '.mp3'), g = ctx.createGain();
       a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
-      ctx.createMediaElementSource(a).connect(g); g.connect(master);
+      ctx.createMediaElementSource(a).connect(g); g.connect(musBus);
       m = tracks[want] = { name: want, a: a, g: g, playing: false, blocked: false, stop: 0 };
     }
     if (m.playing || m.blocked) return;
@@ -232,7 +245,7 @@
     const t = ctx.currentTime + (at || 0), o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.004)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(fxIn); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(dest || fxIn); o.start(t); o.stop(t + dur + 0.02);
   }
   // filtered noise: filter type, start/end cutoff, length, level
   function noise(ftype, f0, f1, dur, vol, at, q, attack) {
@@ -240,7 +253,7 @@
     s.buffer = noiseBuf; s.loop = true; f.type = ftype; f.Q.value = q || 0.7;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.004)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(fxIn); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+    s.connect(f); f.connect(g); g.connect(dest || fxIn); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
 
   const FX = {
@@ -328,14 +341,19 @@
     horn: function () { sample('horn', 0.1 + Math.random() * 0.16, 0.94 + Math.random() * 0.12, 0, 3200); },      // a car horn somewhere in the streets below, dulled by distance
     gull: function () { sample('gull', 0.12 + Math.random() * 0.2, 1, 0, 0); },                                  // gulls wheeling somewhere down the beach
     cicada: function () { sample('cicada', 0.08 + Math.random() * 0.1, 1, 0, 0); },                              // one starting up in the heat, then thinking better of it
+    // the same sounds as clock, thunder far off and ufo, but heard as the world around the fight (AMBIENT) rather than part of it (GAME):
+    // the cheese room's clock, sheet lightning and weather thunder, the sightseers' saucers. 'clock' alone is the FIRE CLOCK's countdown
+    roomclock: function () { FX.clock(); }, farthunder: function () { FX.thunder(1); }, saucer: function () { FX.ufo(); },
     over: function (won) { if (sample('over', 0.8, 1, 0, 0, true, true)) return; FX[won ? 'win' : 'lose'](); },      // the end-of-round sting
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.97, 0.28, 0.25, i * 0.2); }); },
     tick: function () { const n = ctx.currentTime; if (n - lastTick < 0.04) return; lastTick = n; tone('square', 1200, 1100, 0.012, 0.05); }
   };
 
+  const AMB = { eagle: 1, gull: 1, cicada: 1, horn: 1, snore: 1, squeak: 1, roomclock: 1, farthunder: 1, saucer: 1 };   // the effects that belong to AMBIENT; every other one is GAME
+  function bus(g) { return g === 'music' ? musBus : g === 'ambient' ? ambBus : gameBus; }
   window.FFEAudio = {
     preload: preload, unlock: unlock, state: function () { return ctx ? ctx.state : 'none'; }, level: function () { return meter ? meter() : -1; },
-    sfx: function (name, arg) { if (!on || !ctx || ctx.state !== 'running') return; const wp = WPN[name]; if (wp) { try { if (every(name, wp[0], wp[1])) return; } catch (e) { return; } if (wp[2] !== 'buzz' && lastAt[name + '!'] > ctx.currentTime - wp[0]) return; lastAt[name + '!'] = ctx.currentTime; name = wp[2]; } if (!FX[name]) return; try { FX[name](arg); } catch (e) { /* never break the game for a sound */ } },
+    sfx: function (name, arg) { if (!on || !ctx || ctx.state !== 'running') return; const wp = WPN[name]; if (wp) { try { if (every(name, wp[0], wp[1])) return; } catch (e) { return; } if (wp[2] !== 'buzz' && lastAt[name + '!'] > ctx.currentTime - wp[0]) return; lastAt[name + '!'] = ctx.currentTime; name = wp[2]; } if (!FX[name] || !vols[AMB[name] ? 'ambient' : 'game']) return; dest = AMB[name] ? amIn : null; try { FX[name](arg); } catch (e) { /* never break the game for a sound */ } dest = null; },
     // the falling-shell whistle: pass the shell's vertical speed each frame, or null to stop
     whistle: function (vy) {
       if (!ctx || ctx.state !== 'running') return;
@@ -360,9 +378,9 @@
       if (!ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
       if (am) { am.g.gain.setTargetAtTime(0, t, 0.2); const o = am; am = null; setTimeout(function () { o.srcs.forEach(function (x) { try { x.stop(); } catch (e) { /* already stopped */ } }); }, 900); }
-      if (!kind || !on) return;
+      if (!kind || !on || !vols.ambient) return;                    // at AMBIENT 0 no bed is started at all
       if (LOOPS[kind] && loopsReady(kind)) {
-        const bus = ctx.createGain(), srcs = []; bus.gain.value = 0; bus.gain.setTargetAtTime(1, t, 0.6); bus.connect(out);
+        const bus = ctx.createGain(), srcs = []; bus.gain.value = 0; bus.gain.setTargetAtTime(1, t, 0.6); bus.connect(ambBus);
         LOOPS[kind].forEach(function (l) {
           const b = ctx.createBufferSource(), lg = ctx.createGain(); b.buffer = loopBufs[l[0]]; b.loop = true; b.loopStart = LOOP_PAD; b.loopEnd = LOOP_PAD + (l[2] || LOOP_LEN);
           lg.gain.value = l[1]; b.connect(lg); lg.connect(bus); b.start(0, LOOP_PAD + Math.random() * (l[2] || LOOP_LEN)); srcs.push(b);
@@ -374,13 +392,30 @@
       if (kind === 'drone') { f.type = 'bandpass'; f.frequency.value = 140; f.Q.value = 0.8; }            // Mars: what little wind there is, heard through the hull
       else if (kind === 'wind' || kind === 'desert') { f.type = 'bandpass'; f.frequency.value = kind === 'desert' ? 210 : 420; f.Q.value = 0.5; } else   // the desert's wind is the snow's, an octave down { f.type = 'highpass'; f.frequency.value = kind === 'storm' ? 1400 : 2200; }
       g.gain.value = 0; g.gain.setTargetAtTime(kind === 'storm' ? 0.13 : kind === 'rain' ? 0.09 : kind === 'drone' ? 0.3 : kind === 'desert' ? 0.11 : 0.07, t, 0.6);
-      s.connect(f); f.connect(g); g.connect(out); s.start(); am = { g: g, srcs: [s] };
+      s.connect(f); f.connect(g); g.connect(ambBus); s.start(); am = { g: g, srcs: [s] };
     },
     // thin air (the Moon, Mars, the station's hull): the fight comes through faint and muffled. Beds and music are not touched
-    thin: function (v) { thin = !!v; if (!ctx) return; const t = ctx.currentTime; fxLp.frequency.setTargetAtTime(thin ? THIN_HZ : 20000, t, 0.15); fxIn.gain.setTargetAtTime(thin ? THIN_VOL : 1, t, 0.15); },
+    thin: function (v) { thin = !!v; if (!ctx) return; const t = ctx.currentTime; [fxLp, amLp].forEach(function (f) { f.frequency.setTargetAtTime(thin ? THIN_HZ : 20000, t, 0.15); }); [fxIn, amIn].forEach(function (g) { g.gain.setTargetAtTime(thin ? THIN_VOL : 1, t, 0.15); }); },
     // music: pass a name from MUSIC ('menu', 'shop'), or null to fade out. Safe to call every frame.
     music: music,
     set: function (v) { on = !!v; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* private mode */ } if (out) out.gain.value = on ? 0.9 : 0; if (!on) { this.whistle(null); this.burn(0); const k = amKind; this.ambient(null); amKind = k; playback(false); } else if (ctx) { playback(true); this.ambient(amKind); } music(musWant); },
-    get: function () { return on; }
+    get: function () { return on; },
+    // a group's level, 0 to 100: heard at once (music and beds move as the slider does), kept for next time. Music and beds stop at 0 and start again above it
+    setVol: function (g, v) {
+      if (!(g in vols)) return; v = Math.max(0, Math.min(100, Math.round(+v || 0))); const was = vols[g]; vols[g] = v;
+      try { localStorage.setItem(VKEY, JSON.stringify(vols)); } catch (e) { /* private mode */ }
+      if (!ctx) return; const b = bus(g), t = ctx.currentTime; b.gain.cancelScheduledValues(t); b.gain.setTargetAtTime(curve(v), t, 0.03);
+      if (!was !== !v) { if (g === 'music') music(musWant); else if (g === 'ambient') window.FFEAudio.ambient(amKind); }
+    },
+    getVol: function (g) { return vols[g]; },
+    // a short sound in a group, to hear where its slider was let go: a gull for AMBIENT (no bed plays in the menu or the pause card), a small bang for GAME
+    preview: function (g) {
+      if (!on || !ctx || ctx.state !== 'running' || !vols[g]) return;
+      dest = g === 'ambient' ? amIn : null;
+      try { if (g === 'ambient') { if (!sample('gull', 0.3, 1, 0, 0)) noise('bandpass', 400, 1200, 0.8, 0.3, 0, 0.8, 0.25); } else if (g === 'game') FX.boom(8); } catch (e) { /* never break the game for a sound */ }
+      dest = null;
+    },
+    // for tests: each bus's gain as it stands now, the master switch's, and what the sliders say
+    levels: function () { return ctx ? { music: musBus.gain.value, ambient: ambBus.gain.value, game: gameBus.gain.value, out: out.gain.value, vols: JSON.parse(JSON.stringify(vols)), bed: !!am, track: !!(mus && mus.playing) } : null; }
   };
 })();

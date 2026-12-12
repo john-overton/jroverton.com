@@ -54,7 +54,7 @@
         } else if (m === GOO) {                                            // runny jello or molten cheese: water's ways, only thick and slow (10b-water.js)
           if (cb === 0) { if (rnd() < 0.75) { G[b] = c; G[i] = 0; } mv++; continue; }
           if (mb === WATER) { if (rnd() < 0.3) { G[b] = c; G[i] = cb; } mv++; continue; }   // heavier than water: sinks through it
-          if (!JELLO && y > 0) { const up = G[i - W]; if ((up & 7) === WATER) { if (rnd() < 0.06) { G[i - W] = 0; if (rnd() < 0.4) steam(x, y - 1); } } else if (up === 0 && rnd() < 0.0012) gooWisp(x, y); }   // molten cheese boils off water and gives off a little heat
+          if (!JELLO && y > 0) { const up = G[i - W]; if ((up & 7) === WATER) { if (rnd() < 0.06) { G[i - W] = 0; if (vrnd() < 0.4) steam(x, y - 1); } } else if (up === 0 && vrnd() < 0.0012) gooWisp(x, y); }   // molten cheese boils off water and gives off a little heat
           if (rnd() < (JELLO ? 0.35 : 0.22)) {
             let d = rnd() < 0.5 ? 1 : -1, went = false;
             for (let t = 0; t < 2 && !went; t++, d = -d) for (let n = 1; n <= 3; n++) {
@@ -65,13 +65,13 @@
           }
         } else if (m === FIRE) {
           fn++;
-          if (mb === WATER || (x > 0 && (G[i - 1] & 7) === WATER) || (x < W - 1 && (G[i + 1] & 7) === WATER) || (y > 0 && (G[i - W] & 7) === WATER)) { G[i] = 0; if (rnd() < 0.3) steam(x, y); continue; }
+          if (mb === WATER || (x > 0 && (G[i - 1] & 7) === WATER) || (x < W - 1 && (G[i + 1] & 7) === WATER) || (y > 0 && (G[i - W] & 7) === WATER)) { G[i] = 0; if (vrnd() < 0.3) steam(x, y); continue; }
           let f = c;
           if (rnd() < 0.034) { const left = (c >> 3) - 1; if (left < 0) { G[i] = 0; continue; } f = FIRE | left << 3; G[i] = f; }
           if (cb === 0) { G[b] = f; G[i] = 0; mv++; continue; }
           if (FIRM && rnd() < (JELLO ? 0.12 : 0.05)) melt(i, x);              // napalm runs jello in a moment, and slowly melts cheese
           if (rnd() < 0.03) { if (mb === DIRT || mb === LOOSE) G[b] = mb | SCORCH << 3; else if (mb === MUD) G[b] = DIRT | SCORCH << 3; }   // scorches earth, bakes mud dry
-          if (y > 0 && G[i - W] === 0 && rnd() < 0.02) flame(x, y);
+          if (y > 0 && G[i - W] === 0 && vrnd() < 0.02) flame(x, y);
           let d = rnd() < 0.5 ? 1 : -1, went = false;
           for (let t = 0; t < 2 && !went; t++, d = -d) for (let n = 1; n <= 10; n++) {
             const nx = x + d * n; if (nx < 0 || nx >= W) break;
@@ -134,7 +134,7 @@
     if (!cityBld[px]) return;
     for (let py = 0, y1 = cityStreet[px], n = 0; py < y1; py++) {
       const i = py * W + px, c = G[i]; if (c !== LIT && c !== GLASS) continue;
-      G[i] = 0; if (++n % 5 === 0 && smokes.length < 400) puff(px, py, 2 + rnd() * 3, 1.2 + rnd() * 1.6, dir * (20 + rnd() * 36), -3 - rnd() * 8, rnd() * 0.12, rnd() < 0.5 ? '#9a968c' : '#6e6a66');
+      G[i] = 0; if (++n % 5 === 0 && smokes.length < 400) puff(px, py, 2 + vrnd() * 3, 1.2 + vrnd() * 1.6, dir * (20 + vrnd() * 36), -3 - vrnd() * 8, vrnd() * 0.12, vrnd() < 0.5 ? '#9a968c' : '#6e6a66');
     }
   }
   function erodeColumn(px, dir, k) {                                      // k: 1 at the fireball's edge, falling to 0 where the wave gives out
@@ -145,7 +145,7 @@
       if (G[i - 1] !== 0 && G[i + 1] !== 0 && G[i - W] !== 0 && G[i + W] !== 0) continue;   // only what faces an opening
       const q = rnd(); if (q < pGo) gone.push(i); else if (q < pGo + 0.5) G[i] = DIRT | 7 << 3;
     }
-    for (let n = 0; n < gone.length; n++) { G[gone[n]] = 0; if (n % 4 === 0 && smokes.length < 420) puff(px, (gone[n] / W) | 0, 2 + rnd() * 2.5, 1 + rnd() * 1.4, dir * (14 + rnd() * 26), -2 - rnd() * 7, rnd() * 0.2, '#8a867c'); }
+    for (let n = 0; n < gone.length; n++) { G[gone[n]] = 0; if (n % 4 === 0 && smokes.length < 420) puff(px, (gone[n] / W) | 0, 2 + vrnd() * 2.5, 1 + vrnd() * 1.4, dir * (14 + vrnd() * 26), -2 - vrnd() * 7, vrnd() * 0.2, '#8a867c'); }
   }
   function updateShocks() {
     for (let k = shocks.length - 1; k >= 0; k--) {

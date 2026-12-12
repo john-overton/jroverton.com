@@ -11,7 +11,7 @@
     const m = muzzle(t), n = w.salvo - sv.left, rad = Math.PI / 180; let a = t.a * rad, v;
     if (w.bolt) { a += (rnd() - 0.5) * w.spread * rad; v = w.speed; }    // famously inaccurate, and the trigger does not care about the power dial
     else { if (w.fan) a += (rnd() - 0.5) * w.fan * rad; v = speedOf(t.p) * (1 + (rnd() * 2 - 1) * (w.rocket ? 0.05 : 0.02)); }
-    const c = Math.cos(a), s = Math.sin(a), sh = { x: m.x, y: m.y, vx: c * v, vy: -s * v, w: w, own: t, t: 0, wet: false, kid: true };
+    const c = DM.cos(a), s = DM.sin(a), sh = { x: m.x, y: m.y, vx: c * v, vy: -s * v, w: w, own: t, t: 0, wet: false, kid: true };
     if (w.bolt) { sh.jet = true; sh.range = W * w.range; sh.run = 0; }
     shots.push(sh);
     if (w.rocket) {                                                       // a back-blast out of the rear of the tube, a lick of flame out of the front
@@ -35,7 +35,7 @@
     const rad = Math.PI / 180;
     for (let i = 0; i < w.pellets; i++) {
       const a = (t.a + (rnd() - 0.5) * w.spread) * rad, v = w.speed * (0.95 + rnd() * 0.1);
-      shots.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w: w, own: t, t: 0, wet: false, kid: true, jet: true, drop: w.drop || 0, range: W * w.range, run: 0 });
+      shots.push({ x: m.x, y: m.y, vx: DM.cos(a) * v, vy: -DM.sin(a) * v, w: w, own: t, t: 0, wet: false, kid: true, jet: true, drop: w.drop || 0, range: W * w.range, run: 0 });
     }
     for (let i = 0; i < 14; i++) ember(m.x, m.y, m.c * (60 + DF_R() * 110) + (DF_R() - 0.5) * 50, -m.s * (60 + DF_R() * 110) + (DF_R() - 0.5) * 50, 0.12 + DF_R() * 0.18, 0.2);
     for (let i = 0; i < 4; i++) smoke(m.x + m.c * i * 3, m.y - m.s * i * 3, 2 + DF_R() * 2, 0.5 + DF_R() * 0.4, m.c * (20 - i * 4), -m.s * (20 - i * 4) - 4, i * 0.03);
@@ -78,9 +78,9 @@
       const wet = dfWet(s.x, s.y, w.r + 4), sm0 = smokes.length;
       burst(s.x, s.y, w, s); smokes.length = Math.min(smokes.length, sm0);   // plasma burns clean: no smoke off it
       if (wet) { dfBoil(x, y, Math.round(w.r * 0.6)); for (let k = 0; k < 26; k++) steam(x + (DF_R() - 0.5) * w.r * 1.6, y - DF_R() * w.r * 0.6); }   // but water it touches goes up as steam
-      for (let k = 0; k < 24; k++) { const a = DF_R() * 6.283, v = 40 + DF_R() * 110; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.3 + DF_R() * 0.4, col: k % 3 ? '#4ff0ff' : '#ffffff', g: 0.4 }); }
+      for (let k = 0; k < 24; k++) { const a = DF_R() * 6.283, v = 40 + DF_R() * 110; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 20, life: 0.3 + DF_R() * 0.4, col: k % 3 ? '#4ff0ff' : '#ffffff', g: 0.4 }); }
       light(x, y, 60, 0.3, 1); snd('pboom');                              // the bang has a crackle of electric shock on top
-      for (let k = 0; k < 7; k++) { const a = DF_R() * 6.283, v = 10 + DF_R() * 22; epFx.push({ kind: 'pz', x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 8, r: 4 + DF_R() * 4, s: DF_R() * 9, t0: time, dur: 0.8 + DF_R() * 0.7 }); }   // little charged clouds drift out of it, arcing (drawn in 11c-emp-portal.js)
+      for (let k = 0; k < 7; k++) { const a = DF_R() * 6.283, v = 10 + DF_R() * 22; epFx.push({ kind: 'pz', x: x + DM.cos(a) * 4, y: y + DM.sin(a) * 4, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 8, r: 4 + DF_R() * 4, s: DF_R() * 9, t0: time, dur: 0.8 + DF_R() * 0.7 }); }   // little charged clouds drift out of it, arcing (drawn in 11c-emp-portal.js)
       return;
     }
     if (w.ray) { burst(s.x, s.y, DF_ZAP, s); return; }                   // a mini ion gun thrown out of a burning tank just pops
@@ -97,7 +97,7 @@
       for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) {
         const px = x + dx, py = y + dy, d2 = dx * dx + dy * dy; if (px < 0 || px >= W || py < 0 || py >= H - FLOOR || d2 > (r + 1) * (r + 1)) continue;
         const i = py * W + px, c = G[i], m = c & 7; if (m === AIR || m === WATER || m === FIRE) continue;
-        if (m === ROCK || d2 > r2) { if (m !== MUD && DF_R() < 0.6) G[i] = m | SCORCH << 3; continue; }
+        if (m === ROCK || d2 > r2) { if (m !== MUD && rnd() < 0.6) G[i] = m | SCORCH << 3; continue; }
         G[i] = 0; if (rnd() < 0.15) throwGrain(px, py, LOOSE | (c & 0x38), x, y, 60);
       }
     }
@@ -196,12 +196,12 @@
   // the computer with a shotgun or a blaster: lay it straight on the target if a pellet would get there; null if none would (out of range, or behind a hill)
   function dfAim(t, wi, foe, A) {
     const w = WEAPONS[wi]; if (!w.pellets && !w.bolt) return null;
-    const keep = t.a, mz = muzzle(t), ok = [], range = W * w.range; let a0 = Math.atan2(-((foe.y - 6) - mz.y), foe.x - mz.x) * 180 / Math.PI;
+    const keep = t.a, mz = muzzle(t), ok = [], range = W * w.range; let a0 = DM.atan2(-((foe.y - 6) - mz.y), foe.x - mz.x) * 180 / Math.PI;
     if (a0 < -90) a0 += 360; a0 = clamp(a0, 0, 180);                     // the barrel cannot dip below level: try the flattest it has
     for (let a = Math.round(a0) - 12; a <= Math.round(a0) + 12; a++) {
       if (a < 0 || a > 180) continue;
       t.a = a; const m = muzzle(t); t.a = keep;
-      const r = a * Math.PI / 180, s = { x: m.x, y: m.y, vx: Math.cos(r) * w.speed, vy: -Math.sin(r) * w.speed, own: t, t: 0, jet: true }; let run = 0;
+      const r = a * Math.PI / 180, s = { x: m.x, y: m.y, vx: DM.cos(r) * w.speed, vy: -DM.sin(r) * w.speed, own: t, t: 0, jet: true }; let run = 0;
       for (let k = 0; k < 400; k++) {
         if (w.drop) s.vy += GRAV * DT * w.drop; run += Math.sqrt(s.vx * s.vx + s.vy * s.vy) * DT; if (run > range) break;
         const q = stepShot(s, false); if (q === 1 && hitsTank(s.x, s.y, s) === foe) ok.push(a); if (q) break;

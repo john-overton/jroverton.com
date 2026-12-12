@@ -19,21 +19,40 @@
       ddShow('[data-slot="' + i + '"]', TEAMS[i].name + ' TANK', items, setup[i], function (v) { setup[i] = v; done(); });
     }
   });
-  function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } }
+  function drawSound() { const b = document.querySelectorAll('[data-snd]'), on = !AU || AU.get(); for (let i = 0; i < b.length; i++) { b[i].textContent = 'SOUND ' + (on ? 'ON' : 'OFF'); b[i].setAttribute('aria-pressed', on ? 'true' : 'false'); } drawVols(); }
+  // the three sound levels (AU.setVol): a slider each on the menu and on the pause card, the two sets kept in step. They live in their own
+  // block, not in #opts, which is redrawn all the time. Moving one is heard at once; letting go of AMBIENT or GAME SOUNDS plays a short sample
+  const VOLS = [['music', 'MUSIC'], ['ambient', 'AMBIENT'], ['game', 'GAME SOUNDS']], volHeard = {};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-vols]'), function (box, n) {
+    box.innerHTML = VOLS.map(function (g) { const id = 'vol-' + g[0] + n; return '<label class="vol" for="' + id + '"><span>' + g[1] + '</span><input type="range" id="' + id + '" min="0" max="100" step="1" data-vol="' + g[0] + '" aria-label="' + g[1] + ' volume" /><b></b></label>'; }).join('');
+  });
+  function drawVols() {
+    const on = !AU || AU.get();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-vol]'), function (r) { const v = AU && AU.getVol ? AU.getVol(r.getAttribute('data-vol')) : 100; if (+r.value !== v) r.value = v; r.style.setProperty('--p', v + '%'); r.nextSibling.textContent = v; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-vols]'), function (box) { box.classList.toggle('muted', !on); });   // still set while the sound is off, for when it comes back on
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-vol]'), function (r) {
+    const g = r.getAttribute('data-vol');
+    r.addEventListener('input', function () { if (AU && AU.setVol) AU.setVol(g, +r.value); drawVols(); });
+    r.addEventListener('change', function () { const now = performance.now(); if (AU && AU.preview && !(now - (volHeard[g] || 0) < 250)) { volHeard[g] = now; AU.preview(g); } });   // change comes on release (and on each key press: hence the gap)
+  });
   function toggleSound() { if (!AU) return; AU.unlock(); AU.set(!AU.get()); drawSound(); snd('ui'); }
   Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.addEventListener('click', toggleSound); });
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU) AU.unlock(); }, true); });
   drawSound();
   el('opts').addEventListener('click', function (e) {
+    if (e.target.closest('[data-bpick]')) { bioShow(); return; }      // RANDOM BIOMES: its own list of tick boxes (22-menu.js); a joiner may look
     const b = e.target.closest('[data-opt]'); if (!b || (NET.on && !NET.host)) return;
     const k = b.getAttribute('data-opt'), o = OPTS[k], set = function (v) { if (!optOk(k, v)) return; opts[k] = v; store(KEY_OPTS, JSON.stringify(opts)); drawSetup(); netLobby(); snd('ui'); };
     if (o.vals.length < 3) { ddClose(); set(o.vals[(o.vals.indexOf(opts[k]) + 1) % o.vals.length]); const again = document.querySelector('[data-opt="' + k + '"]'); if (again) again.focus(); return; }   // two choices: just flip
     ddShow('[data-opt="' + k + '"]', o.label, o.vals.map(function (v) { return { v: v, name: optName(k, v), desc: o.desc[v], off: !optOk(k, v) }; }), opts[k], set);
   });
-  // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes
+  // the dropdown itself: click or Enter picks, arrows move, Escape or a click elsewhere closes. A list of tick boxes stays open
   el('dd').addEventListener('click', function (e) {
     const b = e.target.closest('.dd-o'); if (!b || !ddOpen) return;
-    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; if (it.off) return; ddOpen = null; el('dd').hidden = true;
+    const o = ddOpen, it = o.items[+b.getAttribute('data-i')]; if (it.off) return;
+    if (o.multi) { if (!o.multi.ro) o.pick(it.v); return; }
+    ddOpen = null; el('dd').hidden = true;
     o.pick(it.v);                                                   // redraws the setup buttons
     const a = document.querySelector(o.sel); if (a) a.focus();
   });
@@ -67,6 +86,11 @@
   el('btn-score-close').addEventListener('click', function () { setPause(false); });
   el('btn-shop-done').addEventListener('click', shopNext);
   el('btn-shop-quit').addEventListener('click', quitMatch);
+  el('btn-util-done').addEventListener('click', function () { if (state === 'util' && utilPl) utilNext(); });
+  el('btn-util-quit').addEventListener('click', quitMatch);
+  el('util-list').addEventListener('click', function (e) { const b = e.target.closest('[data-dep]'); if (b) utilPick(b.getAttribute('data-dep')); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mini]'), function (b) { b.addEventListener('click', function () { setMini(true); }); });   // the shop, the utility card or the waiting list tucked away, to look at the field
+  el('btn-mini').addEventListener('click', function () { setMini(false); });
   el('tab-w').addEventListener('click', function () { shopTab = 'w'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('tab-i').addEventListener('click', function () { shopTab = 'i'; el('shop-list').scrollTop = 0; drawShop(); snd('ui'); });
   el('shop-list').addEventListener('click', function (e) {
@@ -94,12 +118,20 @@
   });
   const KEYS = { ArrowLeft: 'al', ArrowRight: 'ar', ArrowUp: 'pu', ArrowDown: 'pd', a: 'ml', A: 'ml', d: 'mr', D: 'mr' };
   document.addEventListener('keydown', function (e) {
-    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') { if (e.target.id === 'join-code') joinNow(); else e.target.blur(); } return; }
+    if (e.target && e.target.tagName === 'INPUT') {
+      if (e.target.type !== 'range') { if (e.key === 'Enter') { if (e.target.id === 'join-code') joinNow(); else e.target.blur(); } return; }
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') e.target.blur(); else if (e.key !== 'm' && e.key !== 'M') return;   // a sound slider keeps the arrows, Home and End; pause and mute still work from it
+    }
+    if (e.key === 'Escape' && (state === 'shop' || state === 'util')) { setMini(!mini); return; }   // the cards over the field: Escape tucks them away and brings them back
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state !== 'menu' && state !== 'over') setPause(!paused); return; }
     if (e.key === 'm' || e.key === 'M') { toggleSound(); return; }
     if (state === 'menu') { if (e.key === 'Enter' && !el('btn-start').disabled && !(e.target.closest && e.target.closest('#slots, #opts'))) hostStart(); return; }   // Enter on a setup button opens its list
     if (state === 'over') { if (e.key === 'Enter') el('btn-again').click(); return; }
-    if (state === 'shop') { if (e.key === 'Enter' && shopPl) shopNext(); return; }
+    if (state === 'shop' || state === 'util') {                           // Enter: back from the field, else READY (a focused button takes Enter itself)
+      if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('button'))) { if (mini) setMini(false); else if (state === 'shop' && shopPl) shopNext(); else if (state === 'util' && utilPl) utilNext(); }
+      else if (mini && (e.key === 'Home' || e.key === '0')) camReset();
+      return;
+    }
     if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); openScore(); return; }
     if (e.key === 'Home' || e.key === '0') { camReset(); return; }
     const k = KEYS[e.key];
@@ -157,7 +189,7 @@
   document.addEventListener('touchmove', function (e) { if (e.target && e.target.closest && e.target.closest('#picker, .card, #dd')) return; if (e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden && state !== 'menu' && state !== 'over' && state !== 'shop' && !paused) setPause(true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && !NET.on && state !== 'menu' && state !== 'over' && state !== 'shop' && state !== 'util' && !paused) setPause(true); });   // online the game goes on without us (25-main-loop.js)
   window.addEventListener('resize', layout);
   window.addEventListener('pagehide', function (e) { if (!e.persisted && NET.ws) try { NET.ws.close(); } catch (err) { /* going anyway */ } });
 

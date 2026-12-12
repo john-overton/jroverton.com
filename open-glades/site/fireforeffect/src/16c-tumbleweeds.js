@@ -1,6 +1,7 @@
   // ---------- tumbleweeds: the Desert's own, blown along the battlefield itself ----------
   // Looks only: they roll and hop over the ground the tanks stand on, the way the wind is going, and touch nothing. Not part of the
-  // shared game (their dice are Math.random), so each player sees their own.
+  // shared game (their dice are Math.random). Online the host sends where its own are about once a second during a battle (an 'evc',
+  // 21-online-play.js), so everyone sees the same ones; in between each device rolls them on by itself.
   const weedArt = [0, 1, 2, 3].map(function (n) { const im = artImg('art/desert/parts/tumbleweed-' + n + '.png'); return im; });
   let weeds = [], weedG = null;
   function weedNew(w, anywhere) {

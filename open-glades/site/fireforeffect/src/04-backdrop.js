@@ -94,7 +94,7 @@
     if (li === 0) {                                                       // the clock: the pendulum crosses once a second, a tick at each end
       const c = ROOM.clock, n = Math.floor(time), im = roomFrame('clock', Math.round((time % 2) * 4) % 8);
       if (im) cx.drawImage(im, ox + c.x, oy + c.y);
-      if (n !== roomWas.tick) { if (live && roomWas.tick >= 0) snd('clock'); roomWas.tick = n; }
+      if (n !== roomWas.tick) { if (live && roomWas.tick >= 0) snd('roomclock'); roomWas.tick = n; }
     } else {                                                              // granny: a breath to each snore, and the Zs drift off
       const g = ROOM.gran, P = 4.4, n = Math.floor(time / P), p = time / P - n, im = roomFrame('granny', p < 0.15 ? 1 : p < 0.42 ? 2 : p < 0.58 ? 3 : 0);
       if (n !== roomWas.snore) { if (live && roomWas.snore >= 0) snd('snore'); roomWas.snore = n; }

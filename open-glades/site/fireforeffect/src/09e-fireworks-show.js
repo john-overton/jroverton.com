@@ -40,12 +40,12 @@
   function fsDim(c, far) { return far ? fwMix(c, '#101828', 0.4) : c; }   // a distant shell's colours, dulled
   // ---- the item ----
   function showCan(t) { return !fsShow; }                                 // the picker: one show at a time
-  function showStart(t) {                                                 // useItem: false if a show is already on (a replay from another device starts it regardless)
+  function showStart(t, sd) {                                             // sd: the seed of its running order and every choice in it, so the show is the same show on every device                                                 // useItem: false if a show is already on (a replay from another device starts it regardless)
     if (fsShow && !NET.ghost) return false;
     if (!fsArt) { fsArt = { f: [0, 1, 2, 3].map(function (n) { const im = artImg('art/fx/parts/show-rack-' + n + '.png'); return im; }), fire: artImg('art/fx/parts/show-rack-fire.png') }; }
     if (fsRacks.length > 4) fsRacks.splice(0, fsRacks.length - 4);      // racks from an earlier show this round stay; at most six standing
     const L = fsRack(t, -1), R = fsRack(t, 1);
-    fsShow = { t: 0, own: t, R: [L, R], ev: fsProgram(), q: 0, em: [], box: [] };
+    const rr = rngOf(sd >>> 0); fsShow = { t: 0, own: t, R: [L, R], ev: fsProgram(rr), q: 0, em: [], box: [], rr: rr };
     snd('fwthoomp');                                                      // SOUND: the racks thump down
     return true;
   }
@@ -61,8 +61,8 @@
   }
   function fsStop() { fsShow = null; fsRacks.length = 0; fsN = 0; fsSmoke.length = 0; }
   // ---- the running order: a build-up, three waves with quiet beats, a picture every second and a half, the finale ----
-  function fsProgram() {
-    const E = [], R = FSW_R, ev = function (at, k, o) { o = o || {}; o.at = at; o.k = k; E.push(o); }, pick = function (a) { return a[(R() * a.length) | 0]; };
+  function fsProgram(R) {
+    const E = [], ev = function (at, k, o) { o = o || {}; o.at = at; o.k = k; E.push(o); }, pick = function (a) { return a[(R() * a.length) | 0]; };
     const shell = function (at, b, s, far) { ev(at, 's', { b: b, s: s, far: !!far }); };
     const KINDS = ['peony', 'chrys', 'ring', 'dring', 'palm', 'cross', 'strobe', 'willow', 'crackle'];
     const wave = function (a, b, rate) { for (let t = a; t < b; t += (0.5 + R()) / rate) shell(t, pick(KINDS), 0.65 + R() * 0.5, R() < 0.4); };
@@ -86,26 +86,27 @@
   }
   // ---- launching ----
   function fsView() { const w = VW / zEff, h = VH / zEff; return { x: vx, y: vy, w: w, h: h }; }   // the part of the world on screen
-  function fsSky(V, x, lo, hi) { const g = groundAt(x, 0); return Math.min(V.y + V.h * (lo + FSW_R() * (hi - lo)), g - 90); }   // a height in the sky band, well clear of the ground under it
+  function fsSky(V, x, lo, hi, R) { const g = groundAt(x, 0); return Math.min(V.y + V.h * (lo + R() * (hi - lo)), g - 90); }   // a height in the sky band, well clear of the ground under it
   function fsMouth(r) { const p = Math.min(1, r.t / 0.4); return { x: r.x + r.dir * 8, y: r.y - 50 * (p < 1 ? p : 1) }; }
   function fsShell(r, tx, ty, ev, far) {                                  // a shell to (tx, ty), from rack r, or (far) up from behind the hills; ev: what it does there
-    let x0, y0, T;
-    if (far || !r) { x0 = tx + (FSW_R() - 0.5) * 30; y0 = Math.max(ty + 60, Math.min(groundAt(tx, 0), fsView().y + fsView().h)); T = 0.9 + FSW_R() * 0.4; }
-    else { const m = fsMouth(r); x0 = m.x; y0 = m.y; T = 1.0 + FSW_R() * 0.5; r.fire = 3; if (FSW_R() < 0.3) snd('fwwhistle'); snd('fwthoomp'); }   // SOUND: launch thump; a whistle now and then
+    let x0, y0, T; const R = fsShow.rr, q1 = R(), q2 = R(), q3 = R();     // the show's own dice: the same three numbers either way
+    if (far || !r) { x0 = tx + (q1 - 0.5) * 30; y0 = Math.max(ty + 60, Math.min(groundAt(tx, 0), fsView().y + fsView().h)); T = 0.9 + q2 * 0.4; }
+    else { const m = fsMouth(r); x0 = m.x; y0 = m.y; T = 1.0 + q2 * 0.5; r.fire = 3; if (q3 < 0.3) snd('fwwhistle'); snd('fwthoomp'); }   // SOUND: launch thump; a whistle now and then
     const s = fsAdd(x0, y0, (tx - x0) / T, (ty - y0) / T - 0.5 * FS_G * T, T, far ? '#a08050' : '#ffe27a', null, 0, FS_G, FS_HEAD, far ? 1 : 2, ev.b === 'pic');
     if (s) { s.ev = ev; ev.far = !!far; }
     return s;
   }
   function fsRun(e) {                                                     // the running order says: now this
-    const S = fsShow, V = fsView(), R = FSW_R;
+    const S = fsShow, V = fsView(), R = S.rr;                             // the show's own dice: where on the screen, which colours, which rack
     const rack = function (i) { const r = S.R[i === undefined ? (R() * 2) | 0 : i]; return r; };
-    if (e.k === 's') { const tx = V.x + V.w * (0.06 + R() * 0.88); fsShell(rack(), tx, fsSky(V, tx, e.far ? 0.08 : 0.12, e.far ? 0.3 : 0.42), { b: e.b, s: e.s, c: FS_SETS[(R() * FS_SETS.length) | 0] }, e.far); return; }
-    if (e.k === 'wall') { const tx = V.x + V.w * (0.1 + e.i * 0.8 / 6), ty = fsSky(V, tx, 0.36, 0.42); fsShell(rack(e.i & 1), tx, ty, { b: 'willow', s: 1, c: ['#ffd84f'] }, false); return; }
-    if (e.k === 'salute') { const tx = V.x + V.w * (0.2 + R() * 0.6); fsShell(rack(), tx, fsSky(V, tx, 0.15, 0.35), { b: 'salute', s: 1 }, false); return; }
+    if (e.k === 's') { const rk = rack(), tx = V.x + V.w * (0.06 + R() * 0.88), ty = fsSky(V, tx, e.far ? 0.08 : 0.12, e.far ? 0.3 : 0.42, R); fsShell(rk, tx, ty, { b: e.b, s: e.s, c: FS_SETS[(R() * FS_SETS.length) | 0] }, e.far); return; }
+    if (e.k === 'wall') { const tx = V.x + V.w * (0.1 + e.i * 0.8 / 6), ty = fsSky(V, tx, 0.36, 0.42, R); fsShell(rack(e.i & 1), tx, ty, { b: 'willow', s: 1, c: ['#ffd84f'] }, false); return; }
+    if (e.k === 'salute') { const rk = rack(), tx = V.x + V.w * (0.2 + R() * 0.6); fsShell(rk, tx, fsSky(V, tx, 0.15, 0.35, R), { b: 'salute', s: 1 }, false); return; }
     if (e.k === 'pic') {                                                  // a picture, somewhere no other picture is
       const P = FS_SHAPES[e.name], half = P.sz / 2 + 12; let best = null;
+      const tries = []; for (let k = 0; k < 10; k++) tries.push(R(), R());   // all ten tries' numbers drawn first: how many are used depends on this screen
       for (let k = 0; k < 10 && !best; k++) {
-        const tx = e.mid ? V.x + V.w * (0.42 + R() * 0.16) : V.x + V.w * (0.15 + R() * 0.7), ty = Math.max(V.y + half + 8, fsSky(V, tx, e.mid ? 0.16 : 0.14, e.mid ? 0.22 : 0.34)), ok = S.box.every(function (b) { return b.until < S.t || Math.abs(b.x - tx) > b.h + half || Math.abs(b.y - ty) > b.h * 0.6 + half * 0.6; });
+        const tx = e.mid ? V.x + V.w * (0.42 + tries[k * 2] * 0.16) : V.x + V.w * (0.15 + tries[k * 2] * 0.7), q = tries[k * 2 + 1], ty = Math.max(V.y + half + 8, fsSky(V, tx, e.mid ? 0.16 : 0.14, e.mid ? 0.22 : 0.34, function () { return q; })), ok = S.box.every(function (b) { return b.until < S.t || Math.abs(b.x - tx) > b.h + half || Math.abs(b.y - ty) > b.h * 0.6 + half * 0.6; });
         if (ok || k === 9) best = { x: tx, y: ty };
       }
       S.box.push({ x: best.x, y: best.y, h: half, until: S.t + 4.2 });
@@ -170,9 +171,9 @@
         const m = S.em[i], mo = fsMouth(m.r);
         if (m.k === 'c') {
           m.next -= DT; if (m.next > 0) continue;
-          const col = NEON[(FSW_R() * NEON.length) | 0], b = fsAdd(mo.x, mo.y, m.r.dir * (10 + FSW_R() * 35), -(200 + FSW_R() * 70), 1.1 + FSW_R() * 0.4, col, null, 0, FS_G * 1.2, FS_HEAD, 3);
-          if (b && FSW_R() < 0.4) b.ev = { b: 'pop', c: [col] };
-          m.r.fire = 3; m.next = 0.15 + FSW_R() * 0.08; snd('candlepop');   // SOUND: a roman candle ball
+          const col = NEON[(S.rr() * NEON.length) | 0], pop = S.rr() < 0.4, b = fsAdd(mo.x, mo.y, m.r.dir * (10 + FSW_R() * 35), -(200 + FSW_R() * 70), 1.1 + FSW_R() * 0.4, col, null, 0, FS_G * 1.2, FS_HEAD, 3);
+          if (b && pop) b.ev = { b: 'pop', c: [col] };
+          m.r.fire = 3; m.next = 0.15 + S.rr() * 0.08; snd('candlepop');   // SOUND: a roman candle ball
           if (--m.n <= 0) S.em.splice(i, 1);
         } else {
           for (let q = 0; q < 3; q++) fsAdd(mo.x + (FSW_R() - 0.5) * 4, mo.y, (FSW_R() - 0.5) * 70, -(110 + FSW_R() * 110), 0.7 + FSW_R() * 0.5, '#ffe27a', FW_GOLD, 0.6, 120, FS_TW, 1);

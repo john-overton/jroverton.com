@@ -23,7 +23,7 @@
     if (wasAuth) netSync(false);                                          // the others hear of the turn with the stun still on it, so they pass it by as well
     t.emp = 0; state = 'settle'; stT = -0.7; quiet = 0; again = false; ai = null; hudDirty = true;   // the settle hands on to the next tank (nextTurn) once the banner has been read
     banner(tName(t) + ' IS OFFLINE', '#8ad4ff'); snd('crackle');      // SOUND: a dead tank's systems failing to boot: a fizz and a click
-    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 26, y: t.y - 4 - rnd() * 12, vx: (rnd() - 0.5) * 60, vy: -20 - rnd() * 40, life: 0.3 + rnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 });
+    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 26, y: t.y - 4 - vrnd() * 12, vx: (vrnd() - 0.5) * 60, vy: -20 - vrnd() * 40, life: 0.3 + vrnd() * 0.3, col: EMP_COL[k & 3], g: 0.5 });
     return true;
   }
   // the computer's choice (13-computer-players.js): an EMP only at a foe still online, far enough off that it will not knock itself out
@@ -32,13 +32,13 @@
   function empBurst(x, y, w, s) {
     const r = w.r;
     epFx.push({ kind: 'emp', x: x, y: y, r: r, t0: time, dur: 0.7 });
-    for (let k = 0; k < 34; k++) { const a = rnd() * 6.283, v = 40 + rnd() * r * 5; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.25 + rnd() * 0.35, col: EMP_COL[k & 3], g: 0.2 }); }
+    for (let k = 0; k < 34; k++) { const a = vrnd() * 6.283, v = 40 + vrnd() * r * 5; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v, life: 0.25 + vrnd() * 0.35, col: EMP_COL[k & 3], g: 0.2 }); }
     light(x, y, r * 4, 0.4, 0.8); shake = Math.max(shake, 3); snd('crackle'); snd('empsnap');   // SOUND: an EMP snap: a sharp electric crack with a falling whine
     for (let i = 0; i < tanks.length; i++) {
       const t = tanks[i]; if (!t.alive || !epInBody(t, x, y, r)) continue;
       if (t.pd) t.pd = null;                                              // armed point defence is fried whatever else happens
       if (t.sh && t.sh.kind === 'energy') {                               // an energy shield soaks the pulse, and is gone
-        t.sh = null; snd('steam'); for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 40, y: t.y - 12 - rnd() * 20, vx: (rnd() - 0.5) * 80, vy: -20 - rnd() * 60, life: 0.4 + rnd() * 0.4, col: '#bfe6ff', g: 0.8 });
+        t.sh = null; snd('steam'); for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 40, y: t.y - 12 - vrnd() * 20, vx: (vrnd() - 0.5) * 80, vy: -20 - vrnd() * 60, life: 0.4 + vrnd() * 0.4, col: '#bfe6ff', g: 0.8 });
       } else { t.emp = 1; say(t, 'SYSTEMS OFFLINE', ''); }
       t.flash = 0.3; hudDirty = true;
     }
@@ -47,7 +47,7 @@
   function portalBurst(x, y, w, s) {
     if (w.portal === 2) { const P = s && s.pp; if (P && portals.indexOf(P) >= 0) portalArrive(P, x, y); return; }
     portals.push({ x: x, y: y, r: w.r, own: s ? s.own : null, t: 0, shot: null, g: G });
-    for (let k = 0; k < 18; k++) { const a = rnd() * 6.283; sparks.push({ x: x + Math.cos(a) * w.r, y: y + Math.sin(a) * w.r, vx: -Math.sin(a) * 50, vy: Math.cos(a) * 50, life: 0.4 + rnd() * 0.3, col: PORTAL_COL[1 + (k % 4)], g: 0 }); }
+    for (let k = 0; k < 18; k++) { const a = vrnd() * 6.283; sparks.push({ x: x + DM.cos(a) * w.r, y: y + DM.sin(a) * w.r, vx: -DM.sin(a) * 50, vy: DM.cos(a) * 50, life: 0.4 + vrnd() * 0.3, col: PORTAL_COL[1 + (k % 4)], g: 0 }); }
     light(x, y, 50, 0.5, 0.7); snd('portalopen');                                // SOUND: a portal opening: a rising, wobbling hum
   }
   function portalCells(P, keep) {                                         // takes what the portal carries out of its circle; keep: into portalBuf, by offset
@@ -77,7 +77,7 @@
     }
     for (let i = 0; i < mines.length; i++) { const m = mines[i], dx = m.x - P.x, dy = m.y - P.y; if (dx * dx + dy * dy <= r * r) { m.x = clamp(m.x + ox, 0, W - 1); m.y = clamp(m.y + oy, 0, H - FLOOR); } }
     epFx.push({ kind: 'pin', x: P.x, y: P.y, r: r, t0: time, dur: 0.5 }, { kind: 'pout', x: X, y: Y, r: r, t0: time, dur: 0.8 });
-    for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, v = 30 + rnd() * 90; sparks.push({ x: X, y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.3 + rnd() * 0.4, col: PORTAL_COL[1 + (k % 4)], g: 0.3 }); }
+    for (let k = 0; k < 26; k++) { const a = vrnd() * 6.283, v = 30 + vrnd() * 90; sparks.push({ x: X, y: Y, vx: DM.cos(a) * v, vy: DM.sin(a) * v - 20, life: 0.3 + vrnd() * 0.4, col: PORTAL_COL[1 + (k % 4)], g: 0.3 }); }
     light(X, Y, 60, 0.45, 0.8); shake = Math.max(shake, 3); hudDirty = true; snd('portalpop');   // SOUND: a portal arrival: a deep wobbling pop
   }
   function portalLost(P, s) {                                             // the second charge left the field: the portal takes all it holds with it
@@ -99,19 +99,19 @@
     for (let i = 0; i < shots.length; i++) {                              // the EMP shell charges up as it leaves the barrel, and crackles as it flies
       const s = shots[i]; if (s.w.id !== 'emp') continue;
       if (!s.empOn) { s.empOn = true; snd('empcharge'); light(s.x, s.y, 24, 0.2, 0.7); }   // SOUND: an EMP charge-up: a rising electric whine at firing
-      if ((tickN & 3) === 0 && sparks.length < 900) sparks.push({ x: s.x + (rnd() - 0.5) * 4, y: s.y + (rnd() - 0.5) * 4, vx: (rnd() - 0.5) * 40, vy: (rnd() - 0.5) * 40, life: 0.18, col: EMP_COL[(tickN >> 2) & 3], g: 0 });
+      if ((tickN & 3) === 0 && sparks.length < 900) sparks.push({ x: s.x + (vrnd() - 0.5) * 4, y: s.y + (vrnd() - 0.5) * 4, vx: (vrnd() - 0.5) * 40, vy: (vrnd() - 0.5) * 40, life: 0.18, col: EMP_COL[(tickN >> 2) & 3], g: 0 });
     }
     for (let i = portals.length - 1; i >= 0; i--) {
       const P = portals[i]; if (P.g !== G) { portals.splice(i, 1); continue; }   // a new field: a match quit mid-flight
       P.t += DT;
       if (!P.shot && P.t >= 0.55) {                                       // the second charge leaps out, steeply, at a power of its own
         const a = (45 + rnd() * 90) * Math.PI / 180, v = speedOf(25 + rnd() * 75) * Math.sqrt(GRAV / 120),   // scaled to gravity, or on the Moon it would always sail off the map
-           c = Math.cos(a), sn = Math.sin(a);
+           c = DM.cos(a), sn = DM.sin(a);
         let d0 = P.r + 3;
         for (let d = P.r + 3; d <= P.r + 24; d++) { const qx = P.x + c * d, qy = P.y - sn * d; if (!solid(cell(Math.floor(qx), Math.floor(qy))) && !hitsTank(qx, qy, null)) { d0 = d; break; } }   // clear of the ground and of the tanks it carries
         P.shot = { x: P.x + c * d0, y: P.y - sn * d0, vx: c * v, vy: -sn * v, w: PORTAL_OUT, own: P.own, t: 0, wet: false, kid: true, pp: P };
         shots.push(P.shot); snd('fire');
-        for (let k = 0; k < 12; k++) sparks.push({ x: P.shot.x, y: P.shot.y, vx: c * (30 + rnd() * 60) + (rnd() - 0.5) * 40, vy: -sn * (30 + rnd() * 60) + (rnd() - 0.5) * 40, life: 0.3 + rnd() * 0.2, col: PORTAL_COL[2 + (k % 3)], g: 0.2 });
+        for (let k = 0; k < 12; k++) sparks.push({ x: P.shot.x, y: P.shot.y, vx: c * (30 + vrnd() * 60) + (vrnd() - 0.5) * 40, vy: -sn * (30 + vrnd() * 60) + (vrnd() - 0.5) * 40, life: 0.3 + vrnd() * 0.2, col: PORTAL_COL[2 + (k % 3)], g: 0.2 });
       } else if (P.shot && shots.indexOf(P.shot) < 0) {                   // gone without coming down: off the field, or shot out of the air
         const s = P.shot; if (s.x < 0 || s.x >= W || s.y >= H || s.t > 70) portalLost(P, s); else portalArrive(P, s.x, s.y);
       } else if ((tickN % 40) === 0) snd('ufo');                           // SOUND: the portal's hum while it stays open

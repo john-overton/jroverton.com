@@ -1,5 +1,5 @@
   // ---------- game state ----------
-  let state = 'menu';              // menu | aim | flight | settle | over
+  let state = 'menu';              // menu | shop | util | aim | flight | settle | over  (shop, util: the new field waits under the cards)
   let hpShow = null, cooks = [];                                          // the tank whose health bar is up (tapped); what is still to go off in a dead tank
   let tanks = [], cur = 0, wind = 0, shots = [], grains = [], sparks = [], booms = [], floats = [];
   let again = false, ambSet = null;
@@ -25,7 +25,7 @@
   const COMBO = ['', '', 'DOUBLE TAP!', 'TRIPLE THREAT!', 'QUAD DAMAGE!', 'FIVE-FINGER DISCOUNT!', 'SIX PACK!', 'LUCKY SEVEN!'];
   let says = [], pot = null;
   function say(t, text, kind) { for (let i = says.length - 1; i >= 0; i--) if (says[i].tank === t && says[i].kind === kind) says.splice(i, 1); says.push({ tank: t, x: t.x, y: t.y, text: text, kind: kind || '', col: kind === 'pay' ? '' : t.team.lite, t: 0, dur: kind === 'pay' ? 3 : 2.4 }); }
-  function pick(list) { return list[(rnd() * list.length) | 0]; }
+  function pick(list) { return list[(vrnd() * list.length) | 0]; }   // sayings and scenery: looks only, so off the shared dice
   // a shot is paid when it has finished: damage and kills, times the number of enemy tanks it hurt
   function payPot() {
     const p = pot; pot = null; if (!p || !p.sum) return;
@@ -38,8 +38,22 @@
   function sidesAlive() { const seen = []; for (let i = 0; i < tanks.length; i++) if (tanks[i].alive && seen.indexOf(tanks[i].side) < 0) seen.push(tanks[i].side); return seen.length; }
 
   function surfaceAt(x) { for (let y = 0; y < H; y++) if (solid(G[y * W + x])) return y; return H - 1; }
+  // RANDOM BIOME in a game: the biomes of the rounds before, newest last, so that none comes back within four rounds. With five or
+  // fewer ticked (22-menu.js, bioOn) the window is one less than there are, so the same one still never comes twice running.
+  let bioHist = [];
+  function bioRoll() {
+    let pool = BIOME_ROLL.filter(function (k) { return bioOn(k); });   // the grassland is in BIOME_ROLL twice, and keeps that weight
+    if (!pool.length) pool = BIOME_ROLL;
+    const many = pool.filter(function (k, i) { return pool.indexOf(k) === i; }).length, n = Math.min(4, many - 1), recent = n > 0 ? bioHist.slice(-n) : [];
+    let left = pool.filter(function (k) { return recent.indexOf(k) < 0; });
+    if (!left.length) left = pool;
+    const key = left[(rnd() * left.length) | 0];
+    bioHist.push(key); if (bioHist.length > 8) bioHist.shift();
+    return key;
+  }
   function rollEnv() {
-    const key = opts.biome === 'random' ? BIOME_ROLL[(rnd() * BIOME_ROLL.length) | 0] : opts.biome, b = BIOMES[key];
+    if (round <= 1) bioHist = [];                                       // a new game (round 1) starts the history afresh; round 0 is the menu's own scene, which rolls freely
+    const key = opts.biome !== 'random' ? opts.biome : round < 1 ? BIOME_ROLL[(rnd() * BIOME_ROLL.length) | 0] : bioRoll(), b = BIOMES[key];
     const weather = b.weather[(rnd() * b.weather.length) | 0], times = b.times || ['dawn', 'day', 'dusk', 'night'], time = times[(rnd() * times.length) | 0];
     const sky = b.sky === 'space' || b.sky === 'orbit' ? b.sky : (weather === 'rain' || weather === 'storm') ? 'storm' : weather === 'meteor' && !b.sky ? 'night' : b.sky && time !== 'night' ? b.sky : time === 'night' && b.nightSky ? b.nightSky : time;
     ENV = { key: key, b: b, time: sky === 'night' || sky === 'marsnight' ? 'night' : time, weather: weather, sky: sky };
@@ -56,10 +70,13 @@
     generate((Math.random() * 1e9) | 0);
   }
   function envLabel() { return ENV.b.name + (ENV.sky === 'night' || ENV.sky === 'marsnight' ? ' \u00B7 NIGHT' : ENV.time === 'dawn' && ENV.sky === 'dawn' ? ' \u00B7 DAWN' : '') + (WEATHER[ENV.weather] && !ENV.b.like ? ' \u00B7 ' + WEATHER[ENV.weather] : '') + (ENV.g !== 1 ? ' \u00B7 ' + Math.round(ENV.g * 100) + '% G' : '') + (WALL !== 'out' ? ' \u00B7 ' + WALL.toUpperCase() + ' WALLS' : ''); }
-  function newMatch() {
+  // A new round's field, rolled before the shop opens over it (nextRound): the biome and weather, the ground, where every tank
+  // stands, the wind. Nothing on it moves until the round starts (roundGo): step() holds still through the shop and the utility phase.
+  function newField() {
     rollEnv();
     generate((Math.random() * 1e9) | 0);
-    const order = players.slice().sort(function () { return rnd() - 0.5; }), slot = (W - 90) / order.length;
+    const order = players.slice(), slot = (W - 90) / order.length;
+    for (let i = order.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0, q = order[i]; order[i] = order[j]; order[j] = q; }   // shuffled where they stand: a fair shuffle that draws the same numbers in every browser (a random sort order does not)
     tanks = [];
     order.forEach(function (pl, k) {
       const id = pl.id; pl.fuel = Math.max(pl.fuel, 25);
@@ -79,17 +96,21 @@
         burn: 0, trace: null, beacon: null, ammo: pl.ammo });
     });
     tanks.sort(function (a, b) { return a.id - b.id; });
-    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = []; screens.length = 0;   // screens: smoke lasts the round (12d-smoke.js)
+    fieldClear();
     wind =Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
-    buildTankHud(); if (volMode()) volStart(); else beginTurn(0); camReset(); snd('start'); amb();   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js)
-    el('env').textContent = envLabel();
+    buildTankHud(); camReset(); el('env').textContent = envLabel();
+  }
+  // nothing of the last round's battle is left on a new field (a client does this too, when the host's field comes: fieldIn)
+  function fieldClear() {
+    says = []; pot = null; hpShow = null; cooks = []; shots = []; grains = []; sparks = []; booms = []; floats = []; smokes = []; lights = []; beams = []; bullets = []; mines = []; strikes = []; planes = []; cones = []; balls = []; salvos = []; vol = null; fires = []; screens.length = 0;   // screens: smoke lasts the round (12d-smoke.js)
+    sfw.length = 0; dfRays.length = 0; digs.length = 0; portals.length = 0; fws.length = 0; fwStars.length = 0; geysers = []; drops = []; storms = []; eRods = []; eNets = []; pdFx = []; meltDone = false; fsStop();   // whatever was still going off over the scoreboard
   }
   function beginTurn(i, fromNet) {
     if (cityOut === 1 && outBack === null) outBack = time + 3;           // the city's power comes back three seconds into the turn after a nuclear burst
     el('dial-move').classList.add('shut'); hits = []; deathFocus = null; camHold = false;                                                      // a new turn: the camera goes to whoever is up, at whatever zoom is set
     const wasAuth = NET.on && !fromNet && netAuth(cur); turnClk = -1;                  // whoever ran the turn that just ended tells the others how it came out
     cur = i; state = 'aim'; blame = null; const t = tanks[cur];
-    if (t.pd) { t.pd = null; hudDirty = true; }                          // point defence lasts a round: to the tank's own next turn (12c-shields.js)
+    if (t.pd && !fromNet) { if (t.pd.pre) t.pd.pre = false; else { t.pd = null; hudDirty = true; } }   // point defence lasts a round: to the tank's own next turn (12c-shields.js); armed before the round (pre), to the one after (online the sync already says)
     if (empTurn(t, wasAuth)) return;                                      // knocked offline by an EMP: this turn passes (11c-emp-portal.js)
     if (t.beacon && t.beacon.spent) t.beacon = null;                     // a beacon lasts for the one shot after the tracer
     if (t.ammo[t.w] <= 0) t.w = 0;

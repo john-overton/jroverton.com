@@ -6,7 +6,8 @@
   //   spring, canopy             unchanged (springy: bounces shells in 09-shots; canopy: one hit from above).
   // How a hit came in (damage()'s `how`): 1 the shot itself struck this tank (or its dome), 2 an energy weapon, 4 a beam (no projectile).
   // A blast learns it from the burst that made it: burst()/blast() call shAt, hurt() asks shHowAt for each tank it reaches.
-  // t.pd = { left } : point defence (POINT DEFENSE item), armed until the tank's own next turn; shoots at shells coming in (pdStep).
+  // t.pd = { left, pre } : point defence (POINT DEFENSE item), armed until the tank's own next turn (pre: armed in the utility phase
+  // before the round, until the turn after its first); shoots at shells coming in (pdStep).
   const SH_DOME = 24, SH_FR = 44, SH_FCAP = 0.2618, SH_FK = 4.5, SH_FCOST = 3;   // dome radius; forcefield reach, most it turns a round (15 degrees), turn rate rad/s, hp per round it turns
   const PD_R = 75, PD_MIN = 20, PD_P = 0.75;                            // point defence: reach, too close to stop, chance per try
   const SH_RND = Math.random;                                            // looks only (sparks, tracer scatter), so off the shared dice
@@ -21,7 +22,7 @@
     SHC.hit = s && typeof s === 'object' && s.x !== undefined ? (s.shHit && s.shHit.alive ? s.shHit : hitsTank(s.x, s.y, s)) : null;
   }
   function shHowAt(t, x, y) { return SHC.k === tickN && SHC.x === x && SHC.y === y ? (SHC.hit === t ? 1 : 0) | (SHC.e ? 2 : 0) : 0; }
-  function shAng(t) { return SHC.k === tickN ? Math.atan2(SHC.y - (t.y - 8), SHC.x - t.x) : -Math.PI / 2; }   // where on the shield the blast came from
+  function shAng(t) { return SHC.k === tickN ? DM.atan2(SHC.y - (t.y - 8), SHC.x - t.x) : -Math.PI / 2; }   // where on the shield the blast came from
 
   // damage() hands over what reaches a shielded tank; returns what is left for the tank
   function shSoak(t, n, srcY, how) {
@@ -33,8 +34,8 @@
       a = Math.min(n, S.hp); const before = Math.ceil(RA_PLATES.length * S.hp / S.max); S.hp -= a;
       const gone = before - Math.max(0, Math.ceil(RA_PLATES.length * S.hp / S.max)), ang = shAng(t);
       if (gone <= 0) { snd('clink'); S.flash = 0.3; hudDirty = true; return n - a; }   // a scratch: nothing came off (minigun rounds, say)
-      for (let k2 = 0; k2 < gone * 4 && sparks.length < 900; k2++) { const sp = 50 + SH_RND() * 90, aa = ang + (SH_RND() - 0.5) * 1.6; sparks.push({ x: t.x + Math.cos(ang) * 10, y: t.y - 8 + Math.sin(ang) * 5, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp - 40, life: 0.5 + SH_RND() * 0.4, col: k2 & 1 ? '#9a9670' : '#5c5a40', g: 1 }); }
-      smoke(t.x + Math.cos(ang) * 10, t.y - 10, 3, 0.6, Math.cos(ang) * 10, -8); light(t.x, t.y - 10, 30, 0.12);
+      for (let k2 = 0; k2 < gone * 4 && sparks.length < 900; k2++) { const sp = 50 + SH_RND() * 90, aa = ang + (SH_RND() - 0.5) * 1.6; sparks.push({ x: t.x + DM.cos(ang) * 10, y: t.y - 8 + DM.sin(ang) * 5, vx: DM.cos(aa) * sp, vy: DM.sin(aa) * sp - 40, life: 0.5 + SH_RND() * 0.4, col: k2 & 1 ? '#9a9670' : '#5c5a40', g: 1 }); }
+      smoke(t.x + DM.cos(ang) * 10, t.y - 10, 3, 0.6, DM.cos(ang) * 10, -8); light(t.x, t.y - 10, 30, 0.12);
       snd('armor');                                                    // SOUND: reactive armour going off (a sharp metallic bang, smaller than a shell)
     } else if (k === 'energy') {
       if (how & 2) a = Math.min(n, S.hp); else a = Math.min(n, Math.ceil(S.hp / 2));
@@ -48,7 +49,7 @@
   function shBreak(t) {
     const S = t.sh; if (!S) return; t.sh = null; hudDirty = true; snd('steam');
     const col = S.kind === 'reactive' ? '#9a9670' : S.kind === 'energy' ? '#ffce5c' : '#bfe6ff';
-    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (rnd() - 0.5) * 40, y: t.y - 12 - rnd() * 20, vx: (rnd() - 0.5) * 80, vy: -20 - rnd() * 60, life: 0.4 + rnd() * 0.4, col: col, g: 0.8 });
+    for (let k = 0; k < 14; k++) sparks.push({ x: t.x + (vrnd() - 0.5) * 40, y: t.y - 12 - vrnd() * 20, vx: (vrnd() - 0.5) * 80, vy: -20 - vrnd() * 60, life: 0.4 + vrnd() * 0.4, col: col, g: 0.8 });
   }
   function shRaise(t) { snd('arm'); if (t.sh && t.sh.kind === 'energy') snd('ioncharge'); }   // SOUND: energy shield coming up (a rising hum)
 
@@ -67,7 +68,7 @@
       const v2 = Math.sqrt(s.vx * s.vx + s.vy * s.vy); s.vx *= v / v2; s.vy *= v / v2;   // ...at the same speed
       s.ff = (s.ff || 0) + turn;
       if (s.ffo !== o) {                                                 // the first push: a ripple where it met the field, and it costs the field a little
-        s.ffo = o; const S = o.sh; S.hp -= SH_FCOST; S.rt = time; S.ra = Math.atan2(ry, rx); S.flash = 0.15; hudDirty = true;
+        s.ffo = o; const S = o.sh; S.hp -= SH_FCOST; S.rt = time; S.ra = DM.atan2(ry, rx); S.flash = 0.15; hudDirty = true;
         snd('forcefield');                                                   // SOUND: forcefield deflection (a deep magnetic whomp)
         for (let k = 0; k < 4 && sparks.length < 900; k++) sparks.push({ x: s.x, y: s.y, vx: px / b * 40 + (SH_RND() - 0.5) * 30, vy: py / b * 40 + (SH_RND() - 0.5) * 30, life: 0.25, col: '#bfe6ff', g: 0 });
         if (S.hp <= 0) shBreak(o);
@@ -79,7 +80,7 @@
   function shStop(o, s, nx, ny) {
     if (!s.w || !s.w.energy) return false;
     const ex = nx - o.x, ey = ny - (o.y - 8); if (ex * ex + ey * ey > SH_DOME * SH_DOME || ex * s.vx + ey * s.vy >= 0) return false;
-    s.shHit = o; s.x = nx; s.y = ny; o.sh.ha = Math.atan2(ey, ex); o.sh.ft = time; return true;
+    s.shHit = o; s.x = nx; s.y = ny; o.sh.ha = DM.atan2(ey, ex); o.sh.ft = time; return true;
   }
   // beams (the lance, the mini ion gun): the energy dome at (x, y) that stops them, if any
   function shDomeAt(x, y, own) {
@@ -90,13 +91,13 @@
     return null;
   }
   function shBeam(o, n, x, y) {                                          // a beam playing on a dome: n damage (fractions add up)
-    if (!o.sh) return; o.sh.ha = Math.atan2(y - (o.y - 8), x - o.x); o.sh.ft = time;
+    if (!o.sh) return; o.sh.ha = DM.atan2(y - (o.y - 8), x - o.x); o.sh.ft = time;
     o.shAcc = (o.shAcc || 0) + n; if (o.shAcc >= 1) { const k = o.shAcc | 0; o.shAcc -= k; damage(o, k, undefined, false, 6); }
     if (sparks.length < 900 && SH_RND() < 0.5) sparks.push({ x: x, y: y, vx: (SH_RND() - 0.5) * 80, vy: -30 - SH_RND() * 40, life: 0.25, col: SH_RND() < 0.5 ? '#ffce5c' : '#ffffff', g: 0.5 });
   }
 
   // ---- point defence ----
-  function pdArm(t, it) { if (t.pd && !NET.ghost) return false; t.pd = { left: it.pd }; snd('arm'); return true; }   // SOUND: point defence arming (a turret whirring up)
+  function pdArm(t, it) { if (t.pd && !NET.ghost) return false; t.pd = { left: it.pd, pre: state === 'util' }; snd('arm'); return true; }   // SOUND: point defence arming (a turret whirring up). pre: armed before the round, so it outlasts the tank's first turn (beginTurn)
   function pdSpot(o) { return { x: o.x + (o.a > 90 ? 7 : -7), y: o.y - KINDS[o.kind || 0].rows.length - 2 }; }
   // updateShots, each tick: every armed tank looks for the nearest shell coming at it and gives it one burst (a 75% chance)
   function pdStep() {
@@ -113,7 +114,7 @@
         best = i; bd = d2;
       }
       if (best < 0) continue;
-      const s = shots[best], m = pdSpot(o), kill = rnd() < PD_P; s.pdTried = true; o.pd.left--; o.pd.cd = 0.05; o.pd.a = Math.atan2(s.y - m.y, s.x - m.x);
+      const s = shots[best], m = pdSpot(o), kill = rnd() < PD_P; s.pdTried = true; o.pd.left--; o.pd.cd = 0.05; o.pd.a = DM.atan2(s.y - m.y, s.x - m.x);
       pdFx.push({ o: o, x0: m.x, y0: m.y, x1: s.x + (kill ? 0 : (SH_RND() - 0.5) * 18), y1: s.y + (kill ? 0 : (SH_RND() - 0.5) * 18), t: time });
       snd('gun');                                                        // SOUND: point-defence burst (a short ripping minigun brrt)
       light(m.x, m.y, 14, 0.06);

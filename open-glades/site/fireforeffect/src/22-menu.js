@@ -8,7 +8,7 @@
     walls: { label: 'WALLS', vals: ['random', 'out', 'solid', 'rubber', 'spring', 'wrap'], names: { out: 'OPEN', solid: 'SOLID', rubber: 'RUBBER', spring: 'SPRING', wrap: 'WRAP', random: 'RANDOM' },
       desc: { out: 'Shells that leave the field are gone.', solid: 'Shells go off when they hit the sides.', rubber: 'Shells bounce off the sides and lose a little speed.', spring: 'Shells bounce off the sides faster than they arrived.', wrap: 'Shells leave one side and come back in on the other.', random: 'A different wall every round.' } },
     grav: { label: 'GRAVITY', vals: ['auto', '0.1', '0.25', '0.5', '0.75', '1', '1.25', '1.5', '2'], names: { auto: 'AUTO' }, desc: {} },
-    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city', 'rainy', 'thunder'], names: { random: 'RANDOM' }, desc: {} },
+    biome: { label: 'BIOME', vals: ['random', 'grass', 'snow', 'jungle', 'mountain', 'mars', 'moon', 'beach', 'desert', 'cheese', 'jello', 'yard', 'station', 'city'], names: { random: 'RANDOM' }, desc: {} },   // rain and thunderstorms are each biome's own weather, not biomes
     win: { label: 'WAR WON ON', vals: ['score', 'wins', 'kills'], names: { score: 'SCORE', wins: 'ROUNDS WON', kills: 'KILLS' },
       desc: { score: 'Most earned over the war wins it.', wins: 'Most rounds won wins the war. Score breaks a tie.', kills: 'Most kills wins the war. Score breaks a tie.' } },
     rounds: { label: 'ROUNDS', vals: ['1', '3', '5', '10', '15', '20'], names: {}, desc: {} },
@@ -27,14 +27,41 @@
   OPTS.scale.vals.forEach(function (v) { OPTS.scale.desc[v] = 'Explosion scale ' + v + '\u00D7, damage scale ' + DMG_SCALE[v] + '\u00D7'; });
   // how each computer driver plays, by MODES name
   const DRIVERS = { nub: 'Wild shots, and rarely anything but the basic shell.', lobber: 'Modest aim, lobs shells in high arcs.', tosser: 'Modest aim, fires flat and fast.', trained: 'Modest aim, goes for the nearest tank.', vet: 'Decent aim, goes for the biggest threat.', expert: 'Good aim, goes for the biggest threat.', cyborg: 'Near-perfect aim and fond of the biggest weapons.' };
+  // RANDOM BIOME's pick list: which biomes a random roll may choose (the roll is bioRoll, 08-game-state.js). A tile beside BIOME while it is
+  // RANDOM, whose list ticks several and stays open. Kept per edition as the ones left out, so a biome added later starts ticked; at least
+  // one this edition offers stays ticked. Online the host's list is the one that counts: it travels in the lobby message, and joiners can
+  // open it to look (bioHost) but not change it.
+  const BIO_ALL = OPTS.biome.vals.filter(function (v) { return v !== 'random'; }), KEY_BIO = FREE ? 'ffe-bio-off-free' : 'ffe-bio-off';
+  let bioOff = [], bioHost = null;
+  try { const bo = JSON.parse(store(KEY_BIO) || 'null'); if (Array.isArray(bo)) bioOff = bo.filter(function (k) { return BIO_ALL.indexOf(k) >= 0; }); } catch (e) { /* all of them, then */ }
+  function bioOn(k, off) { return optOk('biome', k) && (off || bioOff).indexOf(k) < 0; }
+  if (!BIO_ALL.some(function (k) { return bioOn(k); })) bioOff = [];
+  function bioSeen() { return NET.on && !NET.host ? bioHost || [] : bioOff; }       // the list this screen shows: a joiner's is the host's
+  function bioTile() {
+    const off = bioSeen(), n = BIO_ALL.filter(function (k) { return bioOn(k, off); }).length, m = BIO_ALL.filter(function (k) { return optOk('biome', k); }).length;
+    return '<button class="slot opt" data-bpick aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-bpick]') + '"><span>RANDOM BIOMES</span><b>' + n + ' OF ' + m + '</b></button>';
+  }
+  function bioShow() {
+    const ro = NET.on && !NET.host;
+    ddShow('[data-bpick]', ro ? 'RANDOM BIOMES \u00B7 HOST\'S' : 'RANDOM BIOMES', (ro ? [] : [{ v: 'all', name: 'ALL', act: true }, { v: 'none', name: 'NONE', act: true }]).concat(BIO_ALL.map(function (k) { return { v: k, name: BIOMES[k].name, off: !optOk('biome', k) }; })),
+      null, bioPick, { on: function (k) { return bioOn(k, bioSeen()); }, ro: ro });
+  }
+  function bioPick(v) {                                                   // a biome in or out (the last one ticked cannot go); ALL; NONE leaves the first still ticked
+    const ok = BIO_ALL.filter(function (k) { return optOk('biome', k); });
+    if (v === 'all') bioOff = [];
+    else if (v === 'none') { const keep = ok.filter(function (k) { return bioOn(k); })[0] || ok[0]; bioOff = BIO_ALL.filter(function (k) { return k !== keep; }); }
+    else { const i = bioOff.indexOf(v); if (i >= 0) bioOff.splice(i, 1); else if (ok.some(function (k) { return k !== v && bioOn(k); })) bioOff.push(v); else return; }
+    store(KEY_BIO, JSON.stringify(bioOff)); drawSetup(); netLobby(); snd('ui');
+  }
   function optName(k, v) { const o = OPTS[k]; if (v === undefined) v = opts[k]; return o.names[v] || (k === 'grav' ? Math.round(v * 100) + '%' : k === 'biome' ? BIOMES[v].name : k === 'cash' || k === 'stipend' ? '$' + fmt(+v) : v); }
   function drawSetup() {
     for (const k in OPTS) if (OPTS[k].vals.indexOf(opts[k]) < 0) opts[k] = DEF[k];
     optFix(); if (typeof drawFly === 'function') drawFly();
     const tm = opts.teams === 'on';
     const optX = el('opts').scrollLeft;                                    // the row stays where it was scrolled to when it is redrawn
-    el('opts').innerHTML = Object.keys(OPTS).filter(function (k) { return !(FREE && FREE_HIDE[k]); }).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]], fixed = two && FREE && FREE_OPT[k] && FREE_OPT[k].length < 2; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (fixed ? ' disabled title="Not in this edition"' : two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>'; }).join('');
+    el('opts').innerHTML = Object.keys(OPTS).filter(function (k) { return !(FREE && FREE_HIDE[k]); }).map(function (k) { const two = OPTS[k].vals.length < 3, tip = OPTS[k].desc[opts[k]], fixed = two && FREE && FREE_OPT[k] && FREE_OPT[k].length < 2; return '<button class="slot opt' + (two ? ' tog' : '') + '" data-opt="' + k + '"' + (fixed ? ' disabled title="Not in this edition"' : two ? (tip ? ' title="' + tip + '"' : '') : ' aria-haspopup="listbox" aria-expanded="' + (!!ddOpen && ddOpen.sel === '[data-opt="' + k + '"]') + '"') + '><span>' + OPTS[k].label + '</span><b>' + optName(k) + '</b></button>' + (k === 'biome' && opts.biome === 'random' ? bioTile() : ''); }).join('');
     el('opts').scrollLeft = optX; el('optbox').classList.toggle('fits', el('opts').clientWidth > 0 && el('opts').scrollWidth <= el('opts').clientWidth + 2);
+    if (ddOpen) { if (!document.querySelector(ddOpen.sel)) ddClose(); else { if (ddOpen.multi) ddMark(); ddPlace(); } }   // a list left open (a lobby message redraws the row under it) stays put, scrolled where it was
     el('slots').innerHTML = TEAMS.map(function (t, i) { const m = setup[i]; return '<div class="slotw' + (m ? '' : ' m0') + '"><button class="slot" data-slot="' + i + '" aria-haspopup="listbox"' + (i >= SLOTS ? ' disabled title="Not in this edition"' : '') + '><i style="background:' + t.main + '"></i><span>' + esc(slotName(i) || t.name) + '</span><b>' + (m === 0 ? 'OFF' : m === 1 ? 'HUMAN' : AIS[MODES[m]].name).replace('HUMAN', NET.on ? (seats[i] === NET.me ? 'YOU' : 'ONLINE') : 'HUMAN') + '</b></button>' + (m ? '<button class="slot kind" data-kind="' + i + '" aria-haspopup="listbox" aria-label="Vehicle: ' + (kinds[i] ? KINDS[kinds[i] - 1].name : 'random') + '">' + (kinds[i] ? '<img alt="" src="' + (tm ? tankIcon(SIDE_COL[sides[i]], kinds[i] - 1, t) : tankIcon(t, kinds[i] - 1)) + '">' : '?') + '</button>' : '') + (tm && m ? '<button class="slot side" data-side="' + i + '" aria-haspopup="listbox" aria-label="Team ' + 'ABCD'[sides[i]] + ', ' + SIDE_NAME[sides[i]].toLowerCase() + '" style="color:' + SIDE_COL[sides[i]].main + ';border-color:' + SIDE_COL[sides[i]].main + '">' + 'ABCD'[sides[i]] + '</button>' : '') + '</div>'; }).join('');
     const on = []; for (let i = 0; i < 8; i++) if (setup[i]) on.push(i);
     const split = on.some(function (i) { return sides[i] !== sides[on[0]]; }), bad = on.length < 2 ? 'Pick at least two tanks.' : tm && !split ? 'Put the tanks on at least two teams.' : '';
@@ -59,20 +86,25 @@
     d.style.left = Math.min(Math.max(m, r.left), vw - m - w) + 'px'; d.style.top = y + 'px';
   }
   // items: [{ v: value, name, desc, img, sw }]; desc, img (a picture) and sw (a colour swatch) are optional. pick(value) runs when one is chosen. Asking again for the open list closes it.
-  function ddShow(sel, title, items, cur, pick) {
+  // multi { on(value), ro }: a list of tick boxes that stays open while several are ticked (on says which are); items with act (ALL, NONE) sit
+  // side by side at the top. ro: shown, not changed.
+  function ddShow(sel, title, items, cur, pick, multi) {
     if (ddOpen && ddOpen.sel === sel) { ddClose(true); return; }
     ddClose();
     const a = document.querySelector(sel), d = el('dd'); if (!a) return;
-    d.innerHTML = '<p class="dd-h">' + title + '</p>' + items.map(function (it, i) {
-      return '<button class="dd-o" role="option" data-i="' + i + '" aria-selected="' + (it.v === cur) + '"' + (it.off ? ' disabled aria-disabled="true" title="Not in this edition"' : '') + '>' + (it.img ? '<img alt="" src="' + it.img + '">' : '') + (it.sw ? '<i style="background:' + it.sw + '"></i>' : '') + '<b>' + it.name + '</b>' + (it.desc ? '<span>' + it.desc + '</span>' : '') + '</button>';
-    }).join('');
-    d.setAttribute('aria-label', title); d.hidden = false; d.scrollTop = 0; a.setAttribute('aria-expanded', 'true');
-    ddOpen = { sel: sel, items: items, pick: pick }; ddPlace();
-    const on = d.querySelector('[aria-selected="true"]:not(:disabled)') || d.querySelector('.dd-o:not(:disabled)');
+    const one = function (it, i) {
+      if (it.act) return '<button class="dd-o" role="button" data-i="' + i + '"><b>' + it.name + '</b></button>';
+      return '<button class="dd-o' + (multi ? ' tick' + (multi.ro ? ' ro' : '') : '') + '" role="option" data-i="' + i + '" aria-selected="' + (multi ? multi.on(it.v) : it.v === cur) + '"' + (it.off ? ' disabled aria-disabled="true" title="Not in this edition"' : multi && multi.ro ? ' aria-disabled="true"' : '') + '>' + (it.img ? '<img alt="" src="' + it.img + '">' : '') + (it.sw ? '<i style="background:' + it.sw + '"></i>' : multi ? '<i></i>' : '') + '<b>' + it.name + '</b>' + (it.desc ? '<span>' + it.desc + '</span>' : '') + '</button>';
+    }, acts = items.map(function (it, i) { return it.act ? one(it, i) : ''; }).join('');
+    d.innerHTML = '<p class="dd-h">' + title + '</p>' + (acts ? '<div class="dd-acts">' + acts + '</div>' : '') + items.map(function (it, i) { return it.act ? '' : one(it, i); }).join('');
+    d.setAttribute('aria-label', title); d.setAttribute('aria-multiselectable', multi ? 'true' : 'false'); d.hidden = false; d.scrollTop = 0; a.setAttribute('aria-expanded', 'true');
+    ddOpen = { sel: sel, items: items, pick: pick, multi: multi || null }; ddPlace();
+    const on = !multi && d.querySelector('[aria-selected="true"]:not(:disabled)') || d.querySelector('.dd-o:not(:disabled)');
     if (on) { on.focus({ preventScroll: true }); if (on.offsetTop + on.offsetHeight > d.clientHeight) d.scrollTop = on.offsetTop - d.clientHeight / 2; }
   }
-  function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
-  function toMenu() { rollTagline(); says = []; NET.queue = []; NET.kits = {}; shopPl = null; shopQ = []; amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); camReset(); }
-  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); while (state === 'shop') shopNext(); }   // straight to the field, for tests
-  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
+  function ddMark() { Array.prototype.forEach.call(el('dd').querySelectorAll('.dd-o.tick'), function (b) { b.setAttribute('aria-selected', ddOpen.multi.on(ddOpen.items[+b.getAttribute('data-i')].v) ? 'true' : 'false'); }); }   // a tick list, after a change
+  function show(id) { ddClose(); ['load', 'menu', 'over', 'pause', 'shop', 'util', 'score', 'wait'].forEach(function (k) { el('card-' + k).hidden = k !== id; }); }
+  function toMenu() { rollTagline(); says = []; netCalm(); NET.kits = {}; NET.kitsDone = []; netUtilReset(); phaseEnd(); amb(true); state = 'menu'; paused = false; cur = -1; tanks = []; vol = null; shots = []; hudDirty = true; drawSetup(); show('menu'); netWaitDraw(); camReset(); }
+  function start() { kindsNow = kinds.map(function (v) { return v || 1 + ((rnd() * kindCount()) | 0); }); startGame(); for (let n = 0; n < 99 && (state === 'shop' || state === 'util'); n++) if (state === 'shop') shopNext(); else utilNext(); }   // straight to the field, for tests (nothing deployed)
+  function setPause(on) { if (state === 'menu' || state === 'over' || state === 'shop' || state === 'util') return; paused = on; closePicker(); if (on && AU) { AU.whistle(null); AU.burn(0); } amb(on); hudDirty = true; show(on ? 'pause' : null); }
 

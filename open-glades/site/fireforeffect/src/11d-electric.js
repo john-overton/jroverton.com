@@ -15,7 +15,7 @@
   function eDmgK() { const k = +opts.scale || 1; return k === 1 ? 1 : DMG_SCALE[k] || (k < 1 ? 0.75 : Math.min(1.5, k)); }   // WEAPON SCALE, as scaleW does it, for what has no blast to scale
   function eZap(t, n, fx, fy) {                                           // n shock damage to t: an energy dome soaks it whole, any other shield lets it through
     if (!t.alive) return; const en = t.sh && t.sh.kind === 'energy';
-    if (en && fx !== undefined) t.sh.ha = Math.atan2(fy - (t.y - 8), fx - t.x);   // the dome flares where the current came from
+    if (en && fx !== undefined) t.sh.ha = DM.atan2(fy - (t.y - 8), fx - t.x);   // the dome flares where the current came from
     damage(t, n, undefined, !!t.sh && !en, 6);                            // 6: energy, and no shell struck it, so reactive bricks and the forcefield stay out of it
     for (let k = 0; k < 8 && sparks.length < 900; k++) sparks.push({ x: t.x + (Math.random() - 0.5) * 24, y: t.y - 4 - Math.random() * 14, vx: (Math.random() - 0.5) * 70, vy: -20 - Math.random() * 50, life: 0.25 + Math.random() * 0.3, col: k & 1 ? '#ffffff' : '#8ad4ff', g: 0.3 });
     eFx.push({ kind: 'jolt', t: t, t0: time, dur: 0.45 });
@@ -66,7 +66,7 @@
   // the foe is out of reach, behind earth, or well below the barrel; a foe a little below it is laid on flat (the bolt grazes its hull)
   function prodAim(t, w, A, x0, y0, dx, dy, d) {
     if (d > PROD_L + 12 || d < 20) return null;
-    let a = Math.atan2(-dy, dx) * 180 / Math.PI;
+    let a = DM.atan2(-dy, dx) * 180 / Math.PI;
     if (a < 0) { if (a > -20) a = 0; else if (a < -160) a = 180; else return null; }
     for (let q = 20; q < d - 10; q += 2) if (solid(cell(Math.round(x0 + dx * q / d), Math.round(y0 + dy * q / d)))) return null;
     a += (rnd() + rnd() - 1) * (rnd() < A.acc ? 1 : 4);
@@ -81,7 +81,7 @@
       blast(x, y, w); const k = w.r / 15;
       shockAt(x, y - 2, 46 * k, 30 * eDmgK(), s);
       eFx.push({ kind: 'ring', x: x, y: y - 2, r: 46 * k, t0: time, dur: 0.6 });
-      for (let q = 0; q < 24 && sparks.length < 900; q++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 160; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.2 + Math.random() * 0.3, col: EMP_COL[q & 3], g: 0.2 }); }
+      for (let q = 0; q < 24 && sparks.length < 900; q++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 160; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v, life: 0.2 + Math.random() * 0.3, col: EMP_COL[q & 3], g: 0.2 }); }
       light(x, y, 90, 0.4, 0.8); snd('empsnap'); snd('shockblast');          // SOUND: shock bomb: a blast with a sharp electric crack and a sizzling discharge after it
     }
   }
@@ -118,7 +118,7 @@
     const N = { x: x, y: y, vx: (s ? s.vx : 0) * 0.3, vy: 0, t: 0, half: NET_HALF * frac, nx: [], ny: [], st: [], hit: [], wx: [], own: s ? cred(s) : blame, dmg: s ? s.w.dmg * eDmgK() : 30, g: G, done: false, endT: 0 };
     for (let i = 0; i < NET_N; i++) { N.nx.push(x); N.ny.push(y); N.st.push(0); }   // st: 0 falling, 1 come to rest, 2 gone off the field
     eNets.push(N); if (state === 'flight' && hits.length < 76) hits.push(Math.round(x), Math.round(y), Math.round(x), groundAt(x));
-    for (let k = 0; k < 18 && sparks.length < 900; k++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 80; sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, life: 0.3 + Math.random() * 0.2, col: EMP_COL[k & 3], g: 0.2 }); }
+    for (let k = 0; k < 18 && sparks.length < 900; k++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 80; sparks.push({ x: x, y: y, vx: DM.cos(a) * v, vy: DM.sin(a) * v * 0.5, life: 0.3 + Math.random() * 0.2, col: EMP_COL[k & 3], g: 0.2 }); }
     light(x, y, 60, 0.35, 0.8); snd('split'); snd('netopen');            // SOUND: shock net opening: a pop and a spreading electric crackle
   }
   function netStep(N) {
