@@ -1,6 +1,6 @@
 // Fire for Effect service worker: keeps the game available so the installed app always opens,
 // even offline. Network first, so deploys show up immediately.
-const CACHE = 'fire-for-effect-v139';
+const CACHE = 'fire-for-effect-v140';
 // What an installed copy needs to open offline. Pictures are added to the cache as each biome is first seen
 // (the fetch handler below keeps whatever it fetches): asking for all of them up front, on top of the page's
 // own loading, is hundreds of requests at once, and a server that counts requests starts refusing them.
