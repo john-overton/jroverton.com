@@ -75,7 +75,7 @@
   // the first turn: the round is under way (offline, or the host; a client starts when the host's first sync comes: netApply)
   function roundGo() {
     phaseEnd(); tanks.forEach(function (t) { t.ammo = t.pl.ammo; });   // a kit that came in from the shop online is a new list
-    NET.first = NET.on; buildTankHud(); if (volMode()) volStart(); else beginTurn(0); NET.first = false;   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js)
+    NET.first = NET.on; buildTankHud(); if (volMode()) volStart(); else beginTurn(ordFirst()); NET.first = false;   // BY TEAM / SYNCHRONOUS play in volleys (08b-volley.js); SEQUENTIAL starts with the first in PLAYER ORDER
     camReset(); snd('start'); amb(); el('env').textContent = envLabel();
   }
   function drawShop() {

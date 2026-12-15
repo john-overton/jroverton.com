@@ -7,9 +7,9 @@
   // sends a sync with a hash of how the shot ended: a device whose own ending differs counts a desync, and is set straight.
   // Between shots the host alone rolls the weather (lightning, meteors, rain, mines going off) and tells the others as it
   // happens (k 'ev'; looks only, 'evc'). Shops run on each player's own device, over the new round's field, which the host rolls
-  // and sends first (k 'next'); then the utility phase, run by the host (k 'utils' to all, k 'dep' from a player), and the host's
-  // first sync starts the round (first).
-  const PV = 3;                                                           // protocol version: a device on another one cannot share a game (3: the field before the shop, the utility phase)
+  // and sends first (k 'next', with the round's PLAYER ORDER); then the utility phase, run by the host (k 'utils' to all, k 'dep'
+  // from a player), and the host's first sync starts the round (first).
+  const PV = 4;                                                           // protocol version: a device on another one cannot share a game (3: the field before the shop, the utility phase; 4: PLAYER ORDER, with the field)
   const NET = { on: false, ws: null, me: 0, host: false, code: '', peers: [], kits: {}, kitsDone: [], queue: [], ghost: false, fresh: false, base: null, lastPay: null, lastAim: '', note: '', ping: 0, http: false,
     pv: {}, seq: 0, bh: 0, bad: false, full: false, shotN: 0, inShot: false, rough: false, tk: 0, dp: null, dpH: null, dpAt: 0, took: -1, taking: false, ask: [], needs: [], ser: 0, seen: {}, utilNeed: [], utilDone: [], deps: [], depN: 0, first: false, desync: 0, late: 0, gaps: 0, big: 0, rs: 0, evs: 0, drop: 0, rain: [], weedT: 0, metId: 0, log: [] };
   // queue: what has come in for the battle (syncs, shot starts, items, weather), taken in order at the top of a step (netInbox).
@@ -336,13 +336,13 @@
   }
   // ---- a new round's field: the host rolls it and sends it with the round (k 'next'), before anyone shops ----
   function envPack() { const b = ENV.b; return { key: ENV.key, time: ENV.time, weather: ENV.weather, sky: ENV.sky, g: ENV.g, wall: WALL, cs: cityStreet ? Array.from(cityStreet) : null, cb: cityBld ? Array.from(cityBld) : null, fl: b.flavors ? [b.dirt, b.top, b.mud] : null, wxT: wxT, metT: metT }; }
-  function netField() { NET.fresh = true; const d = { k: 'next', env: envPack(), snap: snapMake(true), r: rngS }; NET.fresh = false; netSend(d); }   // whole, and new (nf): the others build their tanks from it
+  function netField() { NET.fresh = true; const d = { k: 'next', env: envPack(), snap: snapMake(true), r: rngS, ord: ord }; NET.fresh = false; netSend(d); }   // whole, and new (nf): the others build their tanks from it; ord: the round's PLAYER ORDER (08d-turn-order.js)
   function fieldIn(d) {                                                   // a client: the host's field, checked whole before anything is changed by it
     const sn = d && d.snap, V = sn && sn.full && sn.nf ? snapCheck(sn, false, false) : null;
-    if (!V || !envOk(d.env, sn.W) || !Number.isInteger(d.r)) { NET.drop++; netLog('dropped a malformed field from ' + (d && d.from)); console.warn('FFE: a malformed field was not taken'); return false; }
+    if (!V || !envOk(d.env, sn.W) || !Number.isInteger(d.r) || !ordOk(d.ord, sn.tanks.map(function (t) { return t.id; }))) { NET.drop++; netLog('dropped a malformed field from ' + (d && d.from)); console.warn('FFE: a malformed field was not taken'); return false; }
     applyEnv(d.env); fieldClear(); cur = -1; paused = false;
     if (!snapLoad(sn, false, V)) return false;
-    rngS = d.r | 0; el('env').textContent = envLabel(); return true;
+    rngS = d.r | 0; ord = d.ord.slice(); el('env').textContent = envLabel(); return true;   // the host's order: whichever device ends a turn hands on the next in it
   }
   function strs(o, keys) { return keys.every(function (k) { return typeof o[k] === 'string' && o[k].length < 40; }); }
   function nums(a, max) { return Array.isArray(a) && a.length <= max && a.every(num); }

@@ -2,7 +2,8 @@
   // opts.fire 'seq' is the old game, one tank at a time: vol stays null all match and nothing here runs. 'team' (with TEAMS on) and
   // 'sync' play in volleys. A group plans (state 'aim', vol.ph 'plan'): BY TEAM the living tanks of one side, the sides taking turns
   // in order; SYNCHRONOUS every living tank. Then every planned tank fires a few ticks after the one before (vol.ph 'fire': one
-  // 'flight' and one 'settle' for the lot), the shooters are paid, and the next volley's planning begins.
+  // 'flight' and one 'settle' for the lot), the shooters are paid, and the next volley's planning begins. BY TEAM takes the sides,
+  // and each side's players, in the round's PLAYER ORDER (08d-turn-order.js); SYNCHRONOUS does not use it.
   // On one device the humans plan one after another: cur is whoever is setting a shot, and FIRE locks it in (READY). SYNCHRONOUS
   // gives each of them the fire clock. Computer tanks plan with plan()/aiKit, one a tick. Online the host runs the volley: each
   // device plans its own tank at the same time and sends {k:'plan'} (an item is asked of the host: netItem, 21-online-play.js); the
@@ -52,10 +53,11 @@
     } else {
       const live = tanks.filter(function (t) { return t.alive; });
       if (opts.fire === 'team') {                                         // the next side round, skipping any that is wiped out; the wind changes when it comes back round
-        const ss = []; live.forEach(function (t) { if (ss.indexOf(t.side) < 0) ss.push(t.side); }); ss.sort(function (a, b) { return a - b; });
-        side = prev === null ? ss[0] : ss.filter(function (s) { return s > prev; })[0];
+        const L = ordTanks(), so = []; L.forEach(function (t) { if (so.indexOf(t.side) < 0) so.push(t.side); });   // PLAYER ORDER: the sides in the order their players first come in it (08d-turn-order.js)
+        const ss = so.filter(function (s) { return live.some(function (t) { return t.side === s; }); });
+        side = prev === null ? ss[0] : ss.filter(function (s) { return so.indexOf(s) > so.indexOf(prev); })[0];
         if (side === undefined) { side = ss[0]; if (!first) wind = clamp(wind + Math.round((rnd() - 0.5) * 8), -10, 10); }
-        grp = live.filter(function (t) { return t.side === side; });
+        grp = L.filter(function (t) { return t.alive && t.side === side; });   // (its humans on one device set their shots in the order)
       } else { grp = live; if (!first) wind = clamp(wind + Math.round((rnd() - 0.5) * 8), -10, 10); }   // once a volley: everyone has had a shot
       grp = grp.filter(function (t) {
         if (t.pd) { if (t.pd.pre) t.pd.pre = false; else { t.pd = null; hudDirty = true; } }   // point defence lasts to the tank's own next shot (12c-shields.js); armed before the round (pre), to the one after

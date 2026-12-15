@@ -6,7 +6,7 @@
   const AIRLESS = { moon: null, mars: 'drone', station: 'station' };   // next to no air: the fight is muffled (AU.thin), and this is all there is to hear besides
   function amb(off) { if (AU) AU.thin(!off && ENV.key in AIRLESS); const want = off ? null : ENV.key in AIRLESS ? AIRLESS[ENV.key] : (ENV.weather === 'rain' ? 'rain' : ENV.weather === 'storm' ? 'storm' : ENV.weather === 'snow' || (ENV.weather === 'dust' && ENV.key !== 'desert') ? 'wind' : ENV.key === 'grass' || ENV.key === 'jungle' || ENV.key === 'yard' || ENV.key === 'city' ? (ENV.key === 'yard' ? 'grass' : ENV.key) + (ENV.time === 'night' || ENV.time === 'dusk' ? '-night' : '-day') : ENV.key === 'cheese' ? 'cheese' : ENV.key === 'jello' ? 'fridge' : ENV.key === 'mountain' || ENV.key === 'beach' || ENV.key === 'desert' ? ENV.key : null); if (want !== ambSet && AU) { ambSet = want; AU.ambient(want); } }
   let quiet = 0, stT = 0, bannerT = 0, paused = false, ai = null, time = 0;
-  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score', hp: '1', fire: 'seq', clock: 'off', fly: '1' };
+  const DEF = { walls: 'random', grav: 'auto', biome: 'random', rounds: '5', bounty: '1', cash: '10000', stipend: '1000', scale: '1', arms: 'buy', teams: 'off', win: 'score', hp: '1', fire: 'seq', clock: 'off', fly: '1', order: 'random' };   // order: PLAYER ORDER (08d-turn-order.js); a setup saved before it gets RANDOM
   // what wins the war: the option says which tally counts; score breaks a tie
   function warTally(p) { return opts.win === 'wins' ? p.wins : opts.win === 'kills' ? p.kills : p.earned; }
   function warOrder(a, b) { return warTally(b) - warTally(a) || b.earned - a.earned; }
@@ -98,6 +98,7 @@
     tanks.sort(function (a, b) { return a.id - b.id; });
     fieldClear();
     wind =Math.round((rnd() - 0.5) * 12); cur = -1; paused = false;
+    ordRoll();                                                            // PLAYER ORDER: who goes first this round (08d-turn-order.js)
     buildTankHud(); camReset(); el('env').textContent = envLabel();
   }
   // nothing of the last round's battle is left on a new field (a client does this too, when the host's field comes: fieldIn)
@@ -123,9 +124,9 @@
     if (vol) return volNext();                                            // a volley is over: pay them all, plan the next (08b-volley.js)
     payPot();
     if (sidesAlive() <= 1) return endRound();
-    let i = cur;
-    do { i = (i + 1) % tanks.length; if (i === 0) wind = clamp(wind + Math.round((rnd() - 0.5) * 8), -10, 10); } while (!tanks[i].alive);
-    beginTurn(i);
+    const L = ordTanks(); let k = L.indexOf(tanks[cur]);                 // the next living tank in this round's PLAYER ORDER (08d-turn-order.js)
+    do { k = (k + 1) % L.length; if (k === 0) wind = clamp(wind + Math.round((rnd() - 0.5) * 8), -10, 10); } while (!L[k].alive);   // the wind changes when play comes back round to the first
+    beginTurn(tanks.indexOf(L[k]));
   }
   function endRound() {
     const alive = tanks.filter(function (t) { return t.alive; }), side = alive.length ? alive[0].side : null, tm = opts.teams === 'on';
