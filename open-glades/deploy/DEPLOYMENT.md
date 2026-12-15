@@ -13,8 +13,11 @@ open-glades/
   deploy/       ← nginx config, systemd units, this doc
 ```
 
-Paths below assume the repo is checked out at `/srv/jroverton.com`. **Change the paths**
-in `nginx-openglades.conf` and `openglades-mailer.service` if you clone elsewhere.
+On the server the repo is checked out at `/var/www/jroverton.com` (the nginx root for
+openglades.com is `/var/www/jroverton.com/open-glades/site`), and the paths below use it.
+The SSH login (`jroverton` in `~/.ssh/config`) is root, so `sudo` is not needed there.
+**The sample files in this folder** (`nginx-openglades.conf` and the `openglades-*.service`
+units) still say `/srv/jroverton.com`: change the paths in them before installing a copy.
 
 ---
 
@@ -30,19 +33,19 @@ Point the domain at the server:
 ## 2. Get the code on the server
 
 ```sh
-sudo mkdir -p /srv && cd /srv
-sudo git clone https://github.com/john-overton/jroverton.com.git
-# (or: cd /srv/jroverton.com && sudo git pull)
+mkdir -p /var/www && cd /var/www
+git clone https://github.com/john-overton/jroverton.com.git
+# (or: cd /var/www/jroverton.com && git pull --ff-only)
 ```
 
-The site is now at `/srv/jroverton.com/open-glades/site` — no build step needed.
+The site is now at `/var/www/jroverton.com/open-glades/site` — no build step needed.
 
 ## 3. Contact mailer (SendGrid)
 
 The SendGrid API key is server-side only; it must never go in the static site.
 
 ```sh
-cd /srv/jroverton.com/open-glades/server
+cd /var/www/jroverton.com/open-glades/server
 npm ci                         # installs @sendgrid/mail
 cp config.example.json config.json
 sudo nano config.json          # fill in the real values (see below)
@@ -64,7 +67,7 @@ sudo nano config.json          # fill in the real values (see below)
 Install + start the service:
 
 ```sh
-sudo cp /srv/jroverton.com/open-glades/deploy/openglades-mailer.service /etc/systemd/system/
+sudo cp /var/www/jroverton.com/open-glades/deploy/openglades-mailer.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now openglades-mailer
 curl -s http://127.0.0.1:8787/api/health        # -> {"ok":true,"dryRun":false}
@@ -87,9 +90,9 @@ links, which show an article in the reader's own colours and text size) needs th
 extraction service in `open-glades/hn-reader/`:
 
 ```sh
-cd /srv/jroverton.com/open-glades/hn-reader
+cd /var/www/jroverton.com/open-glades/hn-reader
 npm ci
-sudo cp /srv/jroverton.com/open-glades/deploy/openglades-hn-reader.service /etc/systemd/system/
+sudo cp /var/www/jroverton.com/open-glades/deploy/openglades-hn-reader.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now openglades-hn-reader
 curl -s http://127.0.0.1:8788/hn/api/health        # -> {"ok":true,...}
@@ -154,7 +157,7 @@ by hand. See `documents/Fire-for-Effect-Editions.md` for that and for what the f
 ## 5. nginx
 
 ```sh
-sudo cp /srv/jroverton.com/open-glades/deploy/nginx-openglades.conf /etc/nginx/sites-available/openglades
+sudo cp /var/www/jroverton.com/open-glades/deploy/nginx-openglades.conf /etc/nginx/sites-available/openglades
 sudo ln -s /etc/nginx/sites-available/openglades /etc/nginx/sites-enabled/openglades
 sudo nginx -t
 sudo systemctl reload nginx
@@ -188,8 +191,10 @@ change time/mood, and the contact form should deliver an email.
 ## Updating after a change
 
 ```sh
-cd /srv/jroverton.com && sudo git pull
+cd /var/www/jroverton.com && git pull --ff-only
 ```
+
+(As root over `ssh jroverton`; no `sudo`.)
 
 - Static changes (HTML/CSS/JS/assets) are live immediately (html is sent `no-cache`).
 - Only if `open-glades/server/` changed: `sudo systemctl restart openglades-mailer`.
@@ -200,7 +205,7 @@ cd /srv/jroverton.com && sudo git pull
 Add a cron job to pull periodically, e.g. every 5 minutes:
 
 ```cron
-*/5 * * * * cd /srv/jroverton.com && git pull --quiet
+*/5 * * * * cd /var/www/jroverton.com && git pull --quiet
 ```
 
 (or wire a GitHub webhook / Action to `git pull` on push to `main`).
